@@ -1,0 +1,50 @@
+# How a milestone is run
+
+The milestones are in [plan.md](plan.md). Each goes through these steps, in order. The coordinator is the Claude in
+the project chat: it starts every agent, each in its own thread. All agents run on Opus 5.6.
+
+1. **Build.** One milestone agent builds the whole milestone.
+2. **Code review.** A fresh agent reviews the work. Fix agents handle the findings, and a deciding agent settles any
+   that are uncertain. Repeat until clean, for two rounds at most; what is left then goes to Ahmed.
+3. **Merge.** When the review is clean and the checks pass.
+4. **Two reviews, side by side.** Big picture and product owner.
+5. **Cleanup.** Threads fix what those two found. Their pull requests need passing checks, not another full cycle.
+6. **Go or wait.** The product owner says whether the next milestone starts now or needs Ahmed first.
+
+After milestone 2 we stop, so that Ahmed can use the app.
+
+## Who does what
+
+| Role | Responsible for | Must not |
+| --- | --- | --- |
+| Coordinator | Starting each step, passing on findings, merging, bringing Ahmed what needs him | Skip a step, or merge with open findings or failing checks |
+| Milestone agent | The milestone and its tests, checking the work of any subagents it uses, updating the docs for the next agent | Merge, or review its own work in place of step 2 |
+| Code reviewer | Finding bugs, broken [rules](rules.md) and missing tests | Fix what it finds |
+| Fix agent | The findings it is given | Add anything else |
+| Deciding agent | Settling an uncertain finding, with the reason | Make product choices |
+| Big picture reviewer | The design, rules, docs and CLAUDE.md: what can be simpler, tech debt, stale or needless text | Go into implementation detail |
+| Product owner | Whether this serves what Ahmed wants from Ripple; features, screens or options that are dead weight; small product choices; go or wait | Make a choice that is Ahmed's |
+
+The coordinator can't reach GitHub, so it merges by asking a thread that can.
+
+## Who decides
+
+- **Agents:** technical choices within the design and the rules.
+- **Product owner:** small product choices, meaning easy to reverse and within the approved
+  [concept](https://claude.ai/artifact/FtvHvjjh29NmXAyaHcj7Xk).
+- **Ahmed:** adding or dropping a feature, changing a principle or a rule, and anything hard to undo. He also does the
+  checks that need his phone.
+
+If a question for Ahmed blocks the work, that work waits for him. If not, pick the sensible option, carry on and
+write the question down.
+
+## Where it is written down
+
+In [plan.md](plan.md), under the milestone it belongs to, in one line each:
+
+- **Decided:** product choices made without Ahmed, with the reason.
+- **For Ahmed:** open questions, with what was assumed meanwhile, and phone checks. Delete each once he has answered.
+
+Add these lists only when there is something to put in them. A decision that changes a rule, the architecture or a
+design document is also corrected there. Technical choices go in the pull request description. This repository is
+public, so keep anything about Ahmed's health out of all of these.
