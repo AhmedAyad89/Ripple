@@ -27,9 +27,10 @@ Daily use starts here.
 - [ ] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
 - [ ] Settings with the Claude API key and this month's cost
 - [ ] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
-- [ ] The check sheet and Entry detail: quick taps and corrections in words. A corrected time (instant and offset) goes in
-      typed columns on `entry_edit`; one view, `entry_now`, gives each entry its time in effect, and every reader of time
-      uses it, `Entries.on` first. Add both before Today lands, while version 1 of the database can still change
+- [ ] The check sheet and Entry detail: quick taps and corrections in words
+- [ ] The time in effect, as the technical design's data model describes it: `time_tapped` on `entry`, typed time columns on
+      `entry_edit`, and the `entry_now` view, which every reader of time uses, `Entries.on` first. Add these before Today
+      lands, while version 1 of the database can still change
 - [ ] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
 - [ ] The bowel movement sheet and the "how was today" taps
 - [ ] Export everything to a zip, and restore from it, with a test that nothing changed on the way
@@ -43,9 +44,7 @@ beside Entry detail, and the mic beside the keyboard's own?
   sets a time in the future, so "onions back tomorrow" stays at now, and "bloated since lunch" fills the symptom's
   start and leaves the entry's time alone.
 - A time Ahmed tapped, while composing or later, always beats words, even words added after it: his tap is certain, the
-  AI's reading of a sentence is a guess. So the record must tell a tapped time from the default. The AI's time is stored
-  with its reading, and `entry_now` takes the tapped time, then the AI's, then the time first saved. The AI's time looks
-  like a guess until he taps it.
+  AI's reading of a sentence is a guess. The AI's time looks like a guess until he taps it.
 - Earlier days come forward from milestone 3 in their barest form. Without them, an entry disappears at 02:00 and can't be
   checked, corrected or retried the next morning.
 - The Coach tab stays hidden until milestone 5, and Settings shows only what works: key, cost, export and restore. An empty
@@ -57,8 +56,6 @@ beside Entry detail, and the mic beside the keyboard's own?
 - An unread entry says why in plain words: offline, no key yet, or the key was refused. Logging works before a key is set.
 - Restore asks first, since it replaces what is on the phone. The export leaves the API key out, and Settings shows the
   date of the last export.
-- The bowel movement sheet and the empty Today are drawn only on the canvas page "First draft (11 Dec, archived)". Use
-  those two boards, without their Patterns tab, coach card and Garmin prompt.
 
 **For Ahmed**
 

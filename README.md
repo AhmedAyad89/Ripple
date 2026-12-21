@@ -23,16 +23,17 @@ You need JDK 21. `./scripts/setup-android-sdk.sh` installs the Android SDK piece
 
 ## Signing
 
-Every merge to `main` that changes code builds an APK and puts it on the Releases page, once the signing
-key exists. Whoever holds the key can build an "update" that installs over the app and reads its data, so
-it is made by hand and never committed. Keep a backup: without the key, updates stop installing.
+Every merge to `main` that changes code builds a signed APK and puts it on the Releases page; the build fails
+if the signing key is missing. Whoever holds the key can build an "update" that installs over the app and reads its data, so
+it was made by hand and is never committed. Keep a backup: without the key, updates stop installing.
+This is how it was made:
 
 ```bash
 keytool -genkeypair -v -keystore ripple-release.jks -alias ripple -keyalg RSA -keysize 4096 -validity 20000
 base64 -w0 ripple-release.jks    # the value for RELEASE_KEYSTORE_BASE64 (on a Mac: base64 -i ripple-release.jks)
 ```
 
-In the repository's *Settings → Secrets and variables → Actions*, add `RELEASE_KEYSTORE_BASE64`,
+It lives in the repository's *Settings → Secrets and variables → Actions*, as `RELEASE_KEYSTORE_BASE64`,
 `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` (`ripple`) and `RELEASE_KEY_PASSWORD`.
 
 ## Fonts

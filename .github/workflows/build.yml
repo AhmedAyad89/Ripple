@@ -35,36 +35,24 @@ jobs:
           path: app/build/outputs/roborazzi
           if-no-files-found: ignore
 
-  # Every merge to main becomes a signed APK on the Releases page, once the signing key is set up
-  # (README, "Signing"). Pull requests never reach the key.
+  # Every merge to main becomes a signed APK on the Releases page (README, "Signing").
+  # Pull requests never reach the key.
   release:
     if: github.event_name == 'push'
     needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
     steps:
-      - name: Look for the signing key
-        id: key
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::No signing key yet, so no APK was released. See README, Signing."
-          fi
       - uses: actions/checkout@v7
-        if: steps.key.outputs.present
       - uses: actions/setup-java@v6
-        if: steps.key.outputs.present
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
       - name: Build and release the signed APK
-        if: steps.key.outputs.present
         env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           BUILD_NUMBER: ${{ github.run_number }}
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -72,6 +60,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          : "${KEYSTORE_BASE64:?The signing key is missing. See README, Signing.}"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE_PATH"
           ./scripts/setup-android-sdk.sh
           ./gradlew :app:assembleRelease --console=plain
