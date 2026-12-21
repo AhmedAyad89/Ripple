@@ -1,0 +1,76 @@
+package app.ripple
+
+import android.content.Context
+import androidx.work.WorkManager
+import app.ripple.claude.ApiKeys
+import app.ripple.claude.Claude
+import app.ripple.claude.ClaudeApi
+import app.ripple.data.AiCalls
+import app.ripple.data.Entries
+import app.ripple.data.Photos
+import app.ripple.data.Readings
+import app.ripple.data.RippleDatabase
+import app.ripple.reading.Reader
+import app.ripple.work.CatchUp
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import java.time.Clock
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/** Puts the parts together. The one place that may name all of them. */
+@Module
+@InstallIn(SingletonComponent::class)
+object Wiring {
+    @Provides
+    fun clock(): Clock = Clock.systemDefaultZone()
+
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): RippleDatabase = RippleDatabase.open(context)
+
+    @Provides
+    @Singleton
+    fun entries(database: RippleDatabase, clock: Clock, catchUp: CatchUp): Entries =
+        Entries(database, clock, wake = catchUp::wake)
+
+    @Provides
+    @Singleton
+    fun readings(database: RippleDatabase, clock: Clock): Readings = Readings(database, clock)
+
+    @Provides
+    @Singleton
+    fun aiCalls(database: RippleDatabase, clock: Clock): AiCalls = AiCalls(database, clock)
+
+    @Provides
+    @Singleton
+    fun photos(@ApplicationContext context: Context): Photos = Photos(File(context.filesDir, "photos"))
+
+    @Provides
+    @Singleton
+    fun apiKeys(@ApplicationContext context: Context): ApiKeys =
+        ApiKeys(context.getSharedPreferences("secrets", Context.MODE_PRIVATE), ApiKeys::androidKeystoreKey)
+
+    @Provides
+    @Singleton
+    fun claudeApi(keys: ApiKeys, calls: AiCalls): ClaudeApi = ClaudeApi(keys, calls)
+
+    @Provides
+    fun claude(api: ClaudeApi): Claude = api
+
+    @Provides
+    @Singleton
+    fun reader(claude: Claude, readings: Readings, photos: Photos): Reader = Reader(claude, readings, photos)
+
+    /** Its scope lives as long as the app, so that waking the job doesn't depend on the screen that asked for it. */
+    @Provides
+    @Singleton
+    fun catchUp(@ApplicationContext context: Context): CatchUp =
+        CatchUp(WorkManager.getInstance(context), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+}
