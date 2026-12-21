@@ -6,8 +6,9 @@ the project chat: it starts every agent, each in its own thread. All agents run 
 1. **Build.** One milestone agent builds the whole milestone.
 2. **Code review.** A fresh agent reviews the work. Fix agents handle the findings, and a deciding agent settles any
    that are uncertain. Repeat until clean, for two rounds at most; what is left then goes to Ahmed.
-3. **Merge.** When the review is clean and the checks pass.
-4. **Two reviews, side by side.** Big picture and product owner.
+3. **Merge.** When the review is clean and the checks pass. With several pull requests, each one goes through steps 2
+   and 3 before the next is reviewed.
+4. **Two reviews, side by side.** Big picture and product owner, once, when the whole milestone is merged.
 5. **Cleanup.** Threads fix what those two found. Their pull requests need passing checks, not another full cycle.
 6. **Go or wait.** The product owner says whether the next milestone starts now or needs Ahmed first.
 

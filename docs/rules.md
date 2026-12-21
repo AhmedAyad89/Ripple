@@ -7,11 +7,11 @@ Read this before changing data, the AI calls, the coach or anything the user see
   can always be rebuilt from it.
 - **Never lose an entry.** It is saved before anything touches the network. Once the app is in daily use,
   every schema change has a tested migration; never use a destructive one.
-- **A day runs from 02:00 to 02:00**, by the offset stored on the entry: use `RippleDay`, never a bare date.
+- **A day runs from 02:00 to 02:00**, by the entry's time in effect and its offset: use `RippleDay`, never a bare date.
   A night belongs to the morning it ends on. A day with nothing logged is a gap, never a fine day.
 - **The user's hand beats a guess**, and the two look different: solid is the user's, dashed is the app's.
-- **AI reads an entry when it is saved or corrected in words; code builds the days.** The day build makes no
-  AI call, and neither does Overview.
+- **AI reads an entry when it is saved or corrected in words, and tags a food added by tap; code builds the days.**
+  The day build makes no AI call, and neither does Overview.
 - **The coach changes nothing in the record.** It writes only its notebook, trials and messages, and can pass
   on the user's own words as a new entry. Its queries run read-only.
 - **Calm rules.** No warning, score or flag when food is logged. Neutral words: never "trigger", "suspect" or

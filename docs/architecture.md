@@ -48,7 +48,7 @@ use `core`; those arrows are left out to keep the picture readable.
 | `core` | `RippleDay`, levels and axes, one type per kind of entry, the day build. No Android, no database | 1 |
 | `data` | The Room database: tables, queries, the views Overview and the coach read, photo files, the read-only query runner | 1 |
 | `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
-| `reading` | The request and prompt that read an entry, storing the reply, quick-tap and worded corrections | 2 |
+| `reading` | The requests and prompts that read an entry and tag a food added by tap, storing the reply, quick-tap and worded corrections | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
 | `imports` | Health Connect, Juggluco, the one-time old-Ripple import | 3 |
 | `days` | Loads a day's rows, calls the day build in `core`, stores the result | 4 |
@@ -102,7 +102,8 @@ flowchart LR
 4. **Look.** Overview reads the rows and views straight from `data`. The coach is not involved.
 5. **Coach.** Once a day the daily look runs as a coach turn and may add to its notebook.
 
-A correction is the same path from step 2: `reading` adds an `entry_edit`, then the day is rebuilt.
+A correction in words is the same path from step 2. A quick tap needs no reading: `reading` adds an `entry_edit` and
+changes the rows, and the catch-up job tags the food if it is new, then rebuilds the day.
 
 ## Background jobs
 
@@ -110,12 +111,12 @@ All in `work`. Each is a few lines that call the parts in order.
 
 | Job | Runs | Does | AI calls |
 | --- | --- | --- | --- |
-| Catch-up | When an entry is saved or corrected, and when the app opens | Reads pending entries, then rebuilds the days touched | One per entry read |
+| Catch-up | When an entry is saved or corrected, and when the app opens | Reads pending entries, tags new foods added by tap, then rebuilds the days touched | One per entry read, one per food tagged |
 | Import | A few times a day, and when the app opens | Health Connect and Juggluco, then rebuilds the days touched | None |
 | Daily look | Once a day, in the morning (guess), skipped when nothing new was logged | One coach turn | One turn |
 | Weekly review | Once a week | One longer coach turn, then code posts the notification | One turn |
 
-So there are three places an AI call can start: reading an entry, a message on the Coach screen, and the two
+So there are three places an AI call can start: the catch-up job, a message on the Coach screen, and the two
 coach jobs. All of them go through `claude`, which logs each one.
 
 ## Screens

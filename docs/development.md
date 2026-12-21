@@ -15,12 +15,7 @@ gets unit tests and example weeks with known answers. Screen pictures are for lo
 
 ## Code
 
-- `core`: plain Kotlin, no Android. The day, levels, the kinds of entry and the day build.
-- `app`: everything else. Package `app.ripple`, one package per part.
-
-The parts, which may use which, and where a new file goes are in [architecture.md](architecture.md). In short, as a
-habit rather than a check: `ui` and `work` use the parts (`reading`, `imports`, `days`, `coach`, `backup`); the parts
-never use each other; they use `claude` and `data`; `data` uses `core`. Never the other way round.
+The parts, which may use which, and where a new file goes are in [architecture.md](architecture.md).
 
 Let the types catch mistakes. Compiler warnings fail the build. Model each kind of entry as its own type, so a bowel
 movement can't exist without its Bristol form. Give things that are easy to mix up their own type, as `RippleDay` does.
@@ -32,6 +27,8 @@ the Anthropic Java SDK. Tests use JUnit and Robolectric.
 
 Old Ripple is the `AhmedAyad89/glucolens` repository. Copy from it (Health Connect, Juggluco, photos, the
 meal request and its worker, the key store) and trim to what is needed here; don't rebuild it from scratch.
+It is private, so a thread must add it to its session first. This repository is public, so check copied code and
+test data for personal data before committing.
 
 Colours, type, corners and the card shadow come from the theme in `ui/Theme.kt`. Never write a colour or font size in
 a screen. Build screens from the shared parts in `ui/parts` first; `PartsTest` draws them all, so add a new one there.
