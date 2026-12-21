@@ -15,6 +15,10 @@ What each part does is in the [concept](https://claude.ai/artifact/FtvHvjjh29NmX
 - [x] Database with the raw record: `entry`, `entry_photo`, `entry_edit`
 - [x] The first shared parts: card, entry row, chip, segmented control, sheet
 
+**For Ahmed**
+
+- Phone check: does the APK from the Releases page install and open? It shows three empty tabs for now.
+
 ## 2. Logging
 
 **Done when** a day can be logged entirely in Ripple, offline too, and the data can be saved and restored.
@@ -26,10 +30,44 @@ Daily use starts here.
 - [ ] The check sheet and Entry detail: quick taps and corrections in words. A corrected time (instant and offset) goes in
       typed columns on `entry_edit`; one view, `entry_now`, gives each entry its time in effect, and every reader of time
       uses it, `Entries.on` first. Add both before Today lands, while version 1 of the database can still change
+- [ ] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
 - [ ] The bowel movement sheet and the "how was today" taps
 - [ ] Export everything to a zip, and restore from it, with a test that nothing changed on the way
 
-*Check on real use:* are readings right often enough that correcting them is rare?
+*Check on real use:* are readings right often enough that correcting them is rare? Does the check sheet earn its place
+beside Entry detail, and the mic beside the keyboard's own?
+
+**Decided**
+
+- The AI may set an entry's time when the words clearly say when it happened ("that was yesterday evening"). It never
+  sets a time in the future, so "onions back tomorrow" stays at now, and "bloated since lunch" fills the symptom's
+  start and leaves the entry's time alone.
+- A time Ahmed tapped, while composing or later, always beats words, even words added after it: his tap is certain, the
+  AI's reading of a sentence is a guess. So the record must tell a tapped time from the default. The AI's time is stored
+  with its reading, and `entry_now` takes the tapped time, then the AI's, then the time first saved. The AI's time looks
+  like a guess until he taps it.
+- Earlier days come forward from milestone 3 in their barest form. Without them, an entry disappears at 02:00 and can't be
+  checked, corrected or retried the next morning.
+- The Coach tab stays hidden until milestone 5, and Settings shows only what works: key, cost, export and restore. An empty
+  tab or a dead switch in daily use is clutter. The app follows the phone's light or dark; no switch for it yet.
+- The check sheet opens by itself only for a meal, and only if the reading arrives while he is still on Today and not
+  writing something else. Otherwise the row just fills in. It and Entry detail share the same controls, built once.
+- Quick taps are for meals. A symptom is corrected by its time or in words. A bowel movement or day tap is deleted and
+  logged again. Any entry can be deleted from Entry detail, and tapping a chosen day level again clears it.
+- An unread entry says why in plain words: offline, no key yet, or the key was refused. Logging works before a key is set.
+- Restore asks first, since it replaces what is on the phone. The export leaves the API key out, and Settings shows the
+  date of the last export.
+- The bowel movement sheet and the empty Today are drawn only on the canvas page "First draft (11 Dec, archived)". Use
+  those two boards, without their Patterns tab, coach card and Garmin prompt.
+
+**For Ahmed**
+
+- "Oats at 8, soup at 1" in one entry: split it into two meals, or keep one? Assumed: one entry is one meal at one time,
+  though it may also hold symptoms. Two meals are two entries.
+- Entry detail shows a food's tags, such as "Lactose", read-only. Useful, or too close to flagging a food? Assumed: shown
+  there as drawn, without "eaten out", which is not a tag, and never on the check sheet or Today.
+- Phone check, once milestone 2 is in: log offline, then online. Export to a folder that syncs off the phone, and try a
+  restore early, before there is much to lose. Until unattended backup exists, that export is the only copy.
 
 ## 3. Imports and Overview
 
