@@ -11,7 +11,7 @@ What each part does is in the [concept](https://claude.ai/artifact/FtvHvjjh29NmX
 **Done when** a merge to `main` puts a signed APK on the Releases page and it opens on the phone.
 
 - [x] Project with `core` and `app`, the theme, the three tabs, the 02:00 day, CI
-- [ ] The signing key and its four secrets (Ahmed, see the README)
+- [x] The signing key and its four secrets (see the README)
 - [x] Database with the raw record: `entry`, `entry_photo`, `entry_edit`
 - [x] The first shared parts: card, entry row, chip, segmented control, sheet
 
