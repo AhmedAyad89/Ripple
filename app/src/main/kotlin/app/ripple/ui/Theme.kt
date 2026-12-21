@@ -1,25 +1,34 @@
 package app.ripple.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ripple.R
 
 // The design system's colours, under the Material role each one plays:
 //   background = Paper, surface = Card, surfaceVariant = Sunken, outlineVariant = Line,
 //   onSurface = Ink, onSurfaceVariant = Muted, outline = Faint (outlines only, never text),
-//   primary = Green ink, primaryContainer = Green wash.
+//   primary = Green ink, primaryContainer = Green wash, scrim = what a sheet dims the screen with.
 // Screens read these roles and never write a colour of their own.
 
 private val LightColors = lightColorScheme(
@@ -34,7 +43,8 @@ private val LightColors = lightColorScheme(
     primary = Color(0xFF1F4539),
     onPrimary = Color(0xFFFFFDF9),
     primaryContainer = Color(0xFFE3ECE6),
-    onPrimaryContainer = Color(0xFF1F4539)
+    onPrimaryContainer = Color(0xFF1F4539),
+    scrim = Color(0xFF22201C)
 )
 
 private val DarkColors = darkColorScheme(
@@ -99,11 +109,33 @@ private val RippleTypography = Typography(
     labelSmall = style(Inter, FontWeight.Medium, 11.0, 14)
 )
 
+// Corners get rounder as things get bigger. Chips and pills are fully round (CircleShape).
+private val RippleShapes = Shapes(
+    // Control: buttons, inputs, switches
+    small = RoundedCornerShape(12.dp),
+    // Card
+    medium = RoundedCornerShape(18.dp),
+    // Sheet
+    large = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+)
+
+private val ShadowInk = Color(0xFF3C2D14)
+
+/** The one shadow cards have. In the dark a card is only a lighter surface. */
+@Composable
+fun Modifier.cardShadow(shape: Shape): Modifier = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+    this
+} else {
+    dropShadow(shape, Shadow(20.dp, ShadowInk, spread = (-10).dp, offset = DpOffset(0.dp, 6.dp), alpha = 0.18f))
+        .dropShadow(shape, Shadow(2.dp, ShadowInk, offset = DpOffset(0.dp, 1.dp), alpha = 0.06f))
+}
+
 @Composable
 fun RippleTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) DarkColors else LightColors,
         typography = RippleTypography,
+        shapes = RippleShapes,
         content = content
     )
 }

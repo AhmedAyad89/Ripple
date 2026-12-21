@@ -1,0 +1,66 @@
+package app.ripple.ui.parts
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** One entry in a list: the same row on Today, in Overview's day view and in search. */
+@Composable
+fun EntryRow(
+    @DrawableRes icon: Int,
+    title: String,
+    detail: String?,
+    time: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(34.dp).background(colors.surfaceVariant, CircleShape), Alignment.Center) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                Modifier.size(18.dp),
+                tint = colors.onSurfaceVariant
+            )
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Text(title, color = colors.onSurface, style = type.titleMedium)
+            if (detail != null) {
+                Text(
+                    detail,
+                    color = colors.onSurfaceVariant,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = type.bodySmall
+                )
+            }
+        }
+        Text(time, color = colors.onSurfaceVariant, style = type.bodySmall)
+    }
+}
