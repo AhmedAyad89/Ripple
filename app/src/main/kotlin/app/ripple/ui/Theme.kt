@@ -1,0 +1,109 @@
+package app.ripple.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import app.ripple.R
+
+// The design system's colours, under the Material role each one plays:
+//   background = Paper, surface = Card, surfaceVariant = Sunken, outlineVariant = Line,
+//   onSurface = Ink, onSurfaceVariant = Muted, outline = Faint (outlines only, never text),
+//   primary = Green ink, primaryContainer = Green wash.
+// Screens read these roles and never write a colour of their own.
+
+private val LightColors = lightColorScheme(
+    background = Color(0xFFF6F2EA),
+    onBackground = Color(0xFF22201C),
+    surface = Color(0xFFFFFDF9),
+    onSurface = Color(0xFF22201C),
+    surfaceVariant = Color(0xFFEFE9DE),
+    onSurfaceVariant = Color(0xFF6E675C),
+    outline = Color(0xFFA39C8F),
+    outlineVariant = Color(0xFFECE5D8),
+    primary = Color(0xFF1F4539),
+    onPrimary = Color(0xFFFFFDF9),
+    primaryContainer = Color(0xFFE3ECE6),
+    onPrimaryContainer = Color(0xFF1F4539)
+)
+
+private val DarkColors = darkColorScheme(
+    background = Color(0xFF15171B),
+    onBackground = Color(0xFFECE7DC),
+    surface = Color(0xFF1E2126),
+    onSurface = Color(0xFFECE7DC),
+    surfaceVariant = Color(0xFF262A30),
+    onSurfaceVariant = Color(0xFFA39C8F),
+    outline = Color(0xFF7D776D),
+    outlineVariant = Color(0xFF2A2E35),
+    primary = Color(0xFF8FC0A5),
+    onPrimary = Color(0xFF15171B),
+    primaryContainer = Color(0xFF23332C),
+    onPrimaryContainer = Color(0xFF8FC0A5)
+)
+
+@OptIn(ExperimentalTextApi::class)
+private fun variableFont(resId: Int, weight: FontWeight) =
+    Font(resId, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+
+/** The journal's voice: titles, entry names and the coach. */
+private val Newsreader = FontFamily(
+    variableFont(R.font.newsreader, FontWeight.Normal),
+    variableFont(R.font.newsreader, FontWeight.Medium)
+)
+
+/** The instrument's voice: labels, numbers and buttons. */
+private val Inter = FontFamily(
+    variableFont(R.font.inter, FontWeight.Normal),
+    variableFont(R.font.inter, FontWeight.Medium),
+    variableFont(R.font.inter, FontWeight.SemiBold)
+)
+
+private fun style(family: FontFamily, weight: FontWeight, size: Double, lineHeight: Int) = TextStyle(
+    fontFamily = family,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    // Even-width digits, so times and counts line up.
+    fontFeatureSettings = "tnum"
+)
+
+private val RippleTypography = Typography(
+    // Large title
+    headlineLarge = style(Newsreader, FontWeight.Medium, 34.0, 40),
+    // Title
+    headlineMedium = style(Newsreader, FontWeight.Medium, 28.0, 34),
+    // Heading
+    titleLarge = style(Newsreader, FontWeight.Normal, 20.0, 26),
+    // Entry
+    titleMedium = style(Newsreader, FontWeight.Normal, 17.0, 22),
+    // Body
+    bodyMedium = style(Inter, FontWeight.Normal, 15.0, 22),
+    // Callout
+    labelLarge = style(Inter, FontWeight.Medium, 14.0, 20),
+    // Section, written in capitals
+    labelMedium = style(Inter, FontWeight.SemiBold, 13.0, 18),
+    // Caption
+    bodySmall = style(Inter, FontWeight.Normal, 12.5, 17),
+    // Small
+    labelSmall = style(Inter, FontWeight.Medium, 11.0, 14)
+)
+
+@Composable
+fun RippleTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (dark) DarkColors else LightColors,
+        typography = RippleTypography,
+        content = content
+    )
+}

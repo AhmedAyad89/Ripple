@@ -1,3 +1,40 @@
 # Ripple
 
-A personal Android app that keeps eating, sleep, training and how each day felt in one place.
+A personal Android app that keeps eating, sleep, training and how each day felt in one place, shows it
+over time, and has a coach to make sense of it with. Everything stays on the phone; the only network
+calls go to the Claude API with the owner's own key. It is not a medical device.
+
+It replaces the first Ripple (`glucolens`) and installs beside it.
+
+- [The build plan](docs/plan.md): five milestones and where we are.
+- [Development](docs/development.md): testing, code layout and stack.
+- [Rules](docs/rules.md): what must always hold.
+
+## Build
+
+You need JDK 21. `./scripts/setup-android-sdk.sh` installs the Android SDK pieces if you don't have them.
+
+```bash
+./gradlew check                       # format, tests and lint
+./gradlew :app:recordRoborazziDebug   # draws the screens to app/build/outputs/roborazzi
+./gradlew :app:assembleDebug          # a debug APK, installable beside the real app
+```
+
+## Signing
+
+Every merge to `main` that changes code builds an APK and puts it on the Releases page, once the signing
+key exists. Whoever holds the key can build an "update" that installs over the app and reads its data, so
+it is made by hand and never committed. Keep a backup: without the key, updates stop installing.
+
+```bash
+keytool -genkeypair -v -keystore ripple-release.jks -alias ripple -keyalg RSA -keysize 4096 -validity 20000
+base64 -w0 ripple-release.jks    # the value for RELEASE_KEYSTORE_BASE64 (on a Mac: base64 -i ripple-release.jks)
+```
+
+In the repository's *Settings → Secrets and variables → Actions*, add `RELEASE_KEYSTORE_BASE64`,
+`RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` (`ripple`) and `RELEASE_KEY_PASSWORD`.
+
+## Fonts
+
+Newsreader and Inter, both under the SIL Open Font License; the licences are in
+`app/src/main/assets/licenses`.
