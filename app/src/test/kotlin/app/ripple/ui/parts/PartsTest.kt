@@ -1,0 +1,117 @@
+package app.ripple.ui.parts
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import app.ripple.R
+import app.ripple.ui.RippleTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Draws the shared parts together, on made-up entries, so they can be looked at in light and dark. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h844dp-xxhdpi")
+class PartsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `draws in light, and a segment can be picked`() {
+        compose.setContent { RippleTheme(dark = false) { Parts() } }
+        captureScreenRoboImage("build/outputs/roborazzi/parts-light.png")
+
+        compose.onNodeWithText("Week").assertIsSelected()
+        compose.onNodeWithText("Month").performClick().assertIsSelected()
+        compose.onNodeWithText("Week").assertIsNotSelected()
+    }
+
+    @Test
+    fun `draws in dark`() {
+        compose.setContent { RippleTheme(dark = true) { Parts() } }
+        captureScreenRoboImage("build/outputs/roborazzi/parts-dark.png")
+    }
+
+    @Test
+    fun `draws a sheet in light`() {
+        compose.setContent { RippleTheme(dark = false) { PartsWithSheet() } }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/sheet-light.png")
+    }
+
+    @Test
+    fun `draws a sheet in dark`() {
+        compose.setContent { RippleTheme(dark = true) { PartsWithSheet() } }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/sheet-dark.png")
+    }
+}
+
+@Composable
+private fun Parts() {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
+        Arrangement.spacedBy(12.dp)
+    ) {
+        var zoom by remember { mutableStateOf("Week") }
+        SegmentedControl(listOf("Day", "Week", "Month"), zoom, { zoom = it }, label = { it })
+        RippleCard {
+            Text("What happened?", style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionChip("Bowel movement", onClick = {}, icon = R.drawable.ic_add)
+                ActionChip("Eaten out", onClick = {}, on = true)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TagChip("Wheat")
+                TagChip("Onion family")
+            }
+        }
+        RippleCard(padding = CardOfRows) {
+            EntryRow(R.drawable.ic_symptom, "Bloated since lunch", "Gut · mild · since about 13:30", "15:20", {})
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            EntryRow(
+                R.drawable.ic_meal,
+                "Lentil soup, sourdough and a long name that wraps",
+                "Lentils, wheat, onion, carrot, celery, olive oil · eaten out",
+                "13:05",
+                {}
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            EntryRow(R.drawable.ic_bowel, "Bowel movement", null, "10:40", {})
+        }
+    }
+}
+
+@Composable
+private fun PartsWithSheet() {
+    Parts()
+    RippleSheet(onDismiss = {}) {
+        Text("Lentil soup, sourdough", style = MaterialTheme.typography.headlineMedium)
+        SegmentedControl(listOf("Small", "Medium", "Large"), selected = null, {}, label = { it })
+    }
+}

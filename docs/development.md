@@ -33,7 +33,14 @@ the Anthropic Java SDK. Tests use JUnit and Robolectric.
 Old Ripple is the `AhmedAyad89/glucolens` repository. Copy from it (Health Connect, Juggluco, photos, the
 meal request and its worker, the key store) and trim to what is needed here; don't rebuild it from scratch.
 
-Colours and type come from the theme in `ui/Theme.kt`. Never write a colour or font size in a screen.
+Colours, type, corners and the card shadow come from the theme in `ui/Theme.kt`. Never write a colour or font size in
+a screen. Build screens from the shared parts in `ui/parts` first; `PartsTest` draws them all, so add a new one there.
+
+## The database
+
+Room writes the schema of the current version to `app/schemas`; commit it. No entry can be saved in the app until Today
+lands, so until then version 1 may still change in place. After that, raise the version and add a migration with a
+test that starts from the old schema file.
 
 ## Pull requests
 

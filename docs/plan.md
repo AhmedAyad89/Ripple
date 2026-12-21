@@ -12,8 +12,8 @@ What each part does is in the [concept](https://claude.ai/artifact/FtvHvjjh29NmX
 
 - [x] Project with `core` and `app`, the theme, the three tabs, the 02:00 day, CI
 - [ ] The signing key and its four secrets (Ahmed, see the README)
-- [ ] Database with the raw record: `entry`, `entry_photo`, `entry_edit`
-- [ ] The first shared parts: card, entry row, chip, segmented control, sheet
+- [x] Database with the raw record: `entry`, `entry_photo`, `entry_edit`
+- [x] The first shared parts: card, entry row, chip, segmented control, sheet
 
 ## 2. Logging
 

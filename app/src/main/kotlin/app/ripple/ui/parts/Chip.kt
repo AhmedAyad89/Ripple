@@ -1,0 +1,63 @@
+package app.ripple.ui.parts
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+
+/** A small action: outlined, or green while [on]. */
+@Composable
+fun ActionChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    on: Boolean = false
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = CircleShape,
+        color = if (on) colors.primaryContainer else Color.Transparent,
+        contentColor = if (on) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        border = if (on) null else BorderStroke(1.dp, colors.outlineVariant)
+    ) {
+        ChipContent(label, icon)
+    }
+}
+
+/** A label, such as a food's tag. Not something to tap. */
+@Composable
+fun TagChip(label: String, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier, CircleShape, color = colors.surfaceVariant, contentColor = colors.onSurface) {
+        ChipContent(label, icon = null)
+    }
+}
+
+@Composable
+private fun ChipContent(label: String, @DrawableRes icon: Int?) {
+    Row(
+        Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.size(14.dp))
+        Text(label, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+    }
+}

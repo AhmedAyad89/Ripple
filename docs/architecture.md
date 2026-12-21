@@ -71,8 +71,9 @@ Three things follow from these.
 - **Room stays inside `data`.** Its row classes and annotations are not seen above it. `data` hands up `core`
   types where a type carries a rule (an entry, a day, a level) and plain values otherwise.
 - **One way in for an entry.** Today, the coach's `log_entry` and the old-Ripple import all save through the same
-  function in `data`. It writes the row as pending and wakes the catch-up job. The wake is handed to `data` when
-  the app is wired up, so `data` knows nothing about WorkManager.
+  function in `data`, `Entries.save`. It writes the row as pending and wakes the catch-up job. The wake is handed to
+  `data` when the app is wired up, so `data` knows nothing about WorkManager. (The wake and the wiring come in
+  milestone 2.)
 - **The coach cannot write the record because it has no code that does.** Its queries go through the read-only
   runner in `data`. Its only writers are the notebook, trials, messages and that one save function.
 
@@ -144,6 +145,10 @@ app/src/main/kotlin/app/ripple/
     reading/  imports/  days/  coach/  backup/
     claude/
     data/
+        RippleDatabase.kt               the database and its version
+        EntryTables.kt  Entries.kt      the raw record's rows and queries; saving and reading entries
+
+app/schemas/                            the schema of each database version, written by the build
 
 app/src/test/kotlin/app/ripple/         mirrors the packages above
 app/src/test/resources/replies/         recorded Claude replies (made up, never real data)
