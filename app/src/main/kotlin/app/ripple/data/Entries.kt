@@ -25,7 +25,10 @@ class Entries(database: RippleDatabase, private val clock: Clock) {
         return EntryId(dao.insert(row, photos))
     }
 
-    /** The day's entries, newest first, again whenever they change. */
+    /**
+     * The day's entries, newest first, again whenever they change. Goes by the time first saved: corrected times
+     * come with the check sheet.
+     */
     fun on(day: RippleDay): Flow<List<Entry>> {
         // Which day an entry belongs to depends on its own offset, so ask for every moment that is this
         // calendar date or the next one somewhere, and let RippleDay decide.
@@ -78,7 +81,7 @@ private const val FREE = "free"
 private const val BOWEL = "bowel"
 private const val DAY_TAP = "day_tap"
 
-/** Enums are stored as their name in lower case. Renaming a constant therefore needs a migration. */
+/** Enums are stored as their name in lower case, so renaming one needs a migration. `EntriesTest` pins the words. */
 private val Enum<*>.stored: String get() = name.lowercase()
 
 private inline fun <reified T : Enum<T>> fromStored(word: String): T = enumValues<T>().first { it.stored == word }

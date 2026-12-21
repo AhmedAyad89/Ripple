@@ -71,7 +71,8 @@ Three things follow from these.
 - **Room stays inside `data`.** Its row classes and annotations are not seen above it. `data` hands up `core`
   types where a type carries a rule (an entry, a day, a level) and plain values otherwise.
 - **One way in for an entry.** Today, the coach's `log_entry` and the old-Ripple import all save through the same
-  function in `data`, `Entries.save`. It writes the row as pending and wakes the catch-up job. The wake is handed to
+  function in `data`, `Entries.save`. It writes the row, as pending when it holds words or photos to read and as ready
+  otherwise (a bowel movement, a day tap), and wakes the catch-up job. The wake is handed to
   `data` when the app is wired up, so `data` knows nothing about WorkManager. (The wake and the wiring come in
   milestone 2.)
 - **The coach cannot write the record because it has no code that does.** Its queries go through the read-only
@@ -83,7 +84,7 @@ The wiring (Hilt modules), `RippleApp` and `MainActivity` sit in the root packag
 
 ```mermaid
 flowchart LR
-    A["Today<br/>save"] --> B[("entry<br/>pending")]
+    A["Today<br/>save"] --> B[("entry<br/>pending, or ready<br/>if nothing to read")]
     B --> C["catch-up job"]
     C --> D["reading<br/>one Claude call"]
     D --> E[("reading, meal,<br/>food, symptom")]

@@ -67,6 +67,29 @@ class EntriesTest {
         assertEquals(setOf("first", "in Auckland", "in Honolulu"), texts.toSet())
     }
 
+    /** Saved rows hold these words for good. If this fails, migrate the old rows or undo the rename. */
+    @Test
+    fun `the stored words stay the same, and are read back`() = runBlocking {
+        val time = at("2026-12-21T12:00:00+01:00")
+        val words = mapOf(
+            EntryKind.Free("Soup") to listOf("free", "pending", null, null),
+            EntryKind.BowelMovement(BristolForm(4), urgent = false) to listOf("bowel", "ready", null, null),
+            EntryKind.DayTap(Axis.Overall, Level.Fine) to listOf("day_tap", "ready", "overall", "fine"),
+            EntryKind.DayTap(Axis.Gut, Level.Meh) to listOf("day_tap", "ready", "gut", "meh"),
+            EntryKind.DayTap(Axis.Sleep, Level.Bad) to listOf("day_tap", "ready", "sleep", "bad"),
+            EntryKind.DayTap(Axis.Energy, Level.Fine) to listOf("day_tap", "ready", "energy", "fine")
+        )
+        words.keys.forEach { entries.save(it, time) }
+
+        val rows = database.entryDao().between(0, Long.MAX_VALUE).first().map { it.entry }.sortedBy { it.id }
+        assertEquals(words.values.toList(), rows.map { listOf(it.kind, it.status, it.tapAxis, it.tapLevel) })
+
+        // Nothing marks an entry failed yet, so put that word in by hand.
+        database.entryDao().insert(rows.first().copy(id = 0, status = "failed"))
+        val statuses = entries.on(day("2026-12-21")).first().map { it.status }
+        assertEquals(ReadingStatus.entries.toSet(), statuses.toSet())
+    }
+
     private suspend fun save(text: String, time: String) = entries.save(EntryKind.Free(text), at(time))
 
     private fun at(time: String) = OffsetDateTime.parse(time)

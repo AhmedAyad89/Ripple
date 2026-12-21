@@ -15,11 +15,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.ui.RippleTheme
@@ -69,6 +72,15 @@ class PartsTest {
         compose.setContent { RippleTheme(dark = true) { PartsWithSheet() } }
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/sheet-dark.png")
+    }
+
+    @Test
+    fun `a tall sheet scrolls to its end`() {
+        compose.setContent {
+            RippleTheme(dark = false) { RippleSheet(onDismiss = {}) { repeat(60) { Text("Line $it") } } }
+        }
+        compose.onNodeWithText("Line 59").assertIsNotDisplayed()
+        compose.onNodeWithText("Line 59").performScrollTo().assertIsDisplayed()
     }
 }
 

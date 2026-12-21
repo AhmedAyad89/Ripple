@@ -23,7 +23,9 @@ Daily use starts here.
 - [ ] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
 - [ ] Settings with the Claude API key and this month's cost
 - [ ] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
-- [ ] The check sheet and Entry detail: quick taps and corrections in words
+- [ ] The check sheet and Entry detail: quick taps and corrections in words. A corrected time (instant and offset) goes in
+      typed columns on `entry_edit`; one view, `entry_now`, gives each entry its time in effect, and every reader of time
+      uses it, `Entries.on` first. Add both before Today lands, while version 1 of the database can still change
 - [ ] The bowel movement sheet and the "how was today" taps
 - [ ] Export everything to a zip, and restore from it, with a test that nothing changed on the way
 
@@ -36,7 +38,8 @@ Daily use starts here.
 - [ ] Garmin sleep and workouts through Health Connect
 - [ ] Overview by day, week and month
 - [ ] Juggluco glucose, behind its switch
-- [ ] A small old-Ripple release that exports a zip, and the one-time import here
+- [ ] A small old-Ripple release that exports a zip, and the one-time import here. `Entries.save` marks every entry with
+      words or photos as pending, so the import needs a way to save older ones unread: only the last 2 months are re-read
 
 *Find out on the phone:* does Garmin write HRV to Health Connect, and how soon after waking does sleep arrive?
 
@@ -44,7 +47,8 @@ Daily use starts here.
 
 **Done when** every day has levels that match how it felt, and any food can be looked up.
 
-- [ ] The day build in `core`: levels for overall, gut, sleep and energy, rebuilt when something changes
+- [ ] The day build in `core`: levels for overall, gut, sleep and energy, rebuilt when something changes.
+      An entry whose time is corrected to another day touches both days
 - [ ] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
 - [ ] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [ ] The six-month zoom
