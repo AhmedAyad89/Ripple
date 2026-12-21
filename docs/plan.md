@@ -25,7 +25,7 @@ Daily use starts here.
 - [ ] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
 - [ ] The check sheet and Entry detail: quick taps and corrections in words
 - [ ] The bowel movement sheet and the "how was today" taps
-- [ ] Export everything to a zip, and restore from it
+- [ ] Export everything to a zip, and restore from it, with a test that nothing changed on the way
 
 *Check on real use:* are readings right often enough that correcting them is rare?
 
@@ -45,6 +45,7 @@ Daily use starts here.
 **Done when** every day has levels that match how it felt, and any food can be looked up.
 
 - [ ] The day build in `core`: levels for overall, gut, sleep and energy, rebuilt when something changes
+- [ ] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
 - [ ] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [ ] The six-month zoom
 - [ ] Search, and a page for any food, tag or symptom
@@ -57,6 +58,7 @@ Daily use starts here.
 
 - [ ] Choose the coach's model by trying a few real questions
 - [ ] The conversation, with the read-only tools (`get_days`, `run_query`, web search)
+- [ ] A test that throws hostile queries at `run_query`: none may write
 - [ ] The notebook: notes with history, and the two pinned ones
 - [ ] Trials, and their spans on Overview
 - [ ] The daily look, the weekly review and the one weekly notification
@@ -64,4 +66,5 @@ Daily use starts here.
 ## Not in these milestones
 
 Kept for when use shows the need: multi-day loads, fixed analysis functions, more Overview views, the Garmin stress
-score, saved dishes, in-app voice recording, merging two names for one food, unattended backup, emulator tests in CI.
+score, saved dishes, in-app voice recording, merging two names for one food, unattended backup, emulator tests in CI,
+custom lint rules.

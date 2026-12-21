@@ -10,10 +10,21 @@ The everyday commands are in [CLAUDE.md](../CLAUDE.md). To run one app test clas
 CI runs format, tests and lint on every pull request. There is no emulator in cloud sessions (no KVM), so
 look at the Roborazzi pictures in `app/build/outputs/roborazzi` instead. What only a phone can show, ask the user to check.
 
+Test mostly end to end, through the real database with a recorded Claude reply. The day build is pure logic, so it
+gets unit tests and example weeks with known answers. Screen pictures are for looking at and never fail a build.
+
 ## Code
 
 - `core`: plain Kotlin, no Android. The day, levels and the day build.
 - `app`: everything else. Package `app.ripple`; screens in `app.ripple.ui`.
+
+Which package may use which, as a habit rather than a check: `ui` uses `reading`, `imports` and `coach`; those use
+`data`; `data` uses `core`. Never the other way round.
+
+Let the types catch mistakes. Compiler warnings fail the build. Model each kind of entry as its own type, so a bowel
+movement can't exist without its Bristol form. Give things that are easy to mix up their own type, as `RippleDay` does.
+
+Delete code nothing uses, and trim what is copied from old Ripple.
 
 Stack, added when first needed: Compose, Room 3 (`androidx.room3`), WorkManager, Hilt, Health Connect,
 the Anthropic Java SDK. Tests use JUnit and Robolectric.
