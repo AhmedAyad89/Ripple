@@ -15,11 +15,12 @@ gets unit tests and example weeks with known answers. Screen pictures are for lo
 
 ## Code
 
-- `core`: plain Kotlin, no Android. The day, levels and the day build.
-- `app`: everything else. Package `app.ripple`; screens in `app.ripple.ui`.
+- `core`: plain Kotlin, no Android. The day, levels, the kinds of entry and the day build.
+- `app`: everything else. Package `app.ripple`, one package per part.
 
-Which package may use which, as a habit rather than a check: `ui` uses `reading`, `imports` and `coach`; those use
-`data`; `data` uses `core`. Never the other way round.
+The parts, which may use which, and where a new file goes are in [architecture.md](architecture.md). In short, as a
+habit rather than a check: `ui` and `work` use the parts (`reading`, `imports`, `days`, `coach`, `backup`); the parts
+never use each other; they use `claude` and `data`; `data` uses `core`. Never the other way round.
 
 Let the types catch mistakes. Compiler warnings fail the build. Model each kind of entry as its own type, so a bowel
 movement can't exist without its Bristol form. Give things that are easy to mix up their own type, as `RippleDay` does.
