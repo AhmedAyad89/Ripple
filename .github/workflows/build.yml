@@ -35,7 +35,7 @@ jobs:
           path: app/build/outputs/roborazzi
           if-no-files-found: ignore
 
-  # Every merge to main becomes a signed APK on the Releases page (README, "Signing").
+  # Every merge to main that changes code becomes a signed APK on the Releases page (README, "Signing").
   # Pull requests never reach the key.
   release:
     if: github.event_name == 'push'

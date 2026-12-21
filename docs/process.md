@@ -4,8 +4,8 @@ The milestones are in [plan.md](plan.md). Each goes through these steps, in orde
 the project chat: it starts every agent, each in its own thread. All agents run on Opus 5.6.
 
 1. **Build.** One milestone agent builds the whole milestone.
-2. **Code review, for every pull request.** A fresh agent reviews it. Fix agents handle the findings, and a deciding agent settles any
-   that are uncertain. Repeat until clean, for two rounds at most; what is left then goes to Ahmed.
+2. **Code review, for every pull request.** A fresh agent reviews it. Fix agents handle the findings, and a deciding
+   agent settles any that are uncertain. Repeat until clean, for two rounds at most; what is left then goes to Ahmed.
 3. **Merge.** When the review is clean and the checks pass, before the next pull request is reviewed.
 4. **Two reviews, side by side.** Big picture and product owner, once, when the whole milestone is merged.
 5. **Cleanup.** Threads fix what those two found. Their pull requests go through steps 2 and 3 too, but not step 4.
@@ -42,6 +42,7 @@ write the question down.
 
 In [plan.md](plan.md), under the milestone it belongs to, in one line each:
 
+- **Decided by Ahmed:** his answers. Agents don't change these.
 - **Decided:** product choices made without Ahmed, with the reason.
 - **For Ahmed:** open questions, with what was assumed meanwhile, and phone checks. Delete each once he has answered.
 

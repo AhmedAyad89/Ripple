@@ -7,7 +7,7 @@ calls go to the Claude API with the owner's own key. It is not a medical device.
 It replaces the first Ripple (`glucolens`) and installs beside it.
 
 - [The build plan](docs/plan.md): five milestones and where we are.
-- [Development](docs/development.md): testing, code layout and stack.
+- [Development](docs/development.md): testing, code habits and stack.
 - [Architecture](docs/architecture.md): the parts and the folders.
 - [Rules](docs/rules.md): what must always hold.
 
@@ -24,8 +24,8 @@ You need JDK 21. `./scripts/setup-android-sdk.sh` installs the Android SDK piece
 ## Signing
 
 Every merge to `main` that changes code builds a signed APK and puts it on the Releases page; the build fails
-if the signing key is missing. Whoever holds the key can build an "update" that installs over the app and reads its data, so
-it was made by hand and is never committed. Keep a backup: without the key, updates stop installing.
+if the signing key is missing. Whoever holds the key can build an "update" that installs over the app and
+reads its data, so it was made by hand and is never committed. Keep a backup: without the key, updates stop installing.
 This is how it was made:
 
 ```bash
