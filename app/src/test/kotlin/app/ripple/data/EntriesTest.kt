@@ -91,7 +91,6 @@ class EntriesTest {
         assertEquals(setOf(ReadingStatus.Failed, ReadingStatus.Ready), statuses.toSet())
     }
 
-    /** Like the test above, for the corrections. */
     @Test
     fun `the words for what was read and what it cost stay the same too`() {
         assertEquals(listOf("small", "medium", "large"), Portion.entries.map { it.stored })
@@ -101,6 +100,7 @@ class EntriesTest {
         assertEquals(listOf("reading", "tagging"), CallPurpose.entries.map { it.stored })
     }
 
+    /** Like the test above, for the corrections. */
     @Test
     fun `the stored corrections stay the same, and are read back`() = runBlocking {
         val id = save("Soup", "2026-12-21T12:00:00+01:00")

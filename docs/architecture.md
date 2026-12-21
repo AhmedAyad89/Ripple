@@ -96,7 +96,9 @@ flowchart LR
 
 1. **Save.** `ui` writes the entry through `data`. It is on Today at once. Nothing so far needs the network.
 2. **Read.** The catch-up job hands each pending entry to `reading`, which makes one Claude call and stores the
-   reply. No network: the job waits. A failure: the entry is marked failed and can be retried.
+   reply. No network, a busy API or a key that doesn't
+   work: the entry stays pending and is tried again later. A reply that is no use: the entry is marked failed and can
+   be retried by hand.
 3. **Build.** The same job then has `days` rebuild every day that was touched. No AI call.
 4. **Look.** Overview reads the rows and views straight from `data`. The coach is not involved.
 5. **Coach.** Once a day the daily look runs as a coach turn and may add to its notebook.
@@ -110,7 +112,7 @@ All in `work`. Each is a few lines that call the parts in order.
 
 | Job | Runs | Does | AI calls |
 | --- | --- | --- | --- |
-| Catch-up | When an entry is saved or corrected, and when the app opens | Reads pending entries, tags new foods added by tap, then rebuilds the days touched | One per entry read, one per food tagged |
+| Catch-up | When an entry is saved or corrected, and when the app opens | Reads pending entries, tags new foods added by tap, then rebuilds the days touched | One per entry read, one for the new foods together |
 | Import | A few times a day, and when the app opens | Health Connect and Juggluco, then rebuilds the days touched | None |
 | Daily look | Once a day, in the morning (guess), skipped when nothing new was logged | One coach turn | One turn |
 | Weekly review | Once a week | One longer coach turn, then code posts the notification | One turn |
@@ -150,6 +152,7 @@ app/src/main/kotlin/app/ripple/
         EntryTables.kt  Entries.kt      the raw record's rows and queries; saving, correcting and watching entries
         ReadingTables.kt  Readings.kt   what the AI read: its rows; what waits to be read, storing a reply
         AiCalls.kt                      the cost log
+        Photos.kt                       the photo files
 
 app/schemas/                            the schema of each database version, written by the build
 

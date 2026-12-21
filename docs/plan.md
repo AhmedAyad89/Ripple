@@ -24,7 +24,7 @@ Daily use starts here.
 
 - [ ] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
 - [ ] Settings with the Claude API key and this month's cost
-- [ ] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
+- [x] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
 - [ ] The check sheet and Entry detail: quick taps and corrections in words
 - [x] The time in effect, as the technical design's data model describes it: `time_tapped` on `entry`, typed time columns on
       `entry_edit`, and the `entry_now` view, which every reader of time uses, `Entries.on` first. Add these before Today
@@ -63,6 +63,13 @@ beside Entry detail, and the mic beside the keyboard's own?
   date of the last export.
 - An entry with a meal may also hold symptoms, since one sentence often says both. Tags are read-only and stay off the
   check sheet and Today, where they would read as a flag; "eaten out" is not a tag.
+- Claude Opus 5.5 at low effort reads entries, as the technical design says. When its safety check declines one, the API
+  passes it on to another model by itself, and the cost log counts both. Food tags come from a short list of suggestions
+  in the prompt; Claude may add a label, and nothing in the code depends on the list.
+- A photo is kept at 1568 pixels on its long side, and the original is not kept in Ripple. Claude can see a little finer,
+  but every photo is also carried in every export.
+- The Claude library adds a lot to the size of the APK, because the build shrinks nothing. Kept simple until the size
+  bothers someone.
 
 **For Ahmed**
 
