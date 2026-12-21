@@ -15,9 +15,7 @@ What each part does is in the [concept](https://claude.ai/artifact/FtvHvjjh29NmX
 - [x] Database with the raw record: `entry`, `entry_photo`, `entry_edit`
 - [x] The first shared parts: card, entry row, chip, segmented control, sheet
 
-**For Ahmed**
-
-- Phone check: does the APK from the Releases page install and open? It shows three empty tabs for now.
+Checked on the phone: the APK installs, opens and updates over an older one.
 
 ## 2. Logging
 
@@ -38,6 +36,11 @@ Daily use starts here.
 *Check on real use:* are readings right often enough that correcting them is rare? Does the check sheet earn its place
 beside Entry detail, and the mic beside the keyboard's own?
 
+**Decided by Ahmed**
+
+- One entry is one meal. Two meals are two entries; the app never splits one.
+- Entry detail shows a food's tags. When there are many, they are collapsed.
+
 **Decided**
 
 - The AI may set an entry's time when the words clearly say when it happened ("that was yesterday evening"). It never
@@ -56,13 +59,11 @@ beside Entry detail, and the mic beside the keyboard's own?
 - An unread entry says why in plain words: offline, no key yet, or the key was refused. Logging works before a key is set.
 - Restore asks first, since it replaces what is on the phone. The export leaves the API key out, and Settings shows the
   date of the last export.
+- An entry with a meal may also hold symptoms, since one sentence often says both. Tags are read-only and stay off the
+  check sheet and Today, where they would read as a flag; "eaten out" is not a tag.
 
 **For Ahmed**
 
-- "Oats at 8, soup at 1" in one entry: split it into two meals, or keep one? Assumed: one entry is one meal at one time,
-  though it may also hold symptoms. Two meals are two entries.
-- Entry detail shows a food's tags, such as "Lactose", read-only. Useful, or too close to flagging a food? Assumed: shown
-  there as drawn, without "eaten out", which is not a tag, and never on the check sheet or Today.
 - Phone check, once milestone 2 is in: log offline, then online. Export to a folder that syncs off the phone, and try a
   restore early, before there is much to lose. Until unattended backup exists, that export is the only copy.
 
