@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ripple</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_overview">Overview</string>
+    <string name="tab_coach">Coach</string>
+</resources>
