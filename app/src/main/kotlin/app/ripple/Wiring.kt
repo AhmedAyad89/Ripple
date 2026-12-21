@@ -12,6 +12,8 @@ import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
 import app.ripple.reading.Reader
+import app.ripple.ui.entry.Unread
+import app.ripple.ui.entry.whyUnread
 import app.ripple.work.CatchUp
 import dagger.Module
 import dagger.Provides
@@ -20,17 +22,29 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+
+/** The phone's own time, in the zone it is in now. The system's clock would keep the zone the app was opened in. */
+private object PhoneClock : Clock() {
+    override fun instant(): Instant = Instant.now()
+
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+
+    override fun withZone(zone: ZoneId): Clock = system(zone)
+}
 
 /** Puts the parts together. The one place that may name all of them. */
 @Module
 @InstallIn(SingletonComponent::class)
 object Wiring {
     @Provides
-    fun clock(): Clock = Clock.systemDefaultZone()
+    fun clock(): Clock = PhoneClock
 
     @Provides
     @Singleton
@@ -74,4 +88,7 @@ object Wiring {
     @Singleton
     fun catchUp(@ApplicationContext context: Context): CatchUp =
         CatchUp(WorkManager.getInstance(context), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    @Provides
+    fun unread(keys: ApiKeys, catchUp: CatchUp): Flow<Unread> = whyUnread(keys.state, catchUp.state)
 }

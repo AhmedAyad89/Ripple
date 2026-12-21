@@ -141,8 +141,10 @@ core/src/main/kotlin/app/ripple/core/
 app/src/main/kotlin/app/ripple/
     RippleApp.kt  MainActivity.kt  Wiring.kt
     ui/
-        Theme.kt  RippleScreen.kt       the theme, the three tabs
-        parts/                          card, entry row, chip, segmented control, sheet
+        Theme.kt  RippleScreen.kt       the theme, the tabs
+        Screen.kt  Dates.kt             a screen's title and scrolling, how dates are written
+        parts/                          card, entry row, chip, button, segmented control, sheet
+        entry/                          what more than one screen shows of an entry: the list, picking a time
         today/  overview/  coach/  settings/
     work/
     reading/  imports/  days/  coach/  backup/

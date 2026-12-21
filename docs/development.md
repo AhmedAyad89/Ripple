@@ -35,9 +35,9 @@ a screen. Build screens from the shared parts in `ui/parts` first; `PartsTest` d
 
 ## The database
 
-Room writes the schema of the current version to `app/schemas`; commit it. No entry can be saved in the app until Today
-lands, so until then version 1 may still change in place. After that, raise the version and add a migration with a
-test that starts from the old schema file.
+Room writes the schema of the current version to `app/schemas`; commit it. Version 1 is in use on a real phone, so it
+never changes again. To change a table, raise the version and add a migration with a test that starts from the old
+schema file.
 
 ## Pull requests
 

@@ -22,15 +22,15 @@ Checked on the phone: the APK installs, opens and updates over an older one.
 **Done when** a day can be logged entirely in Ripple, offline too, and the data can be saved and restored.
 Daily use starts here.
 
-- [ ] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
-- [ ] Settings with the Claude API key and this month's cost
+- [x] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
+- [x] Settings with the Claude API key and this month's cost
 - [x] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
 - [ ] The check sheet and Entry detail: quick taps and corrections in words
 - [x] The time in effect, as the technical design's data model describes it: `time_tapped` on `entry`, typed time columns on
       `entry_edit`, and the `entry_now` view, which every reader of time uses, `Entries.on` first. Add these before Today
       lands, while version 1 of the database can still change
-- [ ] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
-- [ ] The bowel movement sheet and the "how was today" taps
+- [x] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
+- [x] The bowel movement sheet and the "how was today" taps
 - [ ] Export everything to a zip, and restore from it, with a test that nothing changed on the way
 
 *Check on real use:* are readings right often enough that correcting them is rare? Does the check sheet earn its place
@@ -66,6 +66,9 @@ beside Entry detail, and the mic beside the keyboard's own?
 - Claude Opus 5.5 at low effort reads entries, as the technical design says. When its safety check declines one, the API
   passes it on to another model by itself, and the cost log counts both. Food tags come from a short list of suggestions
   in the prompt; Claude may add a label, and nothing in the code depends on the list.
+- A time is picked as hours and minutes only. One that has yet to come means the day before, and the dialog says so. For
+  any other day, words do: "that was on Friday".
+- Overview opens on yesterday, because today has its own screen, and shows the day's taps as rows, which Today does not.
 - A photo is kept at 1568 pixels on its long side, and the original is not kept in Ripple. Claude can see a little finer,
   but every photo is also carried in every export.
 - The Claude library adds a lot to the size of the APK, because the build shrinks nothing. Kept simple until the size
@@ -73,7 +76,8 @@ beside Entry detail, and the mic beside the keyboard's own?
 
 **For Ahmed**
 
-- Phone check, once milestone 2 is in: log offline, then online. Export to a folder that syncs off the phone, and try a
+- Phone check, once milestone 2 is in: enter the Claude key, and log a meal with a photo, by voice and from the gallery.
+  Log offline, then online. Turn the phone, and leave the app half way through writing. Export to a folder that syncs off the phone, and try a
   restore early, before there is much to lose. Until unattended backup exists, that export is the only copy.
 
 ## 3. Imports and Overview

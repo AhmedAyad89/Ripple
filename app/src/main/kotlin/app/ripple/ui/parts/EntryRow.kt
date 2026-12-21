@@ -28,39 +28,54 @@ fun EntryRow(
     title: String,
     detail: String?,
     time: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    /** The app is busy with it: a green mark. */
+    waiting: Boolean = false,
+    /** What stands in place of the time, such as a way to try again. */
+    action: (@Composable () -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(34.dp).background(colors.surfaceVariant, CircleShape), Alignment.Center) {
+        Box(
+            Modifier.size(
+                34.dp
+            ).background(if (waiting) colors.primaryContainer else colors.surfaceVariant, CircleShape),
+            Alignment.Center
+        ) {
             Icon(
                 painterResource(icon),
                 contentDescription = null,
                 Modifier.size(18.dp),
-                tint = colors.onSurfaceVariant
+                tint = if (waiting) colors.primary else colors.onSurfaceVariant
             )
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Text(title, color = colors.onSurface, style = type.titleMedium)
+            Text(
+                title,
+                color = colors.onSurface,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
+                style = type.titleMedium
+            )
             if (detail != null) {
                 Text(
                     detail,
                     color = colors.onSurfaceVariant,
                     overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
+                    maxLines = 2,
                     style = type.bodySmall
                 )
             }
         }
-        Text(time, color = colors.onSurfaceVariant, style = type.bodySmall)
+        if (action != null) action() else Text(time, color = colors.onSurfaceVariant, style = type.bodySmall)
     }
 }

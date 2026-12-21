@@ -20,7 +20,7 @@ data class Entry(
     /** In the order they were made. */
     val corrections: List<Correction> = emptyList()
 ) {
-    val day: RippleDay get() = RippleDay.of(occurredAt.toInstant(), occurredAt.offset)
+    val day: RippleDay get() = RippleDay.of(occurredAt)
 }
 
 /** Where an entry's time comes from, strongest first: a tap beats words, and words beat the moment it was saved. */

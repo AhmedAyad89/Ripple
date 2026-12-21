@@ -167,6 +167,7 @@ class ClaudeApiTest {
         answer(400, error("invalid_request_error", "This key needs a workspace"))
         claude.checkKey()
         assertEquals(KeyState.Refused, keys.state.value)
+        assertEquals("not the entry's fault", ClaudeReply.KeyTrouble, ask())
     }
 
     private suspend fun ask() = claude.ask(

@@ -1,9 +1,12 @@
 package app.ripple.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -21,28 +24,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.ripple.R
+import app.ripple.ui.overview.OverviewScreen
+import app.ripple.ui.overview.OverviewViewModel
+import app.ripple.ui.settings.SettingsScreen
+import app.ripple.ui.settings.SettingsViewModel
+import app.ripple.ui.today.TodayScreen
+import app.ripple.ui.today.TodayViewModel
 
-/** One tab per verb: log, look, talk. */
+/** One tab per verb: log, look. Talk joins them with the coach. */
 private enum class Tab(@param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
     Today(R.string.tab_today, R.drawable.ic_today),
-    Overview(R.string.tab_overview, R.drawable.ic_overview),
-    Coach(R.string.tab_coach, R.drawable.ic_coach)
+    Overview(R.string.tab_overview, R.drawable.ic_overview)
 }
 
 @Composable
-fun RippleScreen() {
+fun RippleScreen(today: TodayViewModel, overview: OverviewViewModel, settings: SettingsViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    Scaffold(bottomBar = { TabBar(selected = tab, onSelect = { tab = it }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
-            Text(
-                stringResource(tab.title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineLarge
-            )
+    var inSettings by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = inSettings || tab != Tab.Today) { if (inSettings) inSettings = false else tab = Tab.Today }
+
+    Scaffold(bottomBar = { if (!inSettings) TabBar(selected = tab, onSelect = { tab = it }) }) { padding ->
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
+            when {
+                inSettings -> SettingsScreen(settings, onBack = { inSettings = false })
+                tab == Tab.Today -> TodayScreen(today, onOpenSettings = { inSettings = true })
+                else -> OverviewScreen(overview)
+            }
         }
     }
 }

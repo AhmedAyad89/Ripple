@@ -15,11 +15,27 @@ import app.ripple.reading.Reader
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/** What the catch-up job is doing. */
+enum class CatchUpState { Idle, Reading, WaitingForConnection, WaitingToRetry }
 
 /** Has the AI read whatever waits for it, as soon as there is a connection. */
 class CatchUp(private val workManager: WorkManager, private val scope: CoroutineScope) {
+
+    val state: Flow<CatchUpState> = workManager.getWorkInfosForUniqueWorkFlow(NAME).map { jobs ->
+        val waiting = jobs.filter { it.state == WorkInfo.State.ENQUEUED }
+        when {
+            jobs.any { it.state == WorkInfo.State.RUNNING } -> CatchUpState.Reading
+            waiting.any { it.runAttemptCount > 0 } -> CatchUpState.WaitingToRetry
+            waiting.isNotEmpty() -> CatchUpState.WaitingForConnection
+            else -> CatchUpState.Idle
+        }
+    }.distinctUntilChanged()
 
     /** Call when there is something new to read, and when the app opens. */
     fun wake() {

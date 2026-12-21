@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import app.ripple.ui.RippleScreen
 import app.ripple.ui.RippleTheme
 import app.ripple.work.CatchUp
@@ -19,7 +20,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RippleTheme {
-                RippleScreen()
+                RippleScreen(hiltViewModel(), hiltViewModel(), hiltViewModel())
             }
         }
     }
