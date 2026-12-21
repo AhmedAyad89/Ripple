@@ -1,0 +1,19 @@
+# Rules that must hold
+
+Read this before changing data, the AI calls, the coach or anything the user sees. The reasons are in the
+[concept](https://claude.ai/artifact/FtvHvjjh29NmXAyaHcj7Xk) and the [technical design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
+
+- **The raw record is never rewritten.** A correction is a new row. What the AI read and the computed days
+  can always be rebuilt from it.
+- **Never lose an entry.** It is saved before anything touches the network. Once the app is in daily use,
+  every schema change has a tested migration; never use a destructive one.
+- **A day runs from 02:00 to 02:00**, by the offset stored on the entry: use `RippleDay`, never a bare date.
+  A night belongs to the morning it ends on. A day with nothing logged is a gap, never a fine day.
+- **The user's hand beats a guess**, and the two look different: solid is the user's, dashed is the app's.
+- **AI reads an entry once; code builds the days.** The day build makes no AI call.
+- **The coach changes nothing in the record.** It writes only its notebook, trials and messages, and can pass
+  on the user's own words as a new entry. Its queries run read-only.
+- **Calm rules.** No warning, score or flag when food is logged. Neutral words: never "trigger", "suspect" or
+  "culprit". No red. Never ask "any symptoms?". At most one notification a week.
+- **Safety.** Never suggest self-testing a food that has caused hives, swelling or breathing trouble.
+- The Claude API is the only place data may be sent.

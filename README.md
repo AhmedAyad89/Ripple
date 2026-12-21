@@ -7,7 +7,8 @@ calls go to the Claude API with the owner's own key. It is not a medical device.
 It replaces the first Ripple (`glucolens`) and installs beside it.
 
 - [The build plan](docs/plan.md): five milestones and where we are.
-- [CLAUDE.md](CLAUDE.md): how the code is organised and the rules it follows.
+- [Development](docs/development.md): commands, code layout and stack.
+- [Rules](docs/rules.md): what must always hold.
 
 ## Build
 
