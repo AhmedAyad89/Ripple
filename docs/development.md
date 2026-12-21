@@ -2,19 +2,13 @@
 
 Read this before writing code.
 
-## Commands
+## Testing
 
-```bash
-./scripts/setup-android-sdk.sh        # first, in a cloud session: no SDK is preinstalled (about 30 s)
-./gradlew spotlessApply               # format
-./gradlew :core:test                  # fast tests
-./gradlew :app:testDebugUnitTest --tests '*RippleScreenTest'   # one app test class
-./gradlew :app:recordRoborazziDebug   # all app tests, and pictures in app/build/outputs/roborazzi
-./gradlew :app:lintDebug
-```
+The everyday commands are in [CLAUDE.md](../CLAUDE.md). To run one app test class:
+`./gradlew :app:testDebugUnitTest --tests '*RippleScreenTest'`
 
 CI runs format, tests and lint on every pull request. There is no emulator in cloud sessions (no KVM), so
-look at the Roborazzi pictures instead. What only a phone can show, ask the user to check.
+look at the Roborazzi pictures in `app/build/outputs/roborazzi` instead. What only a phone can show, ask the user to check.
 
 ## Code
 
