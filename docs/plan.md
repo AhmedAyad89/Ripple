@@ -26,7 +26,7 @@ Daily use starts here.
 - [ ] Settings with the Claude API key and this month's cost
 - [ ] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
 - [ ] The check sheet and Entry detail: quick taps and corrections in words
-- [ ] The time in effect, as the technical design's data model describes it: `time_tapped` on `entry`, typed time columns on
+- [x] The time in effect, as the technical design's data model describes it: `time_tapped` on `entry`, typed time columns on
       `entry_edit`, and the `entry_now` view, which every reader of time uses, `Entries.on` first. Add these before Today
       lands, while version 1 of the database can still change
 - [ ] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
@@ -56,6 +56,8 @@ beside Entry detail, and the mic beside the keyboard's own?
   writing something else. Otherwise the row just fills in. It and Entry detail share the same controls, built once.
 - Quick taps are for meals. A symptom is corrected by its time or in words. A bowel movement or day tap is deleted and
   logged again. Any entry can be deleted from Entry detail, and tapping a chosen day level again clears it.
+- A quick tap on a meal holds through every later reading, even one that follows newer words, for the same reason as a
+  tapped time. To undo a tap he taps again.
 - An unread entry says why in plain words: offline, no key yet, or the key was refused. Logging works before a key is set.
 - Restore asks first, since it replaces what is on the phone. The export leaves the API key out, and Settings shows the
   date of the last export.
