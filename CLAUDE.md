@@ -16,6 +16,7 @@ it through with a coach (Claude). Everything runs on the phone.
 Read what your task needs:
 
 - [docs/plan.md](docs/plan.md): the milestones and what is done.
+- [docs/process.md](docs/process.md): how a milestone is built, reviewed and decided on. Before working on one.
 - [docs/development.md](docs/development.md): testing, code habits, stack, pull requests. Before writing code.
 - [docs/architecture.md](docs/architecture.md): the parts, which may use which, and the folders. Before adding a file or package.
 - [docs/rules.md](docs/rules.md): what must always hold. Before changing data, AI calls, the coach or anything the user sees.
