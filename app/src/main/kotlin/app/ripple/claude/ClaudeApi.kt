@@ -12,7 +12,6 @@ import com.anthropic.errors.AnthropicServiceException
 import com.anthropic.errors.BadRequestException
 import com.anthropic.errors.PaymentRequiredException
 import com.anthropic.errors.PermissionDeniedException
-import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.UnauthorizedException
 import com.anthropic.models.beta.AnthropicBeta
 import com.anthropic.models.beta.messages.BetaBase64ImageSource
@@ -25,6 +24,7 @@ import com.anthropic.models.beta.messages.BetaOutputConfig
 import com.anthropic.models.beta.messages.BetaStopReason
 import com.anthropic.models.beta.messages.BetaTextBlockParam
 import com.anthropic.models.beta.messages.MessageCreateParams
+import java.io.InterruptedIOException
 import java.time.Duration
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +34,9 @@ import kotlinx.coroutines.withContext
 /** [Claude] over the network, straight from the phone with the user's own key. The only code that goes online. */
 class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private val baseUrl: String? = null) : Claude {
 
-    override suspend fun ask(request: ClaudeRequest): ClaudeReply = online { client ->
+    override suspend fun ask(request: ClaudeRequest): ClaudeReply = online { client, key ->
         val message = client.beta().messages().create(request.toParams())
+        keys.report(key, KeyState.Working)
         // The money is spent, so this is written down even if the job has just been stopped.
         withContext(NonCancellable) { log(request.purpose, message) }
         if (message.stopReason().orElse(null) == BetaStopReason.END_TURN) {
@@ -45,25 +46,35 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         }
     }
 
-    /** Asks whether the key works, for free. The answer shows up in [ApiKeys.state]. */
+    /**
+     * Asks whether the key is accepted, for free. If it isn't, that shows up in [ApiKeys.state]. Whether there is credit
+     * only shows once something is read.
+     */
     suspend fun checkKey() {
-        online { client ->
-            client.models().retrieve(MODEL)
+        online { client, key ->
+            try {
+                client.models().retrieve(MODEL)
+            } catch (_: BadRequestException) {
+                // Nothing else in this request can be wrong. A key for a whole organization ends up here, for one.
+                keys.report(key, KeyState.Refused)
+            }
             ClaudeReply.Unusable
         }
     }
 
-    private suspend fun online(call: suspend (AnthropicClient) -> ClaudeReply): ClaudeReply =
+    private suspend fun online(call: suspend (AnthropicClient, String) -> ClaudeReply): ClaudeReply =
         withContext(Dispatchers.IO) {
             val key = keys.current() ?: return@withContext ClaudeReply.KeyTrouble
             if (key.any { it !in '!'..'~' }) return@withContext ClaudeReply.KeyTrouble
             val client = AnthropicOkHttpClient.builder()
                 .apiKey(key)
                 .timeout(Duration.ofMinutes(3))
+                // The job tries again by itself. A second go here would be paid for without being written down.
+                .maxRetries(0)
                 .apply { baseUrl?.let(::baseUrl) }
                 .build()
             try {
-                call(client).also { keys.report(key, KeyState.Working) }
+                call(client, key)
             } catch (e: AnthropicException) {
                 replyTo(e, key)
             } finally {
@@ -82,19 +93,25 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
             ClaudeReply.KeyTrouble
         }
 
-        e is RateLimitException -> ClaudeReply.Busy
+        // Only these are about what was sent. Any other refusal is worth another go later.
+        e is AnthropicServiceException -> if (e.statusCode() in
+            REQUEST_FAULTS
+        ) {
+            ClaudeReply.Unusable
+        } else {
+            ClaudeReply.Busy
+        }
 
-        e is AnthropicServiceException -> if (e.statusCode() in 400..499) ClaudeReply.Unusable else ClaudeReply.Busy
-
-        e is AnthropicIoException -> ClaudeReply.Offline
+        // A reply that took too long says nothing about the connection, so it must not hold up the other entries.
+        e is AnthropicIoException -> if (e.cause is InterruptedIOException) ClaudeReply.Busy else ClaudeReply.Offline
 
         else -> ClaudeReply.Unusable
     }
 
-    /** An empty balance comes back as a plain bad request, told apart only by its message. */
+    /** An empty balance or a spending limit comes back as a plain bad request, told apart only by its message. */
     private fun AnthropicException.meansNoCredit(): Boolean {
         if (this is PaymentRequiredException) return true
-        return this is BadRequestException && message.orEmpty().contains("credit balance", ignoreCase = true)
+        return this is BadRequestException && NO_CREDIT.any { message.orEmpty().contains(it, ignoreCase = true) }
     }
 
     private suspend fun log(purpose: CallPurpose, message: BetaMessage) {
@@ -120,7 +137,13 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         /** Reads entries well at low effort, which is what the technical design chose. */
         const val MODEL = "claude-opus-5-5"
 
-        private const val MAX_TOKENS = 16_000L
+        /** Thinking included. A long reading takes about a thousand, and this many still fit in the time allowed. */
+        private const val MAX_TOKENS = 6_000L
+
+        /** Bad request, too large, unprocessable. */
+        private val REQUEST_FAULTS = setOf(400, 413, 422)
+
+        private val NO_CREDIT = listOf("credit balance", "API usage limits")
 
         private fun ClaudeRequest.toParams(): MessageCreateParams = MessageCreateParams.builder()
             .model(MODEL)

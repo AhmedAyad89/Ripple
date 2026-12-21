@@ -2,7 +2,8 @@ package app.ripple.claude
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import javax.crypto.KeyGenerator
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,9 +15,9 @@ import org.robolectric.RobolectricTestRunner
 class ApiKeysTest {
     private val preferences = ApplicationProvider.getApplicationContext<Context>()
         .getSharedPreferences("test-secrets", Context.MODE_PRIVATE)
-    private val phoneKey = KeyGenerator.getInstance("AES").generateKey()
+    private val phoneKey = TestPhoneKey()
 
-    private fun open() = ApiKeys(preferences) { phoneKey }
+    private fun open() = ApiKeys(preferences, phoneKey)
 
     @Test
     fun `the key is stored encrypted, comes back, and can be removed`() {
@@ -49,7 +50,18 @@ class ApiKeysTest {
         open().set("schlüssel")
         assertEquals(KeyState.Refused, open().state.value)
 
-        val otherPhoneKey = KeyGenerator.getInstance("AES").generateKey()
-        assertEquals(KeyState.Missing, ApiKeys(preferences) { otherPhoneKey }.state.value)
+        assertEquals(KeyState.Missing, ApiKeys(preferences, TestPhoneKey()).state.value)
+    }
+
+    @Test
+    fun `trouble with the phone's own key never stands in the way of a new API key`() {
+        listOf(ProviderException("Keystore is busy"), UnrecoverableKeyException("damaged")).forEach {
+            open().set("first")
+            phoneKey.trouble = it
+            assertEquals(KeyState.Missing, open().state.value)
+
+            open().set("second")
+            assertEquals("second", open().current())
+        }
     }
 }

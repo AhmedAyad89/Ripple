@@ -5,6 +5,7 @@ import androidx.work.WorkManager
 import app.ripple.claude.ApiKeys
 import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeApi
+import app.ripple.claude.KeystoreKey
 import app.ripple.data.AiCalls
 import app.ripple.data.Entries
 import app.ripple.data.Photos
@@ -55,7 +56,7 @@ object Wiring {
     @Provides
     @Singleton
     fun apiKeys(@ApplicationContext context: Context): ApiKeys =
-        ApiKeys(context.getSharedPreferences("secrets", Context.MODE_PRIVATE), ApiKeys::androidKeystoreKey)
+        ApiKeys(context.getSharedPreferences("secrets", Context.MODE_PRIVATE), KeystoreKey)
 
     @Provides
     @Singleton

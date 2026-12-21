@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 class Photos(private val folder: File) {
     fun file(name: String) = File(folder, name)
 
-    /** Keeps an upright copy of [source], at most [MAX_EDGE] pixels long, and returns its name. Null if unreadable. */
+    /** Keeps an upright copy of [source], at most [MAX_EDGE] pixels long, and returns its name. Null if it can't be read or kept. */
     suspend fun add(source: InputStream): String? = withContext(Dispatchers.IO) {
         folder.mkdirs()
         val raw = File.createTempFile("photo", null)
@@ -27,8 +27,7 @@ class Photos(private val folder: File) {
             source.use { from -> raw.outputStream().use { from.copyTo(it) } }
             val bitmap = readUpright(raw) ?: return@withContext null
             val name = "${UUID.randomUUID()}.jpg"
-            file(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }
-            name
+            if (write(bitmap, file(name))) name else null
         } catch (_: IOException) {
             null
         } finally {
@@ -38,6 +37,17 @@ class Photos(private val folder: File) {
 
     fun delete(name: String) {
         file(name).delete()
+    }
+
+    /** False, and nothing is left behind, when it did not fit on the phone. */
+    private fun write(bitmap: Bitmap, file: File): Boolean {
+        val whole = try {
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }
+        } catch (_: IOException) {
+            false
+        }
+        if (!whole) file.delete()
+        return whole
     }
 
     private fun readUpright(raw: File): Bitmap? {
@@ -60,7 +70,7 @@ class Photos(private val folder: File) {
     }
 
     private companion object {
-        /** Claude reads nothing finer than this. */
+        /** Sharp enough to read a menu by, at a few hundred kilobytes a photo in the phone and in every export. */
         const val MAX_EDGE = 1568
         const val QUALITY = 80
     }

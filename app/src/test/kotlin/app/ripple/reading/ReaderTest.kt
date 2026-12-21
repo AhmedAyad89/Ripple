@@ -95,6 +95,7 @@ class ReaderTest {
 
     @Test
     fun `an entry with no food and no symptom is fine`() = runBlocking {
+        folder.newFile("receipt.jpg").writeBytes(byteArrayOf(1))
         val id = save("", "receipt.jpg")
         claude.answers(receipt)
         reader.catchUp()
@@ -181,6 +182,14 @@ class ReaderTest {
     }
 
     @Test
+    fun `an entry that was only a photo fails when the photo is gone`() = runBlocking {
+        val id = save("", "gone.jpg")
+        assertEquals(ReadOutcome.Done, reader.catchUp())
+        assertEquals(ReadingStatus.Failed, entry(id).status)
+        assertEquals(0, claude.asked.size)
+    }
+
+    @Test
     fun `trouble that passes leaves entries waiting`() = runBlocking {
         val older = save("older")
         val newer = save("newer")
@@ -208,6 +217,20 @@ class ReaderTest {
         assertEquals(CallPurpose.Tagging, claude.asked.last().purpose)
         assertEquals("oat milk", claude.asked.last().words)
         assertEquals(listOf("Wheat and grains"), entry(id).reading?.meal?.ingredients?.last()?.tags)
+    }
+
+    @Test
+    fun `a food is asked about only once, whatever comes back`() = runBlocking {
+        val id = save("lentil soup")
+        claude.answers(soup)
+        reader.catchUp()
+        listOf(ClaudeReply.Unusable, ClaudeReply.Ok("""{"foods":[{"food":"beer","tags":[]}]}""", "model")).forEach {
+            entries.correct(id, Change.HasIngredient("Food ${claude.asked.size}"))
+            claude.answers(it)
+            reader.catchUp()
+            reader.catchUp()
+        }
+        assertEquals(3, claude.asked.size)
     }
 
     private suspend fun save(text: String, vararg photos: String) =

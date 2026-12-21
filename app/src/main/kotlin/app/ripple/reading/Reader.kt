@@ -2,6 +2,7 @@ package app.ripple.reading
 
 import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeReply
+import app.ripple.core.Change
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
@@ -44,6 +45,11 @@ class Reader(private val claude: Claude, private val readings: Readings, private
         val jpegs = withContext(Dispatchers.IO) {
             (entry.kind as EntryKind.Free).photos.map(photos::file).filter { it.exists() }.map { it.readBytes() }
         }
+        if (jpegs.isEmpty() && !entry.hasWords) {
+            // Its photo is gone, so there is nothing to ask about.
+            readings.fail(entry)
+            return ReadOutcome.Done
+        }
         val reply = claude.ask(readingRequest(entry, jpegs, readings.foods()))
         if (reply is ClaudeReply.Ok && store(entry, reply)) return ReadOutcome.Done
         return outcomeOf(reply).also { if (it == ReadOutcome.Done) readings.fail(entry) }
@@ -64,16 +70,19 @@ class Reader(private val claude: Claude, private val readings: Readings, private
         val foods = readings.untaggedFoods()
         if (foods.isEmpty()) return ReadOutcome.Done
         val reply = claude.ask(taggingRequest(foods))
-        if (reply is ClaudeReply.Ok) {
-            val tagged = try {
-                parseReply<TaggingReply>(reply.json).foods
-            } catch (_: IllegalArgumentException) {
-                // Left untagged. The next time there is something to read, they are asked about again.
-                emptyList()
-            }
-            tagged.filter { FoodName.of(it.food) in foods }.forEach { readings.tag(FoodName.of(it.food), it.tags) }
+        val outcome = outcomeOf(reply)
+        if (outcome == ReadOutcome.Done) {
+            val tags = (reply as? ClaudeReply.Ok)?.let(::tagsIn).orEmpty()
+            // One it said nothing useful about gets no tags, rather than being asked about again every time.
+            foods.forEach { readings.tag(it, tags[it].orEmpty()) }
         }
-        return outcomeOf(reply)
+        return outcome
+    }
+
+    private fun tagsIn(reply: ClaudeReply.Ok): Map<FoodName, List<String>> = try {
+        parseReply<TaggingReply>(reply.json).foods.associate { FoodName.of(it.food) to it.tags }
+    } catch (_: IllegalArgumentException) {
+        emptyMap()
     }
 
     private fun outcomeOf(reply: ClaudeReply) = when (reply) {
@@ -82,6 +91,9 @@ class Reader(private val claude: Claude, private val readings: Readings, private
         ClaudeReply.Busy -> ReadOutcome.Busy
         ClaudeReply.KeyTrouble -> ReadOutcome.KeyTrouble
     }
+
+    private val Entry.hasWords
+        get() = (kind as EntryKind.Free).text.isNotBlank() || corrections.any { it.change is Change.Words }
 
     /** An entry as it goes to Claude. With one more correction it is another one. */
     private val Entry.asSent get() = id to corrections.size

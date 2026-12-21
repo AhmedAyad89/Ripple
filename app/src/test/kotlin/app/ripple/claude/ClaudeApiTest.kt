@@ -110,6 +110,13 @@ class ClaudeApiTest {
         assertEquals(ClaudeReply.KeyTrouble, ask())
         assertEquals(KeyState.OutOfCredit, keys.state.value)
 
+        answer(
+            200,
+            """{"type":"model","id":"claude-opus-5-5","display_name":"Opus","created_at":"2026-01-01T00:00:00Z"}"""
+        )
+        claude.checkKey()
+        assertEquals("a key that is accepted may still have no credit", KeyState.OutOfCredit, keys.state.value)
+
         answer(200, message("""{"type":"text","text":"{}"}"""))
         ask()
         assertEquals(KeyState.Working, keys.state.value)
@@ -119,14 +126,26 @@ class ClaudeApiTest {
     fun `trouble that passes is told from trouble that doesn't`() = runBlocking {
         answer(529, error("overloaded_error", "Overloaded"))
         assertEquals(ClaudeReply.Busy, ask())
-        answer(429, error("rate_limit_error", "Too many requests"))
-        assertEquals(ClaudeReply.Busy, ask())
+        listOf(429, 404, 408, 409, 500).forEach {
+            answer(it, error("some_error", "Not now"))
+            assertEquals(ClaudeReply.Busy, ask())
+        }
         answer(400, error("invalid_request_error", "Could not process image"))
         assertEquals(ClaudeReply.Unusable, ask())
         assertEquals(KeyState.Working, keys.state.value)
 
         server.shutdown()
         assertEquals(ClaudeReply.Offline, ask())
+    }
+
+    @Test
+    fun `a spending limit counts as no credit, not as a bad entry`() = runBlocking {
+        listOf("API usage limits", "workspace API usage limits").forEach {
+            keys.set("made-up-key")
+            answer(400, error("invalid_request_error", "You have reached your specified $it."))
+            assertEquals(ClaudeReply.KeyTrouble, ask())
+            assertEquals(KeyState.OutOfCredit, keys.state.value)
+        }
     }
 
     @Test
@@ -143,6 +162,11 @@ class ClaudeApiTest {
         assertEquals("/v1/models/claude-opus-5-5", server.takeRequest().path?.substringBefore("?"))
         assertEquals(KeyState.Refused, keys.state.value)
         assertEquals(0L, cost())
+
+        keys.set("another-made-up-key")
+        answer(400, error("invalid_request_error", "This key needs a workspace"))
+        claude.checkKey()
+        assertEquals(KeyState.Refused, keys.state.value)
     }
 
     private suspend fun ask() = claude.ask(
@@ -156,13 +180,12 @@ class ClaudeApiTest {
 
     private suspend fun cost() = calls.costSince(Instant.EPOCH).first()
 
-    /** The same answer to every request from here on, since the client asks again by itself when the API is busy. */
+    /** The same answer to every request from here on. */
     private fun answer(status: Int, body: String) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = MockResponse()
                 .setResponseCode(status)
                 .setHeader("content-type", "application/json")
-                .setHeader("retry-after-ms", "1")
                 .setBody(body)
         }
     }
