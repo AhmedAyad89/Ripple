@@ -45,10 +45,10 @@ use `core`; those arrows are left out to keep the picture readable.
 
 | Part | Holds | Milestone |
 | --- | --- | --- |
-| `core` | `RippleDay`, levels and axes, one type per kind of entry, the day build. No Android, no database | 1 |
+| `core` | `RippleDay`, levels and axes, one type per kind of entry, what the AI read and how a tap corrects it, the day build. No Android, no database | 1 |
 | `data` | The Room database: tables, queries, the views Overview and the coach read, photo files, the read-only query runner | 1 |
 | `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
-| `reading` | The requests and prompts that read an entry and tag a food added by tap, storing the reply, quick-tap and worded corrections | 2 |
+| `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
 | `imports` | Health Connect, Juggluco, the one-time old-Ripple import | 3 |
 | `days` | Loads a day's rows, calls the day build in `core`, stores the result | 4 |
@@ -73,8 +73,7 @@ Three things follow from these.
 - **One way in for an entry.** Today, the coach's `log_entry` and the old-Ripple import all save through the same
   function in `data`, `Entries.save`. It writes the row, as pending when it holds words or photos to read and as ready
   otherwise (a bowel movement, a day tap), and wakes the catch-up job. The wake is handed to
-  `data` when the app is wired up, so `data` knows nothing about WorkManager. (The wake and the wiring come in
-  milestone 2.)
+  `data` when the app is wired up, so `data` knows nothing about WorkManager.
 - **The coach cannot write the record because it has no code that does.** Its queries go through the read-only
   runner in `data`. Its only writers are the notebook, trials, messages and that one save function.
 
@@ -102,8 +101,8 @@ flowchart LR
 4. **Look.** Overview reads the rows and views straight from `data`. The coach is not involved.
 5. **Coach.** Once a day the daily look runs as a coach turn and may add to its notebook.
 
-A correction in words is the same path from step 2. A quick tap needs no reading: `reading` adds an `entry_edit` and
-changes the rows, and the catch-up job tags the food if it is new, then rebuilds the day.
+A correction in words is the same path from step 2. A quick tap needs no reading: `Entries.correct` adds an
+`entry_edit` and changes the rows by the rule in `core` (`Meal.with`), and the catch-up job tags the food if it is new, then rebuilds the day.
 
 ## Background jobs
 
@@ -134,7 +133,7 @@ in `imports`, and the clock.
 
 ```
 core/src/main/kotlin/app/ripple/core/
-    RippleDay.kt  Level.kt  Entry.kt    types
+    RippleDay.kt  Level.kt  Entry.kt  Reading.kt  Correction.kt    types
     daybuild/                           the rules for each axis
 
 app/src/main/kotlin/app/ripple/
@@ -148,7 +147,9 @@ app/src/main/kotlin/app/ripple/
     claude/
     data/
         RippleDatabase.kt               the database and its version
-        EntryTables.kt  Entries.kt      the raw record's rows and queries; saving and reading entries
+        EntryTables.kt  Entries.kt      the raw record's rows and queries; saving, correcting and watching entries
+        ReadingTables.kt  Readings.kt   what the AI read: its rows; what waits to be read, storing a reply
+        AiCalls.kt                      the cost log
 
 app/schemas/                            the schema of each database version, written by the build
 

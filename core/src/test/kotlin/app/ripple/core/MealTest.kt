@@ -1,0 +1,45 @@
+package app.ripple.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MealTest {
+    private val onion = Ingredient("Onion", FoodName.of("onion"), listOf("onion family"))
+    private val carrot = Ingredient("Carrot", FoodName.of("carrot"), emptyList(), maybe = true)
+    private val soup = Meal("Lentil soup", eatenOut = false, Portion.Small, listOf(onion, carrot), listOf("Garlic"))
+
+    @Test
+    fun `a removed ingredient is marked, not dropped, and can come back`() {
+        val without = soup.with(Change.RemoveIngredient("Onion", FoodName.of("onion")))
+        assertEquals(listOf(onion.copy(removed = true), carrot), without.ingredients)
+        assertEquals(soup, without.with(Change.HasIngredient("onion")))
+    }
+
+    @Test
+    fun `confirming a guess clears the maybe`() {
+        val sure = soup.with(Change.HasIngredient("Carrot", FoodName.of("carrot")))
+        assertEquals(listOf(onion, carrot.copy(maybe = false)), sure.ingredients)
+    }
+
+    @Test
+    fun `a tap finds its ingredient by food when a new reading words it differently`() {
+        val reworded = soup.copy(ingredients = listOf(onion.copy(name = "Fried onions")))
+        val without = reworded.with(Change.RemoveIngredient("Onion", FoodName.of("onion")))
+        assertEquals(listOf(true), without.ingredients.map { it.removed })
+    }
+
+    @Test
+    fun `removing one of two ingredients made of the same food leaves the other`() {
+        val milk = Ingredient("Milk", FoodName.of("milk"), listOf("lactose"))
+        val coffee = soup.copy(ingredients = listOf(milk, milk.copy(name = "Milk foam")))
+        val without = coffee.with(Change.RemoveIngredient("Milk foam", FoodName.of("milk")))
+        assertEquals(listOf(false, true), without.ingredients.map { it.removed })
+    }
+
+    @Test
+    fun `an added ingredient is certain, untagged and no longer left out`() {
+        val more = soup.with(Change.HasIngredient("Garlic"))
+        assertEquals(Ingredient("Garlic", FoodName.of("garlic"), tags = null), more.ingredients.last())
+        assertEquals(emptyList<String>(), more.leftOut)
+    }
+}

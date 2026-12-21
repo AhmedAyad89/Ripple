@@ -2,6 +2,7 @@ package app.ripple.data
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Dao
+import androidx.room3.DatabaseView
 import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -16,14 +17,17 @@ import kotlinx.coroutines.flow.Flow
 // The raw record. What was logged is never updated: once a row is in, only status and deleted_at may change.
 // Times are milliseconds since 1970, offsets are seconds east of UTC.
 
-@Entity(tableName = "entry", indices = [Index("occurred_at")])
+@Entity(tableName = "entry", indices = [Index("occurred_at"), Index("status")])
 internal data class EntryRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     /** free, bowel or day_tap. Says which of the columns from [text] on are filled. */
     val kind: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** As first saved. For the time in effect, read [EntryNow]. */
     @ColumnInfo(name = "occurred_at") val occurredAt: Long,
     @ColumnInfo(name = "utc_offset") val utcOffset: Int,
+    /** The user set the time while composing, so nothing the AI reads may change it. */
+    @ColumnInfo(name = "time_tapped") val timeTapped: Boolean,
     /** pending, ready or failed. */
     val status: String,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
@@ -46,7 +50,7 @@ internal data class EntryPhotoRow(
     val path: String
 )
 
-/** One correction. Applied in order of id on top of the entry. The first [type]s come with the check sheet. */
+/** One correction. Applied in order of id on top of the entry. `Changes.kt` has the types and their payloads. */
 @Entity(
     tableName = "entry_edit",
     foreignKeys = [ForeignKey(entity = EntryRow::class, parentColumns = ["id"], childColumns = ["entry_id"])],
@@ -58,12 +62,64 @@ internal data class EntryEditRow(
     val at: Long,
     val type: String,
     /** JSON. */
-    val payload: String
+    val payload: String,
+    /** With [utcOffset], filled only for a corrected time. Columns rather than payload, so that SQL can use them. */
+    @ColumnInfo(name = "occurred_at") val occurredAt: Long? = null,
+    @ColumnInfo(name = "utc_offset") val utcOffset: Int? = null
 )
 
-internal data class EntryWithPhotos(
-    @Embedded val entry: EntryRow,
-    @Relation(parentColumns = ["id"], entityColumns = ["entry_id"]) val photos: List<EntryPhotoRow>
+/**
+ * Every entry that is not deleted, with its time in effect: the last time tapped as a correction, else the entry's own
+ * if it was tapped while composing, else the time the AI read from the words, else the entry's own.
+ * Whatever needs an entry's time reads it here.
+ */
+@DatabaseView(
+    viewName = "entry_now",
+    value = """
+        SELECT e.id, e.kind, e.created_at, e.status, e.text, e.bristol_form, e.urgent, e.tap_axis, e.tap_level,
+            CASE WHEN t.id IS NOT NULL THEN t.occurred_at
+                WHEN e.time_tapped = 0 AND r.occurred_at IS NOT NULL THEN r.occurred_at
+                ELSE e.occurred_at END AS occurred_at,
+            CASE WHEN t.id IS NOT NULL THEN t.utc_offset
+                WHEN e.time_tapped = 0 AND r.occurred_at IS NOT NULL THEN r.utc_offset
+                ELSE e.utc_offset END AS utc_offset,
+            CASE WHEN t.id IS NOT NULL OR e.time_tapped = 1 THEN 'tapped'
+                WHEN r.occurred_at IS NOT NULL THEN 'words'
+                ELSE 'saved' END AS time_from,
+            r.title AS read_title
+        FROM entry e
+        LEFT JOIN entry_edit t ON t.id =
+            (SELECT MAX(id) FROM entry_edit WHERE entry_id = e.id AND occurred_at IS NOT NULL)
+        LEFT JOIN reading r ON r.entry_id = e.id AND r.current = 1
+        WHERE e.deleted_at IS NULL"""
+)
+internal data class EntryNow(
+    val id: Long,
+    val kind: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    val status: String,
+    val text: String?,
+    @ColumnInfo(name = "bristol_form") val bristolForm: Int?,
+    val urgent: Boolean?,
+    @ColumnInfo(name = "tap_axis") val tapAxis: String?,
+    @ColumnInfo(name = "tap_level") val tapLevel: String?,
+    @ColumnInfo(name = "occurred_at") val occurredAt: Long,
+    @ColumnInfo(name = "utc_offset") val utcOffset: Int,
+    /** tapped, words or saved. */
+    @ColumnInfo(name = "time_from") val timeFrom: String,
+    /** Null until the entry has been read. */
+    @ColumnInfo(name = "read_title") val readTitle: String?
+)
+
+/** An entry with everything that hangs off it. */
+internal data class WholeEntry(
+    @Embedded val entry: EntryNow,
+    @Relation(parentColumns = ["id"], entityColumns = ["entry_id"]) val photos: List<EntryPhotoRow>,
+    @Relation(parentColumns = ["id"], entityColumns = ["entry_id"]) val edits: List<EntryEditRow>,
+    @Relation(parentColumns = ["id"], entityColumns = ["entry_id"]) val meal: MealRow?,
+    @Relation(parentColumns = ["id"], entityColumns = ["entry_id"], entity = IngredientRow::class)
+    val ingredients: List<IngredientWithFood>,
+    @Relation(parentColumns = ["id"], entityColumns = ["entry_id"]) val symptoms: List<SymptomRow>
 )
 
 @Dao
@@ -74,17 +130,37 @@ internal interface EntryDao {
     @Insert
     suspend fun insert(photos: List<EntryPhotoRow>)
 
-    @Transaction
-    suspend fun insert(entry: EntryRow, photoPaths: List<String>): Long {
-        val id = insert(entry)
-        insert(photoPaths.map { EntryPhotoRow(entryId = id, path = it) })
-        return id
-    }
+    @Insert
+    suspend fun insert(edit: EntryEditRow)
+
+    @Query("UPDATE entry SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String)
+
+    @Query("UPDATE entry SET deleted_at = :at WHERE id = :id AND deleted_at IS NULL")
+    suspend fun delete(id: Long, at: Long)
 
     @Transaction
     @Query(
-        "SELECT * FROM entry WHERE occurred_at >= :from AND occurred_at < :until AND deleted_at IS NULL " +
+        "SELECT * FROM entry_now WHERE occurred_at >= :from AND occurred_at < :until " +
             "ORDER BY occurred_at DESC, id DESC"
     )
-    fun between(from: Long, until: Long): Flow<List<EntryWithPhotos>>
+    fun between(from: Long, until: Long): Flow<List<WholeEntry>>
+
+    @Transaction
+    @Query("SELECT * FROM entry_now WHERE id = :id")
+    fun watch(id: Long): Flow<WholeEntry?>
+
+    @Transaction
+    @Query("SELECT * FROM entry_now WHERE id = :id")
+    suspend fun get(id: Long): WholeEntry?
+
+    @Transaction
+    @Query("SELECT * FROM entry_now WHERE status = 'pending' ORDER BY id DESC")
+    suspend fun pending(): List<WholeEntry>
+
+    @Query("SELECT * FROM entry_now WHERE kind = 'day_tap' AND tap_axis = :axis")
+    suspend fun dayTaps(axis: String): List<EntryNow>
+
+    @Query("SELECT bristol_form FROM entry_now WHERE kind = 'bowel' ORDER BY occurred_at DESC LIMIT :count")
+    suspend fun lastBristolForms(count: Int): List<Int>
 }

@@ -6,17 +6,25 @@ import java.time.OffsetDateTime
 @JvmInline
 value class EntryId(val value: Long)
 
-/** One thing logged, as it was first saved. A correction is stored beside it and never changes it. */
+/** One thing logged, as it stands now: what was first saved, what the AI read in it, and every correction since. */
 data class Entry(
     val id: EntryId,
-    /** When it happened, with the offset in force where it was logged. */
+    /** The time in effect, with the offset in force where it was logged. */
     val occurredAt: OffsetDateTime,
+    val timeFrom: TimeFrom,
     val createdAt: Instant,
     val status: ReadingStatus,
-    val kind: EntryKind
+    val kind: EntryKind,
+    /** Null until the AI has read it. While a correction waits to be read, this is still the earlier reading. */
+    val reading: Reading? = null,
+    /** In the order they were made. */
+    val corrections: List<Correction> = emptyList()
 ) {
     val day: RippleDay get() = RippleDay.of(occurredAt.toInstant(), occurredAt.offset)
 }
+
+/** Where an entry's time comes from, strongest first: a tap beats words, and words beat the moment it was saved. */
+enum class TimeFrom { Tapped, Words, Saved }
 
 /** Where an entry stands with the AI reading. Kinds that need no reading are [Ready] at once. */
 enum class ReadingStatus { Pending, Ready, Failed }

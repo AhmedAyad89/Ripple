@@ -1,13 +1,21 @@
 package app.ripple.data
 
+import androidx.room3.withWriteTransaction
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
+import app.ripple.core.Change
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
+import app.ripple.core.FoodName
+import app.ripple.core.Ingredient
 import app.ripple.core.Level
+import app.ripple.core.Meal
+import app.ripple.core.Portion
+import app.ripple.core.Reading
 import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
+import app.ripple.core.Symptom
 import java.time.Clock
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -15,20 +23,72 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** The entries in the raw record. [save] is the only way in, whoever the entry comes from. */
-class Entries(database: RippleDatabase, private val clock: Clock) {
+/**
+ * The entries: what was logged and what was corrected since. [save] is the only way in, whoever an entry comes from.
+ * [wake] is called when there is something new for the AI to read.
+ */
+class Entries(private val database: RippleDatabase, private val clock: Clock, private val wake: () -> Unit) {
     private val dao = database.entryDao()
 
-    suspend fun save(kind: EntryKind, occurredAt: OffsetDateTime): EntryId {
-        val row = kind.toRow(createdAt = clock.millis(), occurredAt = occurredAt)
-        val photos = (kind as? EntryKind.Free)?.photos.orEmpty()
-        return EntryId(dao.insert(row, photos))
+    /** [timeTapped] when the user chose the time, rather than leaving it at now. */
+    suspend fun save(kind: EntryKind, occurredAt: OffsetDateTime, timeTapped: Boolean = false): EntryId {
+        val row = kind.toRow(createdAt = clock.millis(), occurredAt, timeTapped)
+        val id = database.withWriteTransaction {
+            if (kind is EntryKind.DayTap) {
+                val day = RippleDay.of(occurredAt.toInstant(), occurredAt.offset)
+                clearDayTap(kind.axis, day)
+            }
+            val id = dao.insert(row)
+            val photos = (kind as? EntryKind.Free)?.photos.orEmpty()
+            dao.insert(photos.map { EntryPhotoRow(entryId = id, path = it) })
+            id
+        }
+        if (kind is EntryKind.Free) wake()
+        return EntryId(id)
     }
 
-    /**
-     * The day's entries, newest first, again whenever they change. Goes by the time first saved: corrected times
-     * come with the check sheet.
-     */
+    /** A day has at most one live tap for each axis, so a new one replaces it, and clearing it leaves none. */
+    suspend fun clearDayTap(axis: Axis, day: RippleDay) {
+        dao.dayTaps(axis.stored)
+            .filter { timeOf(it.occurredAt, it.utcOffset).let { at -> RippleDay.of(at.toInstant(), at.offset) } == day }
+            .forEach { dao.delete(it.id, clock.millis()) }
+    }
+
+    /** Adds a correction to the record. Words are read by the AI in the background; the rest is in effect at once. */
+    suspend fun correct(id: EntryId, change: Change) {
+        val toRead = database.withWriteTransaction {
+            val whole = dao.get(id.value) ?: return@withWriteTransaction false
+            dao.insert(change.toRow(id.value, at = clock.millis()))
+            when (change) {
+                is Change.Words -> {
+                    dao.setStatus(id.value, ReadingStatus.Pending.stored)
+                    true
+                }
+
+                is Change.Time -> false
+
+                is Change.MealTap -> {
+                    val readings = database.readingDao()
+                    whole.toEntry().reading?.meal?.let { readings.replaceMeal(id.value, it.with(change)) }
+                    readings.untaggedFoods().isNotEmpty()
+                }
+            }
+        }
+        if (toRead) wake()
+    }
+
+    /** Has a failed entry read again. */
+    suspend fun retry(id: EntryId) {
+        dao.setStatus(id.value, ReadingStatus.Pending.stored)
+        wake()
+    }
+
+    suspend fun delete(id: EntryId) = dao.delete(id.value, clock.millis())
+
+    /** The entry as it stands, again whenever it changes. Null once it is deleted. */
+    fun watch(id: EntryId): Flow<Entry?> = dao.watch(id.value).map { it?.toEntry() }
+
+    /** The day's entries, newest first, again whenever they change. */
     fun on(day: RippleDay): Flow<List<Entry>> {
         // Which day an entry belongs to depends on its own offset, so ask for every moment that is this
         // calendar date or the next one somewhere, and let RippleDay decide.
@@ -37,9 +97,15 @@ class Entries(database: RippleDatabase, private val clock: Clock) {
         return dao.between(from.toEpochMilli(), until.toEpochMilli())
             .map { rows -> rows.map { it.toEntry() }.filter { it.day == day } }
     }
+
+    /** The form logged most often lately, or null before the first. */
+    suspend fun usualBristolForm(): BristolForm? = dao.lastBristolForms(count = 20)
+        .groupingBy { it }.eachCount()
+        .maxByOrNull { it.value }
+        ?.let { BristolForm(it.key) }
 }
 
-private fun EntryKind.toRow(createdAt: Long, occurredAt: OffsetDateTime): EntryRow {
+private fun EntryKind.toRow(createdAt: Long, occurredAt: OffsetDateTime, timeTapped: Boolean): EntryRow {
     val row = EntryRow(
         kind = when (this) {
             is EntryKind.Free -> FREE
@@ -49,6 +115,7 @@ private fun EntryKind.toRow(createdAt: Long, occurredAt: OffsetDateTime): EntryR
         createdAt = createdAt,
         occurredAt = occurredAt.toInstant().toEpochMilli(),
         utcOffset = occurredAt.offset.totalSeconds,
+        timeTapped = timeTapped,
         status = (if (this is EntryKind.Free) ReadingStatus.Pending else ReadingStatus.Ready).stored
     )
     return when (this) {
@@ -58,11 +125,12 @@ private fun EntryKind.toRow(createdAt: Long, occurredAt: OffsetDateTime): EntryR
     }
 }
 
-private fun EntryWithPhotos.toEntry() = Entry(
+internal fun WholeEntry.toEntry() = Entry(
     id = EntryId(entry.id),
-    occurredAt = Instant.ofEpochMilli(entry.occurredAt).atOffset(ZoneOffset.ofTotalSeconds(entry.utcOffset)),
+    occurredAt = timeOf(entry.occurredAt, entry.utcOffset),
+    timeFrom = fromStored(entry.timeFrom),
     createdAt = Instant.ofEpochMilli(entry.createdAt),
-    status = fromStored<ReadingStatus>(entry.status),
+    status = fromStored(entry.status),
     kind = when (entry.kind) {
         FREE -> EntryKind.Free(entry.text.orEmpty(), photos.sortedBy { it.id }.map { it.path })
 
@@ -74,14 +142,30 @@ private fun EntryWithPhotos.toEntry() = Entry(
         )
 
         else -> error("Unknown kind of entry: ${entry.kind}")
-    }
+    },
+    reading = entry.readTitle?.let { title -> Reading(title, meal?.let { toMeal(it) }, toSymptoms()) },
+    corrections = edits.sortedBy { it.id }.map { it.toCorrection() }
 )
+
+private fun WholeEntry.toMeal(meal: MealRow) = Meal(
+    name = meal.name,
+    eatenOut = meal.eatenOut,
+    portion = meal.portion?.let { fromStored<Portion>(it) },
+    ingredients = ingredients.sortedBy { it.ingredient.id }.map { (row, food) ->
+        Ingredient(row.name, FoodName.of(food.name), food.tags?.let(::listFromJson), row.maybe, row.removed)
+    },
+    leftOut = listFromJson(meal.leftOut)
+)
+
+private fun WholeEntry.toSymptoms() = symptoms.sortedBy { it.id }.map { row ->
+    Symptom(
+        row.name,
+        fromStored(row.axis),
+        fromStored(row.severity),
+        row.startedAt?.let { timeOf(it, entry.utcOffset) }
+    )
+}
 
 private const val FREE = "free"
 private const val BOWEL = "bowel"
 private const val DAY_TAP = "day_tap"
-
-/** Enums are stored as their name in lower case, so renaming one needs a migration. `EntriesTest` pins the words. */
-private val Enum<*>.stored: String get() = name.lowercase()
-
-private inline fun <reified T : Enum<T>> fromStored(word: String): T = enumValues<T>().first { it.stored == word }

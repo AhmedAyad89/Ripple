@@ -1,37 +1,38 @@
 package app.ripple.data
 
-import android.content.Context
-import androidx.room3.Room
-import androidx.sqlite.driver.AndroidSQLiteDriver
-import androidx.test.core.app.ApplicationProvider
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
+import app.ripple.core.Change
+import app.ripple.core.Entry
+import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
+import app.ripple.core.FoodName
 import app.ripple.core.Level
+import app.ripple.core.Meal
+import app.ripple.core.Portion
+import app.ripple.core.Reading
 import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
-import java.time.Clock
+import app.ripple.core.TimeFrom
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class EntriesTest {
-    private val database = Room.inMemoryDatabaseBuilder<RippleDatabase>(
-        ApplicationProvider.getApplicationContext<Context>()
-    )
-        .setDriver(AndroidSQLiteDriver())
-        .build()
+    private val database = inMemoryDatabase()
     private val now = Instant.parse("2026-12-21T14:00:00Z")
-    private val entries = Entries(database, Clock.fixed(now, ZoneOffset.UTC))
+    private var wakes = 0
+    private val entries = Entries(database, TestClock(now), wake = { wakes++ })
+    private val readings = Readings(database, TestClock(now))
 
     @After
     fun close() = database.close()
@@ -84,10 +85,124 @@ class EntriesTest {
         val rows = database.entryDao().between(0, Long.MAX_VALUE).first().map { it.entry }.sortedBy { it.id }
         assertEquals(words.values.toList(), rows.map { listOf(it.kind, it.status, it.tapAxis, it.tapLevel) })
 
-        // Nothing marks an entry failed yet, so put that word in by hand.
-        database.entryDao().insert(rows.first().copy(id = 0, status = "failed"))
+        readings.fail(entries.on(day("2026-12-21")).first().first { it.kind is EntryKind.Free })
         val statuses = entries.on(day("2026-12-21")).first().map { it.status }
-        assertEquals(ReadingStatus.entries.toSet(), statuses.toSet())
+        assertEquals(setOf(ReadingStatus.Failed, ReadingStatus.Ready), statuses.toSet())
+    }
+
+    /** Like the test above, for the corrections. */
+    @Test
+    fun `the stored corrections stay the same, and are read back`() = runBlocking {
+        val id = save("Soup", "2026-12-21T12:00:00+01:00")
+        val stored = mapOf(
+            Change.Words("with cream") to ("words" to """{"text":"with cream"}"""),
+            Change.Time(at("2026-12-21T11:00:00+01:00")) to ("time" to "{}"),
+            Change.Rename("Broth") to ("rename" to """{"name":"Broth"}"""),
+            Change.SetEatenOut(true) to ("eaten_out" to """{"eatenOut":true}"""),
+            Change.SetPortion(Portion.Large) to ("portion" to """{"portion":"large"}"""),
+            Change.RemoveIngredient("Onions", FoodName.of("onion")) to
+                ("remove_ingredient" to """{"name":"Onions","food":"onion"}"""),
+            Change.HasIngredient("Cumin") to ("has_ingredient" to """{"name":"Cumin","food":"cumin"}""")
+        )
+        stored.keys.forEach { entries.correct(id, it) }
+
+        val rows = database.entryDao().get(id.value)!!.edits.sortedBy { it.id }
+        assertEquals(stored.values.toList(), rows.map { it.type to it.payload })
+        assertEquals(stored.keys.toList(), entry(id).corrections.map { it.change })
+    }
+
+    @Test
+    fun `the time in effect is the tapped one, then the one in the words, then the one first saved`() = runBlocking {
+        val id = save("Dinner last night", "2026-12-21T09:00:00+01:00")
+        assertEquals(TimeFrom.Saved, entry(id).timeFrom)
+
+        read(id, at("2026-12-20T19:30:00+01:00"))
+        assertEquals(at("2026-12-20T19:30:00+01:00") to TimeFrom.Words, entry(id).time)
+        assertEquals(listOf(id), entries.on(day("2026-12-20")).first().map { it.id })
+        assertEquals(emptyList<Entry>(), entries.on(day("2026-12-21")).first())
+
+        entries.correct(id, Change.Time(at("2026-12-20T20:15:00+01:00")))
+        entries.correct(id, Change.Time(at("2026-12-20T20:30:00+02:00")))
+        assertEquals(at("2026-12-20T20:30:00+02:00") to TimeFrom.Tapped, entry(id).time)
+
+        entries.correct(id, Change.Words("no, it was at six"))
+        read(id, at("2026-12-20T18:00:00+01:00"))
+        assertEquals(at("2026-12-20T20:30:00+02:00") to TimeFrom.Tapped, entry(id).time)
+    }
+
+    @Test
+    fun `a time tapped while composing beats the words`() = runBlocking {
+        val saved = at("2026-12-21T08:00:00+01:00")
+        val id = entries.save(EntryKind.Free("Breakfast at nine"), saved, timeTapped = true)
+        read(id, at("2026-12-21T09:00:00+01:00"))
+        assertEquals(saved to TimeFrom.Tapped, entry(id).time)
+    }
+
+    @Test
+    fun `a day has one live tap for each axis`() = runBlocking {
+        entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), at("2026-12-20T22:00:00+01:00"))
+        entries.save(EntryKind.DayTap(Axis.Gut, Level.Meh), at("2026-12-21T12:00:00+01:00"))
+        entries.save(EntryKind.DayTap(Axis.Energy, Level.Fine), at("2026-12-21T12:00:00+01:00"))
+        // Half past one at night still belongs to the 21st.
+        entries.save(EntryKind.DayTap(Axis.Gut, Level.Fine), at("2026-12-22T01:30:00+01:00"))
+
+        suspend fun taps(date: String) = entries.on(day(date)).first().map { it.kind }
+        val gut = EntryKind.DayTap(Axis.Gut, Level.Fine)
+        val energy = EntryKind.DayTap(Axis.Energy, Level.Fine)
+        assertEquals(listOf(gut, energy), taps("2026-12-21"))
+        assertEquals(listOf(EntryKind.DayTap(Axis.Gut, Level.Bad)), taps("2026-12-20"))
+
+        entries.clearDayTap(Axis.Gut, day("2026-12-21"))
+        assertEquals(listOf(energy), taps("2026-12-21"))
+    }
+
+    @Test
+    fun `a deleted entry is gone from every list, but its row stays`() = runBlocking {
+        val id = save("Soup", "2026-12-21T12:00:00+01:00")
+        entries.delete(id)
+
+        assertNull(entries.watch(id).first())
+        assertEquals(emptyList<Entry>(), entries.on(day("2026-12-21")).first())
+        assertEquals(emptyList<Entry>(), readings.pending())
+        assertEquals(1, database.count("entry"))
+    }
+
+    @Test
+    fun `only something to read wakes the reader`() = runBlocking {
+        entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), at("2026-12-21T10:40:00+01:00"))
+        assertEquals(0, wakes)
+        val id = save("Soup", "2026-12-21T12:00:00+01:00")
+        assertEquals(1, wakes)
+        read(id, occurredAt = null)
+
+        entries.correct(id, Change.SetEatenOut(true))
+        entries.correct(id, Change.Time(at("2026-12-21T11:00:00+01:00")))
+        assertEquals(1, wakes)
+        assertEquals(ReadingStatus.Ready, entry(id).status)
+
+        entries.correct(id, Change.HasIngredient("Cumin"))
+        assertEquals("a food nobody has tagged", 2, wakes)
+        entries.correct(id, Change.Words("with cream"))
+        assertEquals(3, wakes)
+        assertEquals(ReadingStatus.Pending, entry(id).status)
+    }
+
+    @Test
+    fun `the usual form is the one logged most often lately`() = runBlocking {
+        assertNull(entries.usualBristolForm())
+        listOf(3, 4, 4, 5).forEach {
+            entries.save(EntryKind.BowelMovement(BristolForm(it), urgent = false), at("2026-12-21T10:40:00+01:00"))
+        }
+        assertEquals(BristolForm(4), entries.usualBristolForm())
+    }
+
+    private val Entry.time get() = occurredAt to timeFrom
+
+    private suspend fun entry(id: EntryId) = entries.watch(id).first()!!
+
+    private suspend fun read(id: EntryId, occurredAt: OffsetDateTime?) {
+        val meal = Meal("Soup", eatenOut = false, portion = null, ingredients = emptyList())
+        readings.store(entry(id), Reading("Soup", meal, emptyList()), occurredAt, "{}", "model", promptVersion = 1)
     }
 
     private suspend fun save(text: String, time: String) = entries.save(EntryKind.Free(text), at(time))
