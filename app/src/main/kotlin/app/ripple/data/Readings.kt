@@ -20,7 +20,8 @@ class Readings(private val database: RippleDatabase, private val clock: Clock) {
 
     /**
      * Keeps a reply about [entry], as it was when it was sent. The user's taps are made again on top, so they hold
-     * whatever the reply says. If words were added meanwhile the entry stays pending, and is read once more.
+     * whatever the reply says. If words were added meanwhile the entry stays pending, and is read once more. A reply
+     * that comes when the entry no longer waits is too late, and is dropped.
      *
      * [occurredAt] is the time the words gave, if they did.
      */
@@ -33,7 +34,7 @@ class Readings(private val database: RippleDatabase, private val clock: Clock) {
         promptVersion: Int
     ) = database.withWriteTransaction {
         val id = entry.id.value
-        val now = entries.get(id)?.toEntry() ?: return@withWriteTransaction
+        val now = waiting(entry) ?: return@withWriteTransaction
         dao.retireReadings(id)
         dao.insert(
             ReadingRow(
@@ -49,7 +50,7 @@ class Readings(private val database: RippleDatabase, private val clock: Clock) {
             )
         )
         val taps = now.corrections.map { it.change }.filterIsInstance<Change.MealTap>()
-        dao.replaceMeal(id, reading.meal?.let { taps.fold(it, Meal::with) })
+        dao.replaceMeal(id, reading.meal?.with(taps, shown = now.reading?.meal))
         dao.deleteSymptoms(id)
         dao.insertSymptoms(
             reading.symptoms.map {
@@ -68,7 +69,7 @@ class Readings(private val database: RippleDatabase, private val clock: Clock) {
 
     /** Marks [entry] as one the AI could not read. Its words, photos and any earlier reading stay. */
     suspend fun fail(entry: Entry) = database.withWriteTransaction {
-        val now = entries.get(entry.id.value)?.toEntry()
+        val now = waiting(entry)
         if (now?.words == entry.words) entries.setStatus(entry.id.value, ReadingStatus.Failed.stored)
     }
 
@@ -79,6 +80,10 @@ class Readings(private val database: RippleDatabase, private val clock: Clock) {
     suspend fun untaggedFoods(): List<FoodName> = dao.untaggedFoods().map(FoodName::of)
 
     suspend fun tag(food: FoodName, tags: List<String>) = dao.tag(food.value, tags.toJson())
+
+    /** [entry] as it is now, if it still waits to be read. */
+    private suspend fun waiting(entry: Entry): Entry? =
+        entries.get(entry.id.value)?.toEntry()?.takeIf { it.status == ReadingStatus.Pending }
 
     private val Entry.words get() = corrections.map { it.change }.filterIsInstance<Change.Words>()
 }

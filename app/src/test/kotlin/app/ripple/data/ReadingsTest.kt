@@ -103,6 +103,36 @@ class ReadingsTest {
     }
 
     @Test
+    fun `removing one ingredient never takes another that was kept, in any later reading`() = runBlocking {
+        fun coffee(vararg ingredients: Ingredient) =
+            Reading("Coffee", Meal("Coffee", eatenOut = false, null, ingredients.toList()), emptyList())
+        val milk = Ingredient("Milk", FoodName.of("milk"), emptyList())
+        val foam = milk.copy(name = "Milk foam")
+        val oatMilk = Ingredient("Milk", FoodName.of("oat milk"), emptyList())
+        val id = save("coffee")
+        store(entry(id), coffee(milk, foam, oatMilk.copy(maybe = true)))
+        entries.correct(id, Change.HasIngredient("Milk", oatMilk.food))
+        entries.correct(id, Change.RemoveIngredient("Milk", milk.food))
+        entries.correct(id, Change.Words("a big one"))
+        store(entry(id), coffee(foam, oatMilk))
+        assertEquals(listOf(foam, oatMilk), entry(id).reading?.meal?.ingredients)
+    }
+
+    @Test
+    fun `a reply that comes after a newer one is dropped`() = runBlocking {
+        val id = save("lentil soup")
+        val first = entry(id)
+        entries.correct(id, Change.Words("and a coffee"))
+        store(entry(id), soup)
+
+        store(first, soup.copy(title = "Late"))
+        readings.fail(first)
+        assertEquals(soup, entry(id).reading)
+        assertEquals(ReadingStatus.Ready, entry(id).status)
+        assertEquals(1, database.count("reading"))
+    }
+
+    @Test
     fun `an entry deleted while Claude was reading stays deleted and unread`() = runBlocking {
         val id = save("lentil soup")
         val sent = entry(id)

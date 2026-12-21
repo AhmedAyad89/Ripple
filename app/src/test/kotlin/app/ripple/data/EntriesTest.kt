@@ -13,6 +13,7 @@ import app.ripple.core.Portion
 import app.ripple.core.Reading
 import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
+import app.ripple.core.Severity
 import app.ripple.core.TimeFrom
 import java.time.Instant
 import java.time.LocalDate
@@ -91,6 +92,15 @@ class EntriesTest {
     }
 
     /** Like the test above, for the corrections. */
+    @Test
+    fun `the words for what was read and what it cost stay the same too`() {
+        assertEquals(listOf("small", "medium", "large"), Portion.entries.map { it.stored })
+        assertEquals(listOf("good", "mild", "moderate", "severe"), Severity.entries.map { it.stored })
+        assertEquals(listOf("overall", "gut", "sleep", "energy"), Axis.entries.map { it.stored })
+        assertEquals(listOf("pending", "ready", "failed"), ReadingStatus.entries.map { it.stored })
+        assertEquals(listOf("reading", "tagging"), CallPurpose.entries.map { it.stored })
+    }
+
     @Test
     fun `the stored corrections stay the same, and are read back`() = runBlocking {
         val id = save("Soup", "2026-12-21T12:00:00+01:00")

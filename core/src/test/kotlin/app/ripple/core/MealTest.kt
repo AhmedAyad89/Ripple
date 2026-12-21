@@ -37,6 +37,21 @@ class MealTest {
     }
 
     @Test
+    fun `on a new reading, a removal leaves alone what the user saw and kept`() {
+        val milk = Ingredient("Milk", FoodName.of("milk"), listOf("lactose"))
+        val foam = milk.copy(name = "Milk foam")
+        val oatMilk = Ingredient("Milk", FoodName.of("oat milk"), emptyList())
+        val taps = listOf(Change.RemoveIngredient("Milk", FoodName.of("milk")))
+        fun removed(read: List<Ingredient>, shown: List<Ingredient>) =
+            soup.copy(ingredients = read).with(taps, soup.copy(ingredients = shown)).ingredients.map { it.removed }
+
+        val gone = milk.copy(removed = true)
+        assertEquals(listOf(false), removed(read = listOf(foam), shown = listOf(gone, foam)))
+        assertEquals(listOf(false), removed(read = listOf(oatMilk), shown = listOf(gone, oatMilk)))
+        assertEquals("reworded, not kept", listOf(true), removed(read = listOf(foam), shown = listOf(gone)))
+    }
+
+    @Test
     fun `an added ingredient is certain, untagged and no longer left out`() {
         val more = soup.with(Change.HasIngredient("Garlic"))
         assertEquals(Ingredient("Garlic", FoodName.of("garlic"), tags = null), more.ingredients.last())

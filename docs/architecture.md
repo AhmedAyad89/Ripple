@@ -19,7 +19,7 @@ flowchart TB
         backup["<b>backup</b><br/>export and restore"]
         imports["<b>imports</b><br/>Health Connect, Juggluco,<br/>the old-Ripple zip"]
         days["<b>days</b><br/>rebuilds the days<br/>that were touched"]
-        reading["<b>reading</b><br/>what an entry means:<br/>the AI reading, corrections"]
+        reading["<b>reading</b><br/>has Claude read an entry<br/>and tag foods"]
         coach["<b>coach</b><br/>turns, tools,<br/>notebook, trials"]
     end
     claude["<b>claude</b><br/>the one Claude client:<br/>key, requests, cost log"]
