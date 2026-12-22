@@ -89,7 +89,7 @@ anything that is not as described.
       An entry whose time is corrected to another day touches both days
 - [x] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
 - [x] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
-- [ ] The six-month zoom
+- [x] The six-month zoom
 - [ ] Search, and a page for any food, tag or symptom
 - [ ] The sleep level from the watch, against his usual. Until then it comes only from taps and words
 

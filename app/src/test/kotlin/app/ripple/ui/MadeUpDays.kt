@@ -94,6 +94,34 @@ suspend fun TestApp.fillTheMonth() {
     reader.catchUp()
 }
 
+/** Half a year without meals, also made up by counting. Logging began five months ago, and there was a trip in between. */
+suspend fun TestApp.fillHalfAYear() {
+    val watch = mutableListOf<HealthEvent>()
+    for (ago in 0..181) {
+        val day = now.minusDays(ago.toLong()).withHour(0).withMinute(0)
+        if (ago !in 60..70) {
+            val end = day.plusMinutes(330L + ago * 53 % 170)
+            watch += HealthEvent("night$ago", GARMIN, day.minusMinutes(30), end, HealthData.Sleep())
+        }
+        if (ago % 7 in listOf(1, 3, 6).take(ago / 7 % 4)) {
+            val start = day.plusHours(18)
+            watch += HealthEvent("run$ago", GARMIN, start, start.plusMinutes(40L + ago % 30), HealthData.Workout("Run"))
+        }
+        if (ago > 150 || ago in 60..67) continue
+        if (ago % 3 !=
+            2
+        ) {
+            entries.save(EntryKind.DayTap(Axis.Overall, Level.entries[ago * 7 % 5 / 2]), day.plusHours(21))
+        }
+        if (ago % 5 != 2) {
+            val form = BristolForm(if (ago % 4 == 1) 6 else 4)
+            entries.save(EntryKind.BowelMovement(form, urgent = ago % 8 == 1), day.plusHours(9))
+        }
+        if (ago % 6 == 0) entries.save(EntryKind.DayTap(Axis.Gut, Level.Fine), day.plusHours(21))
+    }
+    health.keep(watch)
+}
+
 fun ComposeContentTestRule.openOverview(zoom: String) {
     onNode(hasText("Overview") and isSelectable()).performClick()
     waitFor(zoom)

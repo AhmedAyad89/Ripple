@@ -32,6 +32,14 @@ data class DaySummary(
     val levels: Map<Axis, DayLevel> = emptyMap()
 )
 
+/** How many minutes. */
+val DaySummary.trained: Long get() = workouts.sumOf { it.duration.toMinutes() }
+
+/** Of the nights that were recorded. Null when none was. */
+fun List<DaySummary>.meanSleep(): Duration? = mapNotNull {
+    it.slept
+}.ifEmpty { null }?.let { nights -> nights.reduce(Duration::plus).dividedBy(nights.size.toLong()) }
+
 /** Something at an [hour] of its day, counted from midnight, so that 01:30 the night after is 25.5. */
 data class Moment<out T>(val hour: Float, val what: T)
 

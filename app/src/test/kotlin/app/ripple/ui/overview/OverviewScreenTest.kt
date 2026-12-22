@@ -34,6 +34,7 @@ import app.ripple.imports.workout
 import app.ripple.ui.SOUP_REPLY
 import app.ripple.ui.TestApp
 import app.ripple.ui.draw
+import app.ripple.ui.fillHalfAYear
 import app.ripple.ui.fillTheDay
 import app.ripple.ui.fillTheMonth
 import app.ripple.ui.openOverview
@@ -341,6 +342,61 @@ class OverviewScreenTest {
         compose.waitFor("22 Nov – 21 Dec")
         compose.onNodeWithContentDescription("Earlier").performClick()
         compose.waitFor("23 Oct – 21 Nov")
+    }
+
+    @Test
+    fun `six months open a week, and back leads through it`() = runBlocking {
+        app.fillHalfAYear()
+        app.show(compose)
+        compose.openOverview("6 months")
+        compose.waitFor("29 Jun – 27 Dec")
+        compose.waitFor(
+            hasContentDescription(
+                "Week of 14 – 20 Dec, overall 1 fine, 3 meh, 1 bad, 2 unknown, gut 3 fine, 1 meh, 1 bad, 2 unknown, " +
+                    "Slept 7 h 30 on average"
+            )
+        )
+        compose.draw("overview-half-year-light")
+        val column = compose.onNode(hasContentDescription("Week of 9 – 15 Nov", substring = true))
+        column.slide(columns = 5)
+        compose.waitFor(title("14 – 20 Dec"))
+        column.performTouchInput { cancel() }
+
+        compose.onNode(hasContentDescription("Week of 7 – 13 Dec", substring = true)).performClick()
+        compose.waitFor(title("7 – 13 Dec"))
+        compose.onNodeWithText("Week").assertIsSelected()
+        compose.onNode(hasContentDescription("Tuesday 8 Dec", substring = true)).performClick()
+        compose.waitFor(title("Tuesday 8 Dec"))
+        Espresso.pressBack()
+        compose.waitFor(title("7 – 13 Dec"))
+        Espresso.pressBack()
+        compose.waitFor(title("29 Jun – 27 Dec"))
+
+        compose.onNodeWithContentDescription("Later").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        compose.waitFor("29 Dec – 28 Jun")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("29 Jun – 27 Dec")
+    }
+
+    @Test
+    fun `six months in the dark`() = runBlocking {
+        app.fillHalfAYear()
+        app.show(compose, dark = true)
+        compose.openOverview("6 months")
+        compose.waitFor(hasContentDescription("Week of 14 – 20 Dec, overall", substring = true))
+        compose.draw("overview-half-year-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun `six months in large text on a small phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        app.fillHalfAYear()
+        app.show(compose)
+        compose.openOverview("6 months")
+        compose.waitFor(hasContentDescription("Week of 14 – 20 Dec, overall", substring = true))
+        compose.draw("overview-half-year-large-text-light")
     }
 
     @Test

@@ -52,7 +52,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     val latest by model.shown.collectAsStateWithLifecycle()
     var isJumping by rememberSaveable { mutableStateOf(false) }
 
-    /** The day under the finger, while it slides across the columns. A new span forgets it. */
+    /** The day under the finger, or the first of the week, while it slides across the columns. A new span forgets it. */
     var picked by remember(latest?.first, latest?.last) { mutableStateOf<RippleDay?>(null) }
     BackHandler(enabled = latest?.canGoBack == true, onBack = model::back)
 
@@ -74,7 +74,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.earlier), model::earlier)
                 Text(
-                    picked?.spoken(shown.today) ?: shown.title(),
+                    picked?.let { shown.titleOf(it) } ?: shown.title(),
                     Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge
@@ -90,8 +90,18 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
         if (shown.zoom == Zoom.Day) {
             OneDay(shown, entry, onOpen)
         } else {
-            SpanCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
-            val hint = stringResource(if (shown.zoom == Zoom.Week) R.string.open_day else R.string.pick_day)
+            if (shown.zoom == Zoom.HalfYear) {
+                HalfYearCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
+            } else {
+                SpanCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
+            }
+            val hint = stringResource(
+                when (shown.zoom) {
+                    Zoom.HalfYear -> R.string.pick_week
+                    Zoom.Month -> R.string.pick_day
+                    else -> R.string.open_day
+                }
+            )
             val leftOut = if (shown.leavesSymptomsOut) " " + stringResource(R.string.strongest_drawn) else ""
             Text(
                 hint + leftOut,
@@ -107,6 +117,10 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
 }
 
 @Composable
+private fun Shown.titleOf(picked: RippleDay) =
+    if (zoom == Zoom.HalfYear) spanOf(picked, picked + 6, today) else picked.spoken(today)
+
+@Composable
 private fun Shown.title() = if (zoom == Zoom.Day) first.spoken(today) else spanOf(first, last, today)
 
 private val Zoom.label: Int
@@ -114,6 +128,7 @@ private val Zoom.label: Int
         Zoom.Day -> R.string.zoom_day
         Zoom.Week -> R.string.zoom_week
         Zoom.Month -> R.string.zoom_month
+        Zoom.HalfYear -> R.string.zoom_half_year
     }
 
 @Composable

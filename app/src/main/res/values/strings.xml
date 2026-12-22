@@ -80,14 +80,19 @@
     <string name="zoom_day">Day</string>
     <string name="zoom_week">Week</string>
     <string name="zoom_month">Month</string>
+    <string name="zoom_half_year">6 months</string>
     <string name="earlier">Earlier</string>
     <string name="later">Later</string>
     <string name="jump">Jump to a date</string>
     <string name="jump_go">Go</string>
     <string name="open_day">Tap a day to open it.</string>
     <string name="pick_day">Tap or slide across the chart to open a day.</string>
+    <string name="pick_week">Tap or slide across the chart to open a week.</string>
     <string name="strongest_drawn">Where a day’s symptoms don’t fit, the strongest are drawn.</string>
     <string name="how_days_went">How days went</string>
+    <string name="how_weeks_went">How weeks went</string>
+    <string name="how_weeks_went_note">days a week · pale = a guess</string>
+    <string name="week_of">Week of %1$s</string>
     <string name="level_unknown">Unknown</string>
     <string name="dashed_is_a_guess">dashed = a guess</string>
     <string name="level_tapped">%1$s %2$s</string>
@@ -96,6 +101,9 @@
     <string name="none_logged">nothing logged</string>
     <string name="sleep">Sleep</string>
     <string name="sleep_average">average %1$s</string>
+    <string name="sleep_half_year_note">dot = a night, line = mean of a week</string>
+    <string name="slept_average">Slept %1$s on average</string>
+    <string name="hours">%1$d h</string>
     <string name="sleep_usual">Usual</string>
     <string name="meals">Meals</string>
     <string name="meals_note">by time of day</string>
@@ -107,6 +115,7 @@
     <string name="training">Training</string>
     <string name="workouts">Workouts</string>
     <string name="training_note">minutes · dot = after 20:00</string>
+    <string name="training_half_year_note">minutes a week · number = workouts</string>
     <string name="glucose">Glucose</string>
     <string name="glucose_note">lowest to highest, line = mean, mmol/L</string>
     <string name="mmol">mmol/L</string>

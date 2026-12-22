@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ripple.R
+import app.ripple.core.Level
 
 // The design system's colours, under the Material role each one plays:
 //   background = Paper, surface = Card, surfaceVariant = Sunken, outlineVariant = Line,
@@ -77,7 +78,13 @@ private val DarkColors = darkColorScheme(
 
 /** What a day's levels are drawn in. Nothing else uses these colours. */
 @Immutable
-data class LevelColors(val fine: Color, val meh: Color, val bad: Color)
+data class LevelColors(val fine: Color, val meh: Color, val bad: Color) {
+    fun of(level: Level): Color = when (level) {
+        Level.Fine -> fine
+        Level.Meh -> meh
+        Level.Bad -> bad
+    }
+}
 
 private val LightLevels = LevelColors(fine = Color(0xFF3F8F62), meh = Color(0xFF9A6A14), bad = Color(0xFF6E4A8C))
 private val DarkLevels = LevelColors(fine = Color(0xFF5DBD85), meh = Color(0xFFE0B86A), bad = Color(0xFFB9A6E6))

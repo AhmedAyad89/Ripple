@@ -69,8 +69,8 @@ fun LevelsCard(levels: Map<Axis, DayLevel>) {
 
 /** What the marks mean. */
 @Composable
-fun LevelLegend() = FlowRow(
-    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+fun LevelLegend(modifier: Modifier = Modifier) = FlowRow(
+    modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     Arrangement.spacedBy(12.dp)
 ) {
     (Level.entries + null).forEach { level ->

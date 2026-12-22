@@ -38,11 +38,7 @@ fun LevelMark(level: DayLevel?, modifier: Modifier = Modifier, size: Dp = 9.dp) 
  */
 fun DrawScope.levelMark(level: DayLevel?, at: Offset, size: Dp, colors: LevelColors, unknown: Color) {
     if (level == null) return ring(at, size * 0.7f, line = size * 0.09f, unknown, dashes = 6)
-    val color = when (level.level) {
-        Level.Fine -> colors.fine
-        Level.Meh -> colors.meh
-        Level.Bad -> colors.bad
-    }
+    val color = colors.of(level.level)
     val line = size * 0.16f
     ring(at, size, line, color, dashes = if (level.isTapped) null else 7)
     // Inside a dashed edge there is a gap, or the dashes would not show.
