@@ -43,6 +43,10 @@ import java.time.OffsetDateTime
 @Composable
 fun Composer(model: TodayViewModel, onBowelMovement: () -> Unit) {
     val capture = rememberCapture(onPhotos = model::addPhotos, onWords = model::addWords)
+    val speak = {
+        model.stopWaiting()
+        capture.speak()
+    }
     val focus = LocalFocusManager.current
     DisposableEffect(model) { onDispose { model.writing = false } }
     val open = model.writing || !model.isEmpty
@@ -72,7 +76,7 @@ fun Composer(model: TodayViewModel, onBowelMovement: () -> Unit) {
                     minHeight = if (open) 66.dp else 0.dp
                 )
                 if (!open) {
-                    IconAction(R.drawable.ic_mic, stringResource(R.string.speak), capture.speak)
+                    IconAction(R.drawable.ic_mic, stringResource(R.string.speak), speak)
                     IconAction(
                         R.drawable.ic_camera,
                         stringResource(R.string.take_photo),
@@ -93,7 +97,7 @@ fun Composer(model: TodayViewModel, onBowelMovement: () -> Unit) {
                     Row {
                         IconAction(R.drawable.ic_camera, stringResource(R.string.take_photo), capture.takePhoto)
                         IconAction(R.drawable.ic_gallery, stringResource(R.string.pick_photos), capture.pickPhotos)
-                        IconAction(R.drawable.ic_mic, stringResource(R.string.speak), capture.speak)
+                        IconAction(R.drawable.ic_mic, stringResource(R.string.speak), speak)
                     }
                     Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         WhenChip(model.time, model::now, model::pickTime)

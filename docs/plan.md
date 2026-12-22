@@ -22,7 +22,7 @@ Checked on the phone: the APK installs, opens and updates over an older one.
 **Done when** a day can be logged entirely in Ripple, offline too, and the data can be saved and restored.
 Daily use starts here.
 
-- [x] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
+- [x] Today: the one input (text, photos, dictation), saved at once, and the day's entries
 - [x] Settings with the Claude API key and this month's cost
 - [x] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
 - [x] The check sheet and Entry detail: quick taps and corrections in words
@@ -38,6 +38,7 @@ renaming a meal earn their place?
 
 - One entry is one meal. Two meals are two entries; the app never splits one.
 - Entry detail shows a food's tags. When there are many, they are collapsed.
+- Dictation listens inside Ripple until he taps Done, since the phone's own prompt stops at a pause.
 - Unattended backup does not have to come before the imports. Until it exists, his own export is the only copy.
 
 **For Ahmed**
@@ -45,6 +46,8 @@ renaming a meal earn their place?
 - **After some weeks of use:** does he often want to tap how a day was on the morning after? Today only takes taps for
   today, and an earlier day's tap can be deleted but not set again. Assumed: rarely, and words will do ("yesterday was
   meh"). If often, the same taps go on Overview's day.
+- **Phone check:** dictate a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the
+  phone beep at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word.
 
 Checked on the phone by Ahmed on 22 December: everything on the phone check works, export and restore included.
 
@@ -125,5 +128,5 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 ## Not in these milestones
 
 Kept for when use shows the need: multi-day loads, fixed analysis functions, more Overview views, the Garmin stress
-score, saved dishes, in-app voice recording, merging two names for one food, unattended backup, emulator tests in CI,
+score, saved dishes, keeping voice recordings, merging two names for one food, unattended backup, emulator tests in CI,
 custom lint rules, letting the reader see earlier entries ("same as yesterday"), a smaller APK.
