@@ -138,11 +138,11 @@ class TestApp {
         compose: ComposeContentTestRule,
         dark: Boolean = false,
         buildsDays: Boolean = true,
-        startsAtCoach: Boolean = false
+        isCoachWanted: Boolean = false
     ) = compose.setContent {
         if (buildsDays) LaunchedEffect(Unit) { DayBuild(days, health).keepUp() }
         RippleTheme(dark) {
-            RippleScreen(today, overview, coachModel, notebook, lookUp, entry, settings, startsAtCoach)
+            RippleScreen(today, overview, coachModel, notebook, lookUp, entry, settings, isCoachWanted)
         }
     }
 

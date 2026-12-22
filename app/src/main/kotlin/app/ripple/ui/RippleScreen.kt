@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,9 +62,10 @@ fun RippleScreen(
     lookUp: LookUpViewModel,
     entry: EntryViewModel,
     settings: SettingsViewModel,
-    startsAtCoach: Boolean = false
+    isCoachWanted: Boolean = false,
+    onAtCoach: () -> Unit = {}
 ) {
-    var tab by rememberSaveable { mutableStateOf(if (startsAtCoach) Tab.Coach else Tab.Today) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     val pages = rememberPages()
     SayOnce(entry.problem, entry::problemShown)
     // Remembers how far a tab or a page was scrolled while something is open over it.
@@ -74,6 +76,14 @@ fun RippleScreen(
         if (!pages.close(page)) return
         kept.removeState(page.key)
         if (page == Page.LookUp) lookUp.clear()
+    }
+
+    LaunchedEffect(isCoachWanted) {
+        if (!isCoachWanted) return@LaunchedEffect
+        // Not forgotten as when the user closes them, since something may be half written there.
+        pages.closeAll()
+        tab = Tab.Coach
+        onAtCoach()
     }
 
     val page = pages.top

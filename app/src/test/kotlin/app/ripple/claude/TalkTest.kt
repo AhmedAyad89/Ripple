@@ -146,6 +146,13 @@ class TalkTest {
     }
 
     @Test
+    fun `what is said between look-ups is left out when only the end counts`() = runBlocking {
+        answer("""{"type":"text","text":"Let me look."},${use("1", "count")}""", stop = "tool_use")
+        answer("""{"type":"text","text":"A quiet week."}""")
+        assertEquals("A quiet week.", (talk(keepsAll = false) as ClaudeReply.Ok).answer.text)
+    }
+
+    @Test
     fun `after a model that declined midway, only its text goes back and none of its tools are used`() = runBlocking {
         val mark = """{"type":"fallback","from":{"model":"claude-opus-5-5"},"to":{"model":"claude-opus-4-8"}}"""
         answer("""{"type":"text","text":"So"},${use("1", "days")},$mark,${use("2", "nights")}""", stop = "tool_use")
@@ -176,7 +183,12 @@ class TalkTest {
         assertTrue("the first request is still written down", calls.costSince(Instant.EPOCH).first() > 0)
     }
 
-    private suspend fun talk(use: (ToolCall) -> ToolResult = { ToolResult("7") }) = claude.talk(
+    private suspend fun talk(
+        keepsAll: Boolean = true,
+        use: (ToolCall) -> ToolResult = {
+            ToolResult("7")
+        }
+    ) = claude.talk(
         TalkRequest(
             CallPurpose.Conversation,
             instructions = listOf("You are a coach."),
@@ -190,7 +202,8 @@ class TalkTest {
                 TalkRequest.Tool("count", "Counts.", mapOf("what" to mapOf("type" to "string")))
             ),
             searches = 2,
-            steps = 3
+            steps = 3,
+            keepsAll = keepsAll
         )
     ) {
         used += it

@@ -101,7 +101,7 @@ class CoachScreenTest {
                 "If you want to know more about onions, two weeks without them would tell more than another week like this."
         )
         app.rounds.run()
-        app.show(compose, startsAtCoach = true)
+        app.show(compose, isCoachWanted = true)
         compose.waitFor("Weekly note · 14 – 20 Dec")
         compose.onNodeWithText("Notify me when the next one is ready").assertExists()
         compose.draw("weekly-note-light")

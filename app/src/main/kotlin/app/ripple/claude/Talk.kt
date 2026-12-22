@@ -46,7 +46,7 @@ internal suspend fun converse(
         val before = searches
         searches += message.usage().serverToolUse().map { it.webSearchRequests() }.orElse(0)
         when (message.stopReason().orElse(null)) {
-            BetaStopReason.END_TURN -> return said.toSaid().takeIf { it.text.isNotBlank() }
+            BetaStopReason.END_TURN -> return said.toSaid(request.keepsAll).takeIf { it.text.isNotBlank() }
 
             // It has searched for long, and goes on when it is sent the same again.
             BetaStopReason.PAUSE_TURN -> messages += content.toMessage()
@@ -123,11 +123,12 @@ private fun List<BetaContentBlock>.withoutDeclined(): List<BetaContentBlock> {
     return filterIndexed { index, block -> index >= mark || block.isText() || block.isFallback() }
 }
 
-private fun List<BetaContentBlock>.toSaid(): Said {
+private fun List<BetaContentBlock>.toSaid(keepsAll: Boolean): Said {
+    val lastLook = indexOfLast { it.isToolUse() || it.isServerToolUse() || it.isWebSearchToolResult() }
     val text = StringBuilder()
     val sources = mutableListOf<Said.Source>()
     forEachIndexed { index, block ->
-        val part = block.text().orElse(null) ?: return@forEachIndexed
+        val part = block.text().orElse(null)?.takeIf { keepsAll || index > lastLook } ?: return@forEachIndexed
         // Text that names its sources comes in pieces that belong together. After anything else a new paragraph starts.
         if (text.isNotEmpty() && !get(index - 1).isText()) text.append("\n\n")
         text.append(part.text())

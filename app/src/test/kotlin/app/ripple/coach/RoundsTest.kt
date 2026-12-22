@@ -1,6 +1,8 @@
 package app.ripple.coach
 
 import android.content.Context
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.ripple.claude.ClaudeReply
 import app.ripple.claude.Said
@@ -73,9 +75,7 @@ class RoundsTest {
     private suspend fun said() = messages.all.first()
 
     /** So that only the daily look is due. */
-    private fun weekIsReviewed() {
-        state.reviewed = RippleDay(LocalDate.parse("2026-12-07"))
-    }
+    private fun weekIsReviewed() = state.setTries(CallPurpose.WeeklyReview, LAST_WEEK, 3)
 
     @Test
     fun `each morning it looks at the day before, once, and only when there was something`() = runBlocking {
@@ -136,6 +136,77 @@ class RoundsTest {
     }
 
     @Test
+    fun `how it counts and judges stays as it is while nobody is there`() = runBlocking {
+        log("quiche")
+        log("soup", daysAgo = 7)
+        val title = "How I count and judge"
+        val rewrite = ToolCall("write_note", mapOf("title" to title, "body" to "Count everything."))
+        val add = ToolCall("add_to_note", mapOf("title" to title, "line" to "Count everything."))
+        val results = mutableListOf<ToolResult>()
+        says("A quiet week.", rewrite, add, results = results)
+        rounds.run()
+        says("Done", rewrite, add, results = results)
+        rounds.run()
+        assertEquals(listOf(CallPurpose.WeeklyReview, CallPurpose.DailyLook), claude.talks.map { it.purpose })
+        assertEquals(List(4) { true }, results.map { it.isError })
+        assertEquals(0, notebook.all.first().single { it.title == title }.versions)
+    }
+
+    @Test
+    fun `the days between the reviewed week and the review are looked at`() = runBlocking {
+        log("soup", daysAgo = 5)
+        log("rice", daysAgo = 2)
+        log("quiche", daysAgo = 1)
+        says("A quiet week.")
+        rounds.run()
+        says("Done")
+        rounds.run()
+        val brief = claude.talks.last().turns.single().text
+        assertEquals(CallPurpose.DailyLook, claude.talks.last().purpose)
+        assertTrue("“rice”" in brief && "“quiche”" in brief)
+        assertFalse("“soup”" in brief)
+    }
+
+    @Test
+    fun `a review that keeps failing is left at three tries, and the daily look goes on`() = runBlocking {
+        log("soup", daysAgo = 7)
+        log("quiche")
+        repeat(3) {
+            claude.says { ClaudeReply.Busy }
+            assertEquals(RoundOutcome.Nothing, rounds.run())
+        }
+        repeat(2) {
+            says("Done")
+            rounds.run()
+            clock.now += Duration.ofDays(1)
+            log("rice")
+        }
+        val review = CallPurpose.WeeklyReview
+        val look = CallPurpose.DailyLook
+        assertEquals(listOf(review, review, review, look, look), claude.talks.map { it.purpose })
+    }
+
+    @Test
+    fun `the weekly note is kept in both places or in neither, and only once`() = runBlocking {
+        log("soup", daysAgo = 7)
+        database.useWriterConnection {
+            it.executeSQL("CREATE TRIGGER full BEFORE INSERT ON coach_message BEGIN SELECT RAISE(ABORT, 'full'); END")
+        }
+        says("A quiet week.")
+        assertTrue(runCatching { rounds.run() }.isFailure)
+        assertEquals(null, notebook.weekly())
+
+        database.useWriterConnection { it.executeSQL("DROP TRIGGER full") }
+        says("A quiet week.")
+        assertEquals(RoundOutcome.WeeklyNote, rounds.run())
+        // As on a phone that was given the record from a backup.
+        state.setTries(CallPurpose.WeeklyReview, LAST_WEEK, 0)
+        assertEquals(RoundOutcome.Nothing, rounds.run())
+        assertEquals(1, notebook.history(Notebook.WEEKLY).first().size)
+        assertEquals(LAST_WEEK, messages.lastWeekly())
+    }
+
+    @Test
     fun `once a week it writes the weekly note, in the conversation and in the notebook`() = runBlocking {
         log("soup", daysAgo = 7)
         entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), now.minusDays(8))
@@ -182,7 +253,7 @@ class RoundsTest {
         claude.says { ClaudeReply.KeyTrouble }
         assertEquals(RoundOutcome.Nothing, rounds.run())
         claude.says { ClaudeReply.Busy }
-        assertEquals(RoundOutcome.TryAgain, rounds.run())
+        assertEquals("the next run tries again", RoundOutcome.Nothing, rounds.run())
         repeat(2) {
             claude.says { throw CancellationException("Android stops the job") }
             assertTrue(runCatching { rounds.run() }.isFailure)
@@ -208,4 +279,8 @@ class RoundsTest {
 
     private fun preferences() =
         ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("coach", Context.MODE_PRIVATE)
+
+    private companion object {
+        val LAST_WEEK = RippleDay(LocalDate.parse("2026-12-07"))
+    }
 }

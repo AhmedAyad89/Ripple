@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import app.ripple.core.EntryKind
 import app.ripple.ui.TestApp
+import java.time.Duration
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,7 +33,8 @@ class RoundsJobTest {
         assertEquals("not allowed yet", 0, notifications.activeNotifications.size)
 
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        app.roundsState.reviewed = null
+        app.clock.now += Duration.ofDays(7)
+        app.entries.save(EntryKind.Free("rice"), app.now.minusDays(3))
         app.claude.says("A quiet week.")
         run()
         val shown = notifications.activeNotifications.single().notification

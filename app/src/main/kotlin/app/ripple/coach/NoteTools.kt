@@ -16,9 +16,16 @@ internal class NoteTools(
     private val notebook: Notebook,
     notes: List<Note>,
     private val today: RippleDay,
-    /** Otherwise it can only add lines, and write in what the user told it about themselves. */
-    private val mayRewrite: Boolean = true
+    private val occasion: Occasion = Occasion.Conversation
 ) : ToolSet {
+    /** How far the coach may go. How it counts and judges is only changed with the user there. */
+    enum class Occasion {
+        /** It can only add lines, and write in what an entry says about the user. */
+        DailyLook,
+        WeeklyReview,
+        Conversation
+    }
+
     /** What the coach saw of each note in full, so that it can't write over anything it doesn't know of. */
     private val seen = notes.filter { it.isPinned }.associate { it.id to it.body }.toMutableMap()
 
@@ -41,7 +48,7 @@ internal class NoteTools(
         ),
         Tool(
             WRITE,
-            (if (mayRewrite) "" else "Only for “${Pinned.AboutMe.title}” this time. ") +
+            (if (occasion == Occasion.DailyLook) "Only for “${Pinned.AboutMe.title}” this time. " else "") +
                 "Writes a whole note in place of what it said, or starts one. The earlier version is kept, and the " +
                 "user can bring it back. Read the note first, and keep the lines under “$DAY_BY_DAY” unless you " +
                 "sum them up.",
@@ -92,7 +99,7 @@ internal class NoteTools(
 
     private suspend fun write(title: String, body: String): ToolResult {
         if (body.isEmpty()) return problem("A note can't be empty.")
-        if (!mayRewrite && !title.equals(Pinned.AboutMe.title, ignoreCase = true)) {
+        if (occasion == Occasion.DailyLook && !title.equals(Pinned.AboutMe.title, ignoreCase = true)) {
             return problem("Not in a daily look. Add a line to it instead.")
         }
         val note = find(title)
@@ -106,6 +113,9 @@ internal class NoteTools(
 
     private suspend fun save(note: Note?, title: String, body: String, sawAll: Boolean): ToolResult {
         if (title.equals(Notebook.WEEKLY_TITLE, ignoreCase = true)) return problem("The app writes that one.")
+        if (note?.id == Pinned.Conventions.id && occasion != Occasion.Conversation) {
+            return problem("That one only changes in a conversation, when the user agrees.")
+        }
         if (title.isEmpty() || title.length > MOST_TITLE) return problem("Give it a title of a few words.")
         if (body.length > MOST_BODY) {
             return problem("That makes ${body.length} characters. A note has at most $MOST_BODY, so write it shorter.")

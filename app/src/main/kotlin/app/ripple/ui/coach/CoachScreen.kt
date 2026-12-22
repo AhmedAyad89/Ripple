@@ -1,8 +1,11 @@
 package app.ripple.ui.coach
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -183,22 +185,37 @@ private fun Conversation(
     }
 }
 
-/** Asks for leave to notify where it is plain what for. Android remembers a no, and then this does nothing. */
+/** Asks for leave to notify where it is plain what for. */
 @Composable
 private fun OfferNotification() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val context = LocalContext.current
+    val activity = LocalActivity.current ?: return
     val permission = Manifest.permission.POST_NOTIFICATIONS
     var isAnswered by rememberSaveable {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED)
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isAnswered = true }
+    var couldAsk by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isAllowed ->
+        // After a second no Android doesn't ask any more, and only the phone's settings can allow it.
+        if (!isAllowed && !couldAsk && !activity.shouldShowRequestPermissionRationale(permission)) {
+            activity.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+            )
+        } else {
+            isAnswered = true
+        }
+    }
     if (!isAnswered) {
-        // Its words start where those above do.
-        val lined = Modifier.offset(x = (-12).dp)
-        QuietButton(stringResource(R.string.weekly_note_tell), onClick = { ask.launch(permission) }, lined)
+        QuietButton(
+            stringResource(R.string.weekly_note_tell),
+            onClick = {
+                couldAsk = activity.shouldShowRequestPermissionRationale(permission)
+                ask.launch(permission)
+            },
+            // Its words start where those above do.
+            Modifier.offset(x = (-12).dp)
+        )
     }
 }
 

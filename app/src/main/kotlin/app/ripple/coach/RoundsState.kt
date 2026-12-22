@@ -3,6 +3,7 @@ package app.ripple.coach
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import app.ripple.core.RippleDay
+import app.ripple.data.CallPurpose
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,16 +22,14 @@ class RoundsState(private val preferences: SharedPreferences) {
     /** The day of the last daily look. It has seen what was before that day. */
     var looked: RippleDay? by Day("looked")
 
-    /** The Monday of the last week it looked back on. */
-    var reviewed: RippleDay? by Day("reviewed")
+    /** How often a [purpose] was begun for [day], which for a review is the Monday of its week. */
+    fun tries(purpose: CallPurpose, day: RippleDay): Int =
+        if (preferences.getString("$purpose day", null) == "$day") preferences.getInt("$purpose tries", 0) else 0
 
-    /** How often [round] was begun. Only the last one that was tried is remembered. */
-    fun tries(round: String): Int = if (preferences.getString(ROUND, null) == round) preferences.getInt(TRIES, 0) else 0
-
-    /** Written at once, since Android may stop the job at any time. */
-    fun setTries(round: String, tries: Int) = preferences.edit(commit = true) {
-        putString(ROUND, round)
-        putInt(TRIES, tries)
+    /** Written at once, since Android may stop the job at any time. Only the last day of each [purpose] is kept. */
+    fun setTries(purpose: CallPurpose, day: RippleDay, tries: Int) = preferences.edit(commit = true) {
+        putString("$purpose day", "$day")
+        putInt("$purpose tries", tries)
     }
 
     private inner class Day(private val key: String) {
@@ -43,7 +42,5 @@ class RoundsState(private val preferences: SharedPreferences) {
 
     private companion object {
         const val ON = "looks_by_itself"
-        const val ROUND = "round"
-        const val TRIES = "round_tries"
     }
 }
