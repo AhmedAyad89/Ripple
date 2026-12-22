@@ -172,7 +172,11 @@
     <string name="before">Before</string>
     <string name="that_day">Day</string>
     <string name="after">After</string>
-    <string name="show_more">Show %1$d more</string>
+    <plurals name="show_more_days">
+        <item quantity="one">Show %1$d more day</item>
+        <item quantity="other">Show %1$d more days</item>
+    </plurals>
+    <string name="never_read">What came from old Ripple up to %1$s was never read, so it isn\'t counted here.</string>
     <string name="and_more">%1$s and %2$d more</string>
 
     <!-- An entry -->

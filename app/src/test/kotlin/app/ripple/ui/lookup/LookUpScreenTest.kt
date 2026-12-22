@@ -68,12 +68,12 @@ class LookUpScreenTest {
         compose.onNodeWithText("Overall").performClick()
         compose.waitFor(hasContentDescription("Day: overall fine"))
 
-        assertEquals(10, countMeals())
-        compose.onNodeWithText("Show 50 more").performScrollTo().performClick()
+        // Three meals a day, and the day's marks only once.
+        assertEquals(10, countDays())
+        assertEquals(30, countMeals())
+        compose.onNodeWithText("Show 16 more days").performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(60, countMeals())
-        compose.onNodeWithText("Show 18 more").performScrollTo().performClick()
-        compose.waitForIdle()
+        assertEquals(26, countDays())
         assertEquals(78, countMeals())
         compose.onNodeWithText("Show", substring = true).assertDoesNotExist()
 
@@ -89,7 +89,7 @@ class LookUpScreenTest {
         compose.waitFor("Red lentil")
         compose.onNodeWithText("Red lentil").performClick()
         compose.waitFor(hasContentDescription("Before: gut perhaps fine"))
-        assertEquals(10, countMeals())
+        assertEquals(10, countDays())
         compose.onNodeWithText("Food · Pulses (GOS)").assertIsDisplayed()
         Espresso.pressBack()
         compose.waitFor("Red lentil")
@@ -100,6 +100,9 @@ class LookUpScreenTest {
         compose.waitFor("Sourdough bread")
         compose.onNodeWithText("lentils").assertDoesNotExist()
     }
+
+    private fun countDays() =
+        compose.onAllNodes(hasContentDescription("Day: ", substring = true)).fetchSemanticsNodes().size
 
     private fun countMeals() = compose.onAllNodesWithText("Lentil soup, sourdough").fetchSemanticsNodes().size
 
@@ -117,6 +120,27 @@ class LookUpScreenTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitFor("Yesterday")
         compose.onNodeWithText("Today").assertDoesNotExist()
+    }
+
+    @Test
+    fun `what came from old Ripple and was never read is said to be missing`() = runBlocking {
+        app.fillTheDay()
+        app.entries.saveOld(
+            EntryKind.Free("lentil soup"),
+            app.now.minusMonths(3),
+            oldId = "1",
+            name = "Lentil soup",
+            isMeal = true,
+            nameByHand = false,
+            toRead = false
+        )
+        app.show(compose)
+        lookUp()
+        compose.waitFor("Red lentil")
+        compose.onNodeWithText("Red lentil").performClick()
+        compose.waitFor("On 1 day in the last six months.")
+        compose.onNodeWithText("What came from old Ripple up to", substring = true).assertExists()
+        compose.draw("topic-never-read-light")
     }
 
     @Test

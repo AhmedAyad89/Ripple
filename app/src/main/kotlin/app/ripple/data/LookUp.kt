@@ -31,6 +31,12 @@ class LookUp(database: RippleDatabase) {
             .sortedWith(compareByDescending<KnownTopic> { it.times }.thenBy { it.topic.name })
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    /**
+     * The last day of what came from old Ripple and was too old to be read, or null when there is nothing like that. Until
+     * then no food, tag or symptom is known, whatever was eaten.
+     */
+    val unreadUpTo: Flow<RippleDay?> = dao.unreadUpTo().distinctUntilChanged().map { it?.let(::dayOf) }
+
     /** Every entry it came up in, the latest first. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun occurrences(topic: Topic): Flow<List<Occurrence>> = when (topic.kind) {
@@ -141,6 +147,13 @@ internal interface LookUpDao {
         ORDER BY e.occurred_at DESC, e.id DESC, i.id"""
     )
     fun eaten(foods: List<String>): Flow<List<EatenRow>>
+
+    @Query(
+        """SELECT MAX(n.day) FROM entry_now n JOIN entry e ON e.id = n.id
+        WHERE e.old_id IS NOT NULL AND n.status = 'ready'
+        AND NOT EXISTS (SELECT 1 FROM reading r WHERE r.entry_id = e.id)"""
+    )
+    fun unreadUpTo(): Flow<String?>
 
     /** All of them, since SQLite tells only plain letters from their capitals. */
     @Query(

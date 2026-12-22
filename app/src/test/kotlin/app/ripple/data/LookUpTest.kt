@@ -118,6 +118,27 @@ class LookUpTest {
     }
 
     @Test
+    fun `old entries count as unread up to the last one that nobody has read`() = runBlocking {
+        suspend fun old(id: String, daysAgo: Long, toRead: Boolean) = entries.saveOld(
+            EntryKind.Free("soup"),
+            now.minusDays(daysAgo),
+            id,
+            "Soup",
+            isMeal = true,
+            nameByHand = false,
+            toRead
+        )
+        log("soup", 0, meal("Soup", redOnion))
+        assertEquals("none came from old Ripple", null, lookUp.unreadUpTo.first())
+        old("1", 90, toRead = false)
+        old("2", 70, toRead = false)
+        old("3", 50, toRead = true)
+        assertEquals("one still waits for its turn", today - 70, lookUp.unreadUpTo.first())
+        readings.store(readings.pending().single(), meal("Soup", redOnion), null, "{}", "model", promptVersion = 1)
+        assertEquals(today - 70, lookUp.unreadUpTo.first())
+    }
+
+    @Test
     fun `what was removed or deleted is not found, and a corrected time counts`() = runBlocking {
         val soup = log("soup", 0, meal("Soup", redOnion, milk))
         val salad = log("salad", 0, meal("Salad", garlic))

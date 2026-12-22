@@ -2,13 +2,13 @@ package app.ripple.ui.lookup
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
@@ -57,7 +57,7 @@ import app.ripple.ui.shortMonth
 import app.ripple.ui.spoken
 
 /**
- * When a food, a tag or a symptom came up, and how the days around it went. It only describes: every time is shown
+ * When a food, a tag or a symptom came up, and how the days around it went. It only describes: every day is shown
  * alike, the uneventful ones too, and nothing is said of causes.
  */
 @Composable
@@ -78,6 +78,14 @@ fun TopicScreen(model: LookUpViewModel, topic: Topic, onOpen: (EntryId) -> Unit,
         RippleCard {
             Text(page.summary(), style = MaterialTheme.typography.titleLarge)
             Timeline(page)
+            page.unreadUpTo?.let {
+                Text(
+                    stringResource(R.string.never_read, it.spoken(page.today)),
+                    Modifier.padding(top = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
         if (page.occurrences.isNotEmpty()) Around(page, onOpen)
     }
@@ -101,8 +109,7 @@ private val TopicPage.firstDrawn get() = today - (DAYS_DRAWN - 1)
 
 @Composable
 private fun TopicPage.summary(): String {
-    val days = occurrences.map { it.day }.distinct()
-    val lately = days.count { it in firstDrawn..today }
+    val lately = days.count { (day) -> day in firstDrawn..today }
     return pluralStringResource(R.plurals.days_lately, lately, lately) +
         if (days.size == lately) "" else " " + stringResource(R.string.days_in_all, days.size)
 }
@@ -113,7 +120,7 @@ private fun Timeline(page: TopicPage) {
     val measurer = rememberChartMeasurer()
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
-    val days = page.occurrences.map { it.day }.toSet()
+    val days = page.days.map { (day) -> day }.toSet()
     Canvas(Modifier.padding(top = 12.dp).fillMaxWidth().height(40.dp)) {
         val floor = 22.dp.toPx()
         drawLine(colors.outlineVariant, Offset(0f, floor), Offset(size.width, floor))
@@ -130,7 +137,7 @@ private fun Timeline(page: TopicPage) {
     }
 }
 
-/** Each time, with the level of the day before, of the day itself and of the day after. */
+/** Each day it came up on, with the level of the day before, of the day itself and of the day after. */
 @Composable
 private fun Around(page: TopicPage, onOpen: (EntryId) -> Unit) {
     // A symptom's own, as it was read the last time.
@@ -167,15 +174,15 @@ private fun Around(page: TopicPage, onOpen: (EntryId) -> Unit) {
                 )
             }
         }
-        val shown = page.occurrences.take(most)
-        shown.forEachIndexed { index, occurrence ->
+        val shown = page.days.take(most)
+        shown.forEachIndexed { index, (day, occurrences) ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
-            OccurrenceRow(occurrence, page, axis, onClick = { onOpen(occurrence.entry) })
+            DayRows(day, occurrences, page, axis, onOpen)
         }
-        val left = page.occurrences.size - shown.size
+        val left = page.days.size - shown.size
         if (left > 0) {
             QuietButton(
-                stringResource(R.string.show_more, minOf(left, MORE)),
+                pluralStringResource(R.plurals.show_more_days, minOf(left, MORE), minOf(left, MORE)),
                 onClick = { most += MORE },
                 Modifier.padding(horizontal = 4.dp)
             )
@@ -184,28 +191,47 @@ private fun Around(page: TopicPage, onOpen: (EntryId) -> Unit) {
     }
 }
 
+/** The levels once, however often it came up that day, and under them each entry it came up in. */
 @Composable
-private fun OccurrenceRow(occurrence: Occurrence, page: TopicPage, axis: Axis, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clickable(
-            onClick = onClick
-        ).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-        Arrangement.spacedBy(2.dp)
-    ) {
-        // Over the whole width, since beside the marks a large font would break inside a word.
-        Text(occurrence.day.spoken(page.today), style = MaterialTheme.typography.labelLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun DayRows(
+    day: RippleDay,
+    occurrences: List<Occurrence>,
+    page: TopicPage,
+    axis: Axis,
+    onOpen: (EntryId) -> Unit
+) {
+    val type = MaterialTheme.typography
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                occurrence.detail(page.topic),
+                day.spoken(page.today),
                 Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 2,
-                style = MaterialTheme.typography.bodySmall
+                // A large font has to fit beside the marks.
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = type.labelLarge.fontSize),
+                maxLines = 1,
+                style = type.labelLarge
             )
-            Mark(R.string.before, occurrence.day - 1, page, axis)
-            Mark(R.string.that_day, occurrence.day, page, axis)
-            Mark(R.string.after, occurrence.day + 1, page, axis)
+            Mark(R.string.before, day - 1, page, axis)
+            Mark(R.string.that_day, day, page, axis)
+            Mark(R.string.after, day + 1, page, axis)
+        }
+        occurrences.forEach { occurrence ->
+            Box(
+                Modifier.fillMaxWidth().clickable { onOpen(occurrence.entry) }.heightIn(min = 44.dp)
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                Alignment.CenterStart
+            ) {
+                Text(
+                    occurrence.detail(page.topic),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 2,
+                    style = type.bodySmall
+                )
+            }
         }
     }
 }
