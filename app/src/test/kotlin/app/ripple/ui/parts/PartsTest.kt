@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.ripple.R
+import app.ripple.core.FoodName
+import app.ripple.core.Ingredient
 import app.ripple.ui.RippleTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -101,10 +103,17 @@ private fun Parts() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TagChip("Wheat")
                 TagChip("Onion family")
+                ActionChip("~13:05", onClick = {}, guess = true)
+            }
+            val onion = Ingredient("Onion", FoodName.of("onion"), tags = null)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IngredientChip(onion, onHas = {}, onRemove = {})
+                IngredientChip(onion.copy(name = "Carrot", maybe = true), onHas = {}, onRemove = {})
+                IngredientChip(onion.copy(name = "Garlic", removed = true), onHas = {}, onRemove = {})
             }
         }
         RippleCard(padding = CardOfRows) {
-            EntryRow(R.drawable.ic_symptom, "Bloated since lunch", "Gut · mild · since about 13:30", "15:20")
+            EntryRow(R.drawable.ic_symptom, "Bloated since lunch", "Gut · mild · since about 13:30", "15:20", {})
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             EntryRow(
                 R.drawable.ic_meal,
@@ -114,7 +123,7 @@ private fun Parts() {
                 onClick = {}
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            EntryRow(R.drawable.ic_bowel, "Bowel movement", null, "10:40")
+            EntryRow(R.drawable.ic_bowel, "Bowel movement", null, "10:40", {})
         }
     }
 }

@@ -25,7 +25,7 @@ Daily use starts here.
 - [x] Today: the one input (text, photos, speech prompt), saved at once, and the day's entries
 - [x] Settings with the Claude API key and this month's cost
 - [x] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
-- [ ] The check sheet and Entry detail: quick taps and corrections in words
+- [x] The check sheet and Entry detail: quick taps and corrections in words
 - [x] The time in effect, as the technical design's data model describes it: `time_tapped` on `entry`, typed time columns on
       `entry_edit`, and the `entry_now` view, which every reader of time uses, `Entries.on` first. Add these before Today
       lands, while version 1 of the database can still change
@@ -66,8 +66,9 @@ beside Entry detail, and the mic beside the keyboard's own?
 - Claude Opus 5.5 at low effort reads entries, as the technical design says. When its safety check declines one, the API
   passes it on to another model by itself, and the cost log counts both. Food tags come from a short list of suggestions
   in the prompt; Claude may add a label, and nothing in the code depends on the list.
-- A time is picked as hours and minutes only. One that has yet to come means the day before, and the dialog says so. For
-  any other day, words do: "that was on Friday".
+- A time is picked as hours and minutes. One that has yet to come means the day before. The dialog names the day, with
+  arrows to another.
+- Tapping the chosen portion again takes it back to not known. Words that can't be saved stay in their field.
 - Overview opens on yesterday, because today has its own screen, and shows the day's taps as rows, which Today does not.
 - A photo is kept at 1568 pixels on its long side, and the original is not kept in Ripple. Claude can see a little finer,
   but every photo is also carried in every export.

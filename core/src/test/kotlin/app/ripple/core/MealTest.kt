@@ -10,21 +10,22 @@ class MealTest {
 
     @Test
     fun `a removed ingredient is marked, not dropped, and can come back`() {
-        val without = soup.with(Change.RemoveIngredient("Onion", FoodName.of("onion")))
+        val without = soup.tapped(Change.RemoveIngredient("Onion", FoodName.of("onion")))
         assertEquals(listOf(onion.copy(removed = true), carrot), without.ingredients)
-        assertEquals(soup, without.with(Change.HasIngredient("onion")))
+        assertEquals(soup, without.tapped(Change.HasIngredient("onion")))
     }
 
     @Test
     fun `confirming a guess clears the maybe`() {
-        val sure = soup.with(Change.HasIngredient("Carrot", FoodName.of("carrot")))
+        val sure = soup.tapped(Change.HasIngredient("Carrot", FoodName.of("carrot")))
         assertEquals(listOf(onion, carrot.copy(maybe = false)), sure.ingredients)
     }
 
     @Test
     fun `a tap finds its ingredient by food when a new reading words it differently`() {
         val reworded = soup.copy(ingredients = listOf(onion.copy(name = "Fried onions")))
-        val without = reworded.with(Change.RemoveIngredient("Onion", FoodName.of("onion")))
+        val tap = Change.RemoveIngredient("Onion", FoodName.of("onion"))
+        val without = reworded.with(listOf(tap), shown = soup.tapped(tap))
         assertEquals(listOf(true), without.ingredients.map { it.removed })
     }
 
@@ -32,7 +33,7 @@ class MealTest {
     fun `removing one of two ingredients made of the same food leaves the other`() {
         val milk = Ingredient("Milk", FoodName.of("milk"), listOf("lactose"))
         val coffee = soup.copy(ingredients = listOf(milk, milk.copy(name = "Milk foam")))
-        val without = coffee.with(Change.RemoveIngredient("Milk foam", FoodName.of("milk")))
+        val without = coffee.tapped(Change.RemoveIngredient("Milk foam", FoodName.of("milk")))
         assertEquals(listOf(false, true), without.ingredients.map { it.removed })
     }
 
@@ -52,9 +53,25 @@ class MealTest {
     }
 
     @Test
+    fun `adding something made of a food that is already there adds it`() {
+        val foam = Ingredient("Milk foam", FoodName.of("milk"), emptyList())
+        val coffee = soup.copy(ingredients = listOf(foam))
+        assertEquals(
+            listOf("Milk foam", "Milk"),
+            coffee.tapped(Change.HasIngredient("Milk")).ingredients.map {
+                it.name
+            }
+        )
+        assertEquals("confirms it", coffee, coffee.tapped(Change.HasIngredient("milk foam")))
+    }
+
+    @Test
     fun `an added ingredient is certain, untagged and no longer left out`() {
-        val more = soup.with(Change.HasIngredient("Garlic"))
+        val more = soup.tapped(Change.HasIngredient("Garlic"))
         assertEquals(Ingredient("Garlic", FoodName.of("garlic"), tags = null), more.ingredients.last())
         assertEquals(emptyList<String>(), more.leftOut)
     }
+
+    /** A tap on the meal as it is shown. */
+    private fun Meal.tapped(tap: Change.MealTap) = with(listOf(tap), shown = this)
 }

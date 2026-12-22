@@ -24,7 +24,8 @@ sealed interface Change {
 
     data class SetEatenOut(val eatenOut: Boolean) : MealTap
 
-    data class SetPortion(val portion: Portion) : MealTap
+    /** Null takes a portion back: it is not known. */
+    data class SetPortion(val portion: Portion?) : MealTap
 
     data class RemoveIngredient(val name: String, val food: FoodName) : MealTap
 

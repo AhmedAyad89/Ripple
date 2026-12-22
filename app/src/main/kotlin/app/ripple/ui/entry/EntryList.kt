@@ -33,7 +33,7 @@ import java.time.OffsetDateTime
 
 /** A card with a day's entries: the same on Today and on Overview. */
 @Composable
-fun EntryList(entries: List<Entry>, unread: Unread, onRetry: (EntryId) -> Unit) {
+fun EntryList(entries: List<Entry>, unread: Unread, onOpen: (EntryId) -> Unit, onRetry: (EntryId) -> Unit) {
     RippleCard(padding = CardOfRows) {
         entries.forEachIndexed { index, entry ->
             key(entry.id) {
@@ -48,6 +48,7 @@ fun EntryList(entries: List<Entry>, unread: Unread, onRetry: (EntryId) -> Unit) 
                     title = entry.title(),
                     detail = entry.detail(unread),
                     time = entry.time(),
+                    onClick = { onOpen(entry.id) },
                     waiting = entry.status == ReadingStatus.Pending,
                     action = if (entry.status == ReadingStatus.Failed) {
                         { ActionChip(stringResource(R.string.try_again), onClick = { onRetry(entry.id) }) }
@@ -93,7 +94,7 @@ fun Entry.title(): String = when (val kind = kind) {
 }
 
 @Composable
-private fun Entry.detail(unread: Unread): String? = when (val kind = kind) {
+fun Entry.detail(unread: Unread): String? = when (val kind = kind) {
     is EntryKind.BowelMovement -> listOfNotNull(
         stringResource(R.string.bristol, kind.form.value),
         if (kind.urgent) stringResource(R.string.urgent).lowercase() else null
@@ -126,12 +127,16 @@ private fun Meal.detail(): List<String> = listOfNotNull(
 @Composable
 private fun List<Symptom>.detail(alone: Boolean, entryTime: OffsetDateTime): List<String> {
     val symptom = singleOrNull() ?: return map { it.name }
-    return listOfNotNull(
-        if (alone) stringResource(symptom.axis.label) else symptom.name,
-        stringResource(symptom.severity.label).lowercase(),
-        symptom.startedAt?.let { stringResource(R.string.since, it.seenFrom(entryTime)) }
-    )
+    return if (alone) listOf(symptom.detail(entryTime)) else listOf(symptom.name)
 }
+
+/** [entryTime] is when the entry it was logged in happened. */
+@Composable
+fun Symptom.detail(entryTime: OffsetDateTime): String = listOfNotNull(
+    stringResource(axis.label),
+    stringResource(severity.label).lowercase(),
+    startedAt?.let { stringResource(R.string.since, it.seenFrom(entryTime)) }
+).joinToString(SEPARATOR)
 
 /** With the weekday when it is not the entry's own, since "since 19:00" on an afternoon would look wrong. */
 private fun OffsetDateTime.seenFrom(entryTime: OffsetDateTime) =

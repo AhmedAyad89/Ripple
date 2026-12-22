@@ -1,15 +1,9 @@
 package app.ripple.ui.today
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.speech.RecognizerIntent
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import app.ripple.R
+import app.ripple.ui.orSay
+import app.ripple.ui.rememberSpeech
 import java.io.File
 import java.io.InputStream
 
@@ -42,11 +38,6 @@ fun rememberCapture(onPhotos: (List<PhotoSource>) -> Unit, onWords: (String) -> 
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) {
         onPhotos(it.map { uri -> PhotoSource({ context.contentResolver.openInputStream(uri) }) })
     }
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onWords)
-        }
-    }
     return Capture(
         takePhoto = {
             val name = "${System.currentTimeMillis()}.jpg"
@@ -62,28 +53,10 @@ fun rememberCapture(onPhotos: (List<PhotoSource>) -> Unit, onWords: (String) -> 
                 gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
         },
-        speak = {
-            context.orSay(R.string.no_speech) {
-                speech.launch(
-                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(
-                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                    )
-                )
-            }
-        }
+        speak = rememberSpeech(onWords)
     )
 }
 
 private const val MAX_PHOTOS = 5
 
 private fun cameraFile(context: Context, name: String) = File(File(context.cacheDir, "camera"), name)
-
-/** Runs [launch], or says [problem] when the phone has no app for it. */
-private fun Context.orSay(@StringRes problem: Int, launch: () -> Unit) {
-    try {
-        launch()
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, problem, Toast.LENGTH_SHORT).show()
-    }
-}

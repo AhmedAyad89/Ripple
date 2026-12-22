@@ -1,6 +1,5 @@
 package app.ripple.ui.today
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,23 +10,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.Axis
+import app.ripple.core.EntryId
 import app.ripple.core.Level
+import app.ripple.ui.SayOnce
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
+import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.entry.label
 import app.ripple.ui.parts.ActionChip
 import app.ripple.ui.parts.IconAction
@@ -37,16 +37,12 @@ import app.ripple.ui.parts.SegmentedControl
 import app.ripple.ui.weekday
 
 @Composable
-fun TodayScreen(model: TodayViewModel, onOpenSettings: () -> Unit) {
+fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) -> Unit, onOpenSettings: () -> Unit) {
     LifecycleResumeEffect(model) {
         model.refresh()
-        onPauseOrDispose {}
+        onPauseOrDispose { model.stopWaiting() }
     }
-    val context = LocalContext.current
-    LaunchedEffect(model.problem) {
-        model.problem?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
-        model.problemShown()
-    }
+    SayOnce(model.problem, model::problemShown)
     val day by model.day.collectAsStateWithLifecycle()
     val entries by model.list.collectAsStateWithLifecycle(null)
     val levels by model.levels.collectAsStateWithLifecycle(emptyMap())
@@ -66,13 +62,17 @@ fun TodayScreen(model: TodayViewModel, onOpenSettings: () -> Unit) {
             )
         }
     ) {
-        Composer(model, onBowelMovement = { addingBowelMovement = true })
+        Composer(model, onBowelMovement = {
+            model.stopWaiting()
+            addingBowelMovement = true
+        })
         HowWasToday(levels, onTap = { axis, level -> model.tapLevel(axis, level) })
         entries?.let {
-            if (it.isEmpty()) NothingYet() else EntryList(it, unread, onRetry = model::retry)
+            if (it.isEmpty()) NothingYet() else EntryList(it, unread, onOpen, onRetry = model::retry)
         }
     }
     if (addingBowelMovement) BowelSheet(model, onDismiss = { addingBowelMovement = false })
+    model.checking?.let { CheckSheet(entry, it, onDismiss = model::doneChecking) }
 }
 
 @Composable

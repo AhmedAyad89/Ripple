@@ -20,17 +20,16 @@ data class Meal(
     /** What the user said was not in it. */
     val leftOut: List<String> = emptyList()
 ) {
-    /** This meal, just read, after all the user's [taps] so far. [shown] is the meal as last shown, if there was one. */
+    /**
+     * This meal after the user's [taps]. A tap says how things are, so making it again on a new reading is safe. What
+     * the user saw in the meal as it was [shown], and left in, is never taken for something else that was tapped.
+     */
     fun with(taps: List<Change.MealTap>, shown: Meal?): Meal {
         val kept = shown?.ingredients.orEmpty().filterNot { it.removed }
         return taps.fold(this) { meal, tap -> meal.with(tap, kept) }
     }
 
-    /**
-     * This meal after one [tap]. A tap says how things are, so making it again on a new reading is safe. Then [kept]
-     * holds what the user saw and left in, which is never taken for something removed.
-     */
-    fun with(tap: Change.MealTap, kept: List<Ingredient> = emptyList()): Meal = when (tap) {
+    private fun with(tap: Change.MealTap, kept: List<Ingredient>): Meal = when (tap) {
         is Change.Rename -> copy(name = tap.name)
 
         is Change.SetEatenOut -> copy(eatenOut = tap.eatenOut)
@@ -38,12 +37,12 @@ data class Meal(
         is Change.SetPortion -> copy(portion = tap.portion)
 
         is Change.RemoveIngredient -> {
-            val gone = find(tap.name, tap.food, except = kept)
+            val gone = find(tap.name, tap.food, nameIn = ingredients without kept, foodIn = ingredients without kept)
             copy(ingredients = ingredients.map { if (it in gone) it.copy(removed = true) else it })
         }
 
         is Change.HasIngredient -> {
-            val there = find(tap.name, tap.food)
+            val there = find(tap.name, tap.food, nameIn = ingredients, foodIn = ingredients without kept)
             copy(
                 ingredients = if (there.isEmpty()) {
                     ingredients + Ingredient(tap.name, tap.food, tags = null)
@@ -55,13 +54,17 @@ data class Meal(
         }
     }
 
-    /** The one on the chip, or else, since a newer reading may word it differently, one with its name or its food. */
-    private fun find(name: String, food: FoodName, except: List<Ingredient> = emptyList()): List<Ingredient> {
-        val same = ingredients.filter { it.isCalled(name) && it.food == food }
-        if (same.isNotEmpty()) return same
-        val others = ingredients.filterNot { other -> except.any { it.isCalled(other.name) && it.food == other.food } }
-        return others.filter { it.isCalled(name) }.ifEmpty { others.filter { it.food == food } }
-    }
+    /**
+     * The very ingredient that was tapped, by its name and food. A newer reading may word it differently, so failing
+     * that, the one with its name in [nameIn], or else those made of its food in [foodIn].
+     */
+    private fun find(name: String, food: FoodName, nameIn: List<Ingredient>, foodIn: List<Ingredient>) = ingredients
+        .filter { it.isCalled(name) && it.food == food }
+        .ifEmpty { nameIn.filter { it.isCalled(name) } }
+        .ifEmpty { foodIn.filter { it.food == food } }
+
+    private infix fun List<Ingredient>.without(kept: List<Ingredient>) =
+        filterNot { one -> kept.any { it.isCalled(one.name) && it.food == one.food } }
 
     private fun Ingredient.isCalled(name: String) = this.name.equals(name, ignoreCase = true)
 }

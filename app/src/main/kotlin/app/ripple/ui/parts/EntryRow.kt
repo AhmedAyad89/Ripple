@@ -28,8 +28,8 @@ fun EntryRow(
     title: String,
     detail: String?,
     time: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
     /** The app is busy with it: a green mark. */
     waiting: Boolean = false,
     /** What stands in place of the time, such as a way to try again. */
@@ -40,7 +40,7 @@ fun EntryRow(
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically

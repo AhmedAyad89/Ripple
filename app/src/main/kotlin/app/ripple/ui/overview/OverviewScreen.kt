@@ -9,13 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
+import app.ripple.core.EntryId
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
 import app.ripple.ui.parts.IconAction
@@ -23,7 +23,7 @@ import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.spoken
 
 @Composable
-fun OverviewScreen(model: OverviewViewModel) {
+fun OverviewScreen(model: OverviewViewModel, onOpen: (EntryId) -> Unit) {
     LifecycleResumeEffect(model) {
         model.refresh()
         onPauseOrDispose {}
@@ -46,12 +46,11 @@ fun OverviewScreen(model: OverviewViewModel) {
                 R.drawable.ic_forward,
                 stringResource(R.string.day_after),
                 model::later,
-                Modifier.alpha(if (day < today) 1f else 0.3f),
                 enabled = day < today
             )
         }
         entries?.let {
-            if (it.isEmpty()) NothingLogged() else EntryList(it, unread, onRetry = model::retry)
+            if (it.isEmpty()) NothingLogged() else EntryList(it, unread, onOpen, onRetry = model::retry)
         }
     }
 }

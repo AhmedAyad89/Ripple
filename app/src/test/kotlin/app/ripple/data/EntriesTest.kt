@@ -110,6 +110,7 @@ class EntriesTest {
             Change.Rename("Broth") to ("rename" to """{"name":"Broth"}"""),
             Change.SetEatenOut(true) to ("eaten_out" to """{"eatenOut":true}"""),
             Change.SetPortion(Portion.Large) to ("portion" to """{"portion":"large"}"""),
+            Change.SetPortion(null) to ("portion" to "{}"),
             Change.RemoveIngredient("Onions", FoodName.of("onion")) to
                 ("remove_ingredient" to """{"name":"Onions","food":"onion"}"""),
             Change.HasIngredient("Cumin") to ("has_ingredient" to """{"name":"Cumin","food":"cumin"}""")
