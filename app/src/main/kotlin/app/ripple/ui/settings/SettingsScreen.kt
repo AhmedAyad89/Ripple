@@ -61,7 +61,7 @@ fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SettingRow(
                 stringResource(R.string.cost_this_month),
-                cost?.let { split(it) }.orEmpty(),
+                split(cost),
                 cost?.let { dollars(it.values.sum()) }.orEmpty()
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -183,9 +183,10 @@ private fun appVersion(): String {
     return remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
 }
 
+/** As many lines while [cost] is not known yet, so that the switches below don't move from under a finger. */
 @Composable
-private fun split(cost: Map<CallPurpose, Long>): String {
-    fun of(vararg purposes: CallPurpose) = dollars(purposes.sumOf { cost[it] ?: 0 })
+private fun split(cost: Map<CallPurpose, Long>?): String {
+    fun of(vararg purposes: CallPurpose) = cost?.let { dollars(purposes.sumOf { cost[it] ?: 0 }) }.orEmpty()
     return stringResource(
         R.string.cost_this_month_detail,
         of(CallPurpose.Reading, CallPurpose.Tagging),
