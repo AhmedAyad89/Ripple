@@ -4,6 +4,7 @@ import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeReply
 import app.ripple.claude.Said
 import app.ripple.claude.TalkRequest
+import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
 import app.ripple.data.CallPurpose
 import app.ripple.data.Message
@@ -53,18 +54,35 @@ class Rounds(
 
         val record = records.take(today, withGlucose = sharing.isOn.value)
         if (isReviewDue) {
-            if (record.isAnythingLogged(lastWeek, lastWeek + 6)) return review(record, lastWeek, now)
+            val sunday = lastWeek + 6
+            if (record.isAnythingLogged(lastWeek, sunday)) {
+                return if (waitsFor(record, lastWeek, sunday)) RoundOutcome.TryAgain else review(record, lastWeek, now)
+            }
             leaveAt(CallPurpose.WeeklyReview, lastWeek)
         }
         if (!isLookDue) return RoundOutcome.Nothing
         // The first time only yesterday. After a long break the days before are left to the weekly review.
         val since = maxOf(state.looked ?: (today - 1), today - 7)
-        if (record.isAnythingLogged(since, today - 1)) return look(record, since, now)
+        if (record.isAnythingLogged(since, today - 1)) {
+            return if (waitsFor(record, since, today - 1)) RoundOutcome.TryAgain else look(record, since, now)
+        }
         state.looked = today
         return RoundOutcome.Nothing
     }
 
     private fun Record.isAnythingLogged(first: RippleDay, last: RippleDay) = entries.any { it.day in first..last }
+
+    /**
+     * Whether to come back later, because an entry of these days is still to be read. After a look those days count as
+     * seen, so it would miss what is in it. One that never gets read holds it up only for [WAITS] tries.
+     */
+    private fun waitsFor(record: Record, first: RippleDay, last: RippleDay): Boolean {
+        val waits = state.waits(record.today)
+        val isWaiting = waits < WAITS &&
+            record.entries.any { it.day in first..last && it.status == ReadingStatus.Pending }
+        if (isWaiting) state.setWaits(record.today, waits + 1)
+        return isWaiting
+    }
 
     /** No more of [purpose] for [day]. */
     private fun leaveAt(purpose: CallPurpose, day: RippleDay) = state.setTries(purpose, day, TRIES)
@@ -178,6 +196,9 @@ class Rounds(
         /** The hour from which on the day before is over, and last night is likely to have come in. A guess. */
         const val MORNING = 7
         const val TRIES = 3
+
+        /** Android waits longer from one to the next, so that they come to about half an hour. */
+        const val WAITS = 6
 
         /** How far back an open question still counts, in messages. */
         const val LATELY = 30
