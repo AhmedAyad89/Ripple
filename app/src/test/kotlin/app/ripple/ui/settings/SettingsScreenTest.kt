@@ -143,9 +143,15 @@ class SettingsScreenTest {
     @Test
     fun `the key and the cost are in Settings`() = runBlocking {
         app.calls.log(CallPurpose.Reading, "model", TokenUse(1, 1, 1, 1), costMicroDollars = 1_234_567)
+        app.calls.log(CallPurpose.Tagging, "model", TokenUse(1, 1, 1, 1), costMicroDollars = 10_000)
+        app.calls.log(CallPurpose.Conversation, "model", TokenUse(1, 1, 1, 1), costMicroDollars = 400_000)
+        app.calls.log(CallPurpose.DailyLook, "model", TokenUse(1, 1, 1, 1), costMicroDollars = 100_000)
+        app.calls.log(CallPurpose.WeeklyReview, "model", TokenUse(1, 1, 1, 1), costMicroDollars = 500_000)
         app.show(compose)
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.waitFor("$1.23")
+        compose.waitFor("$2.24")
+        compose.onNodeWithText("Reading entries: $1.24\nTalking with the coach: $0.40\nThe coach by itself: $0.60")
+            .assertExists()
         compose.onNodeWithText("Not set").assertExists().performClick()
         compose.onNode(hasSetTextAction()).performTextInput("made-up-key")
         captureScreenRoboImage("build/outputs/roborazzi/key-light.png")

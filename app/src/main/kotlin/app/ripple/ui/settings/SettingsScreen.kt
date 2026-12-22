@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.claude.KeyState
+import app.ripple.data.CallPurpose
 import app.ripple.ui.Screen
 import app.ripple.ui.parts.CardOfRows
 import app.ripple.ui.parts.IconAction
@@ -60,8 +61,8 @@ fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SettingRow(
                 stringResource(R.string.cost_this_month),
-                stringResource(R.string.cost_this_month_detail),
-                cost?.let(::dollars).orEmpty()
+                cost?.let { split(it) }.orEmpty(),
+                cost?.let { dollars(it.values.sum()) }.orEmpty()
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             SwitchRow(
@@ -180,6 +181,17 @@ private fun KeySheet(hasKey: Boolean, onSave: (String) -> Unit, onRemove: () -> 
 private fun appVersion(): String {
     val context = LocalContext.current
     return remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+}
+
+@Composable
+private fun split(cost: Map<CallPurpose, Long>): String {
+    fun of(vararg purposes: CallPurpose) = dollars(purposes.sumOf { cost[it] ?: 0 })
+    return stringResource(
+        R.string.cost_this_month_detail,
+        of(CallPurpose.Reading, CallPurpose.Tagging),
+        of(CallPurpose.Conversation),
+        of(CallPurpose.DailyLook, CallPurpose.WeeklyReview)
+    )
 }
 
 private fun dollars(micros: Long): String =

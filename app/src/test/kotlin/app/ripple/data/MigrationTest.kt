@@ -53,7 +53,7 @@ class MigrationTest {
             others.map { it.kind }
         )
         assertEquals("the deleted one is kept too", 4, database.count("entry"))
-        assertEquals(5L, AiCalls(database, TestClock(Instant.EPOCH)).costSince(Instant.EPOCH).first())
+        assertEquals(5L, AiCalls(database, TestClock(Instant.EPOCH)).costSince(Instant.EPOCH).first().values.sum())
         database.close()
     }
 

@@ -23,6 +23,7 @@ import app.ripple.data.Notebook
 import app.ripple.data.Records
 import app.ripple.data.TestClock
 import app.ripple.data.Trials
+import app.ripple.data.Work
 import app.ripple.data.inMemoryDatabase
 import app.ripple.reading.FakeClaude
 import java.time.Duration
@@ -36,6 +37,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -56,6 +58,13 @@ class RoundsTest {
     private val rounds =
         Rounds(claude, messages, records, notebook, trials, GlucoseSharing(preferences()), state, clock)
 
+    /** So that it may do things by itself. */
+    @Before
+    fun talk() = runBlocking {
+        messages.say("Hi")
+        messages.answer(messages.waiting(), "Hello", Work())
+    }
+
     @After
     fun close() = database.close()
 
@@ -72,7 +81,8 @@ class RoundsTest {
             ClaudeReply.Ok(Said(text), "model")
         }
 
-    private suspend fun said() = messages.all.first()
+    /** What came after that first answer. */
+    private suspend fun said() = messages.all.first().drop(2)
 
     /** So that only the daily look is due. */
     private fun weekIsReviewed() = state.setTries(CallPurpose.WeeklyReview, LAST_WEEK, 3)
@@ -266,6 +276,23 @@ class RoundsTest {
         says("Done")
         rounds.run()
         assertTrue("the day it couldn't look at comes along", "“quiche”" in claude.talks.last().turns.single().text)
+    }
+
+    @Test
+    fun `it does nothing before its first answer`() = runBlocking {
+        database.useWriterConnection { it.executeSQL("DELETE FROM coach_message") }
+        log("soup", daysAgo = 7)
+        assertEquals(RoundOutcome.Nothing, rounds.run())
+        messages.say("Hello?")
+        assertEquals("not answered yet", RoundOutcome.Nothing, rounds.run())
+        messages.fail(messages.waiting(), "No.")
+        assertEquals("nor when that failed", RoundOutcome.Nothing, rounds.run())
+        assertEquals(0, claude.talks.size)
+
+        messages.retry(messages.all.first().single())
+        messages.answer(messages.waiting(), "Hello", Work())
+        says("A quiet week.")
+        assertEquals(RoundOutcome.WeeklyNote, rounds.run())
     }
 
     @Test

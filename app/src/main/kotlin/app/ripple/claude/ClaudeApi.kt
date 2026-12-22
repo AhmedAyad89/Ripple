@@ -135,18 +135,20 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         }
 
         // Only these are about what was sent. Any other refusal is worth another go later.
-        e is AnthropicServiceException -> if (e.statusCode() in
-            REQUEST_FAULTS
-        ) {
-            ClaudeReply.Unusable
-        } else {
-            ClaudeReply.Busy
-        }
+        e is AnthropicServiceException ->
+            if (e.statusCode() in REQUEST_FAULTS) ClaudeReply.Refused(e.reason()) else ClaudeReply.Busy
 
         // A reply that took too long says nothing about the connection, so it must not hold up the other entries.
         e is AnthropicIoException -> if (e.cause is InterruptedIOException) ClaudeReply.Busy else ClaudeReply.Offline
 
         else -> ClaudeReply.Unusable
+    }
+
+    /** What the API itself says is wrong. */
+    private fun AnthropicServiceException.reason(): String {
+        // Something on the way may have answered in place of the API, in any form.
+        val error = runCatching { body().convert(Map::class.java)?.get("error") as? Map<*, *> }.getOrNull()
+        return error?.get("message")?.toString() ?: "HTTP ${statusCode()}"
     }
 
     /** An empty balance or a spending limit comes back as a plain bad request, told apart only by its message. */

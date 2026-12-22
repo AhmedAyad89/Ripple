@@ -41,6 +41,8 @@ class Rounds(
     suspend fun run(): RoundOutcome {
         val now = OffsetDateTime.now(clock)
         if (!state.isOn.value || now.hour < MORNING) return RoundOutcome.Nothing
+        // It does nothing by itself before the user has talked with it, and knows that it works.
+        if (!messages.isAnyAnswered()) return RoundOutcome.Nothing
         val today = RippleDay.of(now)
         val lastWeek = RippleDay(today.date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))) - 7
         val isReviewDue = state.tries(CallPurpose.WeeklyReview, lastWeek) < TRIES &&
@@ -159,7 +161,7 @@ class Rounds(
             return when (reply) {
                 is ClaudeReply.Ok -> onDone(reply.answer, work.with(reply.answer))
 
-                ClaudeReply.Unusable -> onDone(null, work)
+                ClaudeReply.Unusable, is ClaudeReply.Refused -> onDone(null, work)
 
                 // The next run tries again, hours later, so that trouble that passes doesn't use up all tries.
                 ClaudeReply.Busy -> RoundOutcome.Nothing

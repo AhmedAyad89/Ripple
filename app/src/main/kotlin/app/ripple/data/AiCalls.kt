@@ -9,6 +9,7 @@ import androidx.room3.Query
 import java.time.Clock
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** Why a Claude request was made. Stored by name, like every enum here. */
 enum class CallPurpose { Reading, Tagging, Conversation, DailyLook, WeeklyReview }
@@ -33,8 +34,10 @@ class AiCalls(database: RippleDatabase, private val clock: Clock) {
         )
     )
 
-    /** In millionths of a dollar. */
-    fun costSince(from: Instant): Flow<Long> = dao.costSince(from.toEpochMilli())
+    /** In millionths of a dollar. A purpose that cost nothing is left out. */
+    fun costSince(from: Instant): Flow<Map<CallPurpose, Long>> = dao.costSince(from.toEpochMilli()).map { costs ->
+        costs.associateBy({ fromStored<CallPurpose>(it.purpose) }, { it.cost })
+    }
 }
 
 @Entity(tableName = "ai_call")
@@ -50,11 +53,13 @@ internal data class AiCallRow(
     @ColumnInfo(name = "cost_micro_dollars") val costMicroDollars: Long
 )
 
+internal data class PurposeCost(val purpose: String, val cost: Long)
+
 @Dao
 internal interface AiCallDao {
     @Insert
     suspend fun insert(call: AiCallRow)
 
-    @Query("SELECT COALESCE(SUM(cost_micro_dollars), 0) FROM ai_call WHERE at >= :from")
-    fun costSince(from: Long): Flow<Long>
+    @Query("SELECT purpose, SUM(cost_micro_dollars) AS cost FROM ai_call WHERE at >= :from GROUP BY purpose")
+    fun costSince(from: Long): Flow<List<PurposeCost>>
 }

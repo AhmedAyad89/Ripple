@@ -16,6 +16,7 @@ import app.ripple.claude.KeyState
 import app.ripple.coach.GlucoseSharing
 import app.ripple.coach.RoundsState
 import app.ripple.data.AiCalls
+import app.ripple.data.CallPurpose
 import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
 import app.ripple.imports.GlucoseSwitch
@@ -81,7 +82,7 @@ class SettingsViewModel @Inject constructor(
     val key: StateFlow<KeyState> = keys.state
 
     /** What Claude has cost since the first of the month, in millionths of a dollar. */
-    fun costThisMonth(): Flow<Long> =
+    fun costThisMonth(): Flow<Map<CallPurpose, Long>> =
         calls.costSince(LocalDate.now(clock).withDayOfMonth(1).atStartOfDay(clock.zone).toInstant())
 
     /** Keeps the key, asks Claude whether it works, and has whatever waited for it done. */

@@ -86,7 +86,7 @@ class Reader(private val claude: Claude, private val readings: Readings, private
     }
 
     private fun outcomeOf(reply: ClaudeReply<String>) = when (reply) {
-        is ClaudeReply.Ok, ClaudeReply.Unusable -> ReadOutcome.Done
+        is ClaudeReply.Ok, ClaudeReply.Unusable, is ClaudeReply.Refused -> ReadOutcome.Done
         ClaudeReply.Offline -> ReadOutcome.Offline
         ClaudeReply.Busy -> ReadOutcome.Busy
         ClaudeReply.KeyTrouble -> ReadOutcome.KeyTrouble

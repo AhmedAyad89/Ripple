@@ -103,7 +103,7 @@ class TalkTest {
         sent()
         assertEquals("the pause goes back as it was", "assistant", sent()["messages"].last()["role"].text)
         // Two requests at 0.84 cents, and one search.
-        assertEquals(2 * 8_400L + 10_000, calls.costSince(Instant.EPOCH).first())
+        assertEquals(2 * 8_400L + 10_000, calls.costSince(Instant.EPOCH).first().values.sum())
     }
 
     @Test
@@ -180,7 +180,7 @@ class TalkTest {
         assertEquals("offline, but a part was paid for", ClaudeReply.Busy, talk())
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         assertEquals(ClaudeReply.Offline, talk())
-        assertTrue("the first request is still written down", calls.costSince(Instant.EPOCH).first() > 0)
+        assertTrue("the first request is still written down", calls.costSince(Instant.EPOCH).first().values.sum() > 0)
     }
 
     private suspend fun talk(
