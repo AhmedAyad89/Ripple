@@ -32,7 +32,8 @@ import app.ripple.R
 //   background = Paper, surface = Card, surfaceVariant = Sunken, outlineVariant = Line,
 //   onSurface = Ink, onSurfaceVariant = Muted, outline = Faint (outlines only, never text),
 //   surfaceContainerHigh = Card and surfaceContainerHighest = Sunken, for Material's own dialogs,
-//   primary = Green ink, primaryContainer = Green wash, scrim = what a sheet dims the screen with.
+//   primary = Green ink, primaryContainer = Green wash, tertiary = Sleep blue (for sleep only),
+//   scrim = what a sheet dims the screen with.
 // Screens read these roles and never write a colour of their own.
 
 private val LightColors = lightColorScheme(
@@ -50,6 +51,8 @@ private val LightColors = lightColorScheme(
     onPrimary = Color(0xFFFFFDF9),
     primaryContainer = Color(0xFFE3ECE6),
     onPrimaryContainer = Color(0xFF1F4539),
+    tertiary = Color(0xFF56708F),
+    onTertiary = Color(0xFFFFFDF9),
     scrim = Color(0xFF22201C)
 )
 
@@ -67,7 +70,9 @@ private val DarkColors = darkColorScheme(
     primary = Color(0xFF8FC0A5),
     onPrimary = Color(0xFF15171B),
     primaryContainer = Color(0xFF23332C),
-    onPrimaryContainer = Color(0xFF8FC0A5)
+    onPrimaryContainer = Color(0xFF8FC0A5),
+    tertiary = Color(0xFF8CA6C4),
+    onTertiary = Color(0xFF15171B)
 )
 
 /** What a day's levels are drawn in. Nothing else uses these colours. */

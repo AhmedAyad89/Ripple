@@ -67,11 +67,53 @@
     <string name="delete">Delete</string>
 
     <!-- Overview -->
-    <string name="day_before">Day before</string>
-    <string name="day_after">Day after</string>
     <string name="nothing_that_day">Nothing logged.</string>
     <string name="nothing_that_day_detail">The day simply stays unknown; it never counts as a good day.</string>
 
+    <string name="day_before">Day before</string>
+    <string name="day_after">Day after</string>
+    <string name="zoom_day">Day</string>
+    <string name="zoom_week">Week</string>
+    <string name="zoom_month">Month</string>
+    <string name="earlier">Earlier</string>
+    <string name="later">Later</string>
+    <string name="jump">Jump to a date</string>
+    <string name="jump_go">Go</string>
+    <string name="open_day">Tap a day to open it.</string>
+    <string name="pick_day">Tap or slide across the chart to open a day.</string>
+    <string name="sleep">Sleep</string>
+    <string name="sleep_average">average %1$s</string>
+    <string name="sleep_usual">Usual</string>
+    <string name="meals">Meals</string>
+    <string name="meals_note">by time of day</string>
+    <string name="gut">Gut</string>
+    <string name="gut_note">taller = stronger · ring = off form</string>
+    <string name="symptoms_short">Symptoms</string>
+    <string name="movements">Movements</string>
+    <string name="other_symptoms">Other symptoms</string>
+    <string name="training">Training</string>
+    <string name="workouts">Workouts</string>
+    <string name="training_note">minutes · dot = after 20:00</string>
+    <string name="through_the_day">Through the day</string>
+    <string name="food">Food</string>
+    <string name="other">Other</string>
+    <string name="minutes">%1$d min</string>
+    <plurals name="meals">
+        <item quantity="one">%1$d meal</item>
+        <item quantity="other">%1$d meals</item>
+    </plurals>
+    <plurals name="symptoms">
+        <item quantity="one">%1$d symptom</item>
+        <item quantity="other">%1$d symptoms</item>
+    </plurals>
+    <plurals name="movements">
+        <item quantity="one">%1$d bowel movement</item>
+        <item quantity="other">%1$d bowel movements</item>
+    </plurals>
+    <plurals name="workouts">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
     <string name="hours_and_minutes">%1$d h %2$02d</string>
     <string name="slept">Slept %1$s</string>
     <string name="slept_detail">%1$s – %2$s · %3$s</string>

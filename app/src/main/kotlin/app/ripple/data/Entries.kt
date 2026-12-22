@@ -87,8 +87,11 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
     fun watch(id: EntryId): Flow<Entry?> = dao.watch(id.value).map { it?.toEntry() }
 
     /** The day's entries, newest first, again whenever they change. */
-    fun on(day: RippleDay): Flow<List<Entry>> =
-        dao.between(day.stored, day.stored).map { rows -> rows.map { it.toEntry() } }
+    fun on(day: RippleDay): Flow<List<Entry>> = between(day, day)
+
+    /** The same from [first] to [last]. */
+    fun between(first: RippleDay, last: RippleDay): Flow<List<Entry>> =
+        dao.between(first.stored, last.stored).map { rows -> rows.map { it.toEntry() } }
 
     /** The form logged most often lately, or null before the first. */
     suspend fun usualBristolForm(): BristolForm? = dao.lastBristolForms(count = 20)

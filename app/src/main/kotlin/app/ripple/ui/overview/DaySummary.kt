@@ -1,0 +1,87 @@
+package app.ripple.ui.overview
+
+import app.ripple.core.Axis
+import app.ripple.core.BristolForm
+import app.ripple.core.Entry
+import app.ripple.core.EntryKind
+import app.ripple.core.HealthData
+import app.ripple.core.HealthEvent
+import app.ripple.core.RippleDay
+import app.ripple.core.Severity
+import java.time.Duration
+import java.time.OffsetDateTime
+
+/** What Overview draws of a day. Nothing in it is a judgement: a day without anything is only a gap. */
+data class DaySummary(
+    val day: RippleDay,
+    /** All of a day's sleep, naps too. Null when none was recorded, which doesn't mean there was none. */
+    val slept: Duration?,
+    val meals: List<Moment<Unit>>,
+    val gut: List<Moment<Severity>>,
+    val otherSymptoms: List<Moment<Severity>>,
+    val movements: List<Moment<BristolForm>>,
+    val sleep: List<HealthEvent>,
+    val workouts: List<HealthEvent>
+)
+
+/** Something at an [hour] of its day, counted from midnight, so that 01:30 the night after is 25.5. */
+data class Moment<out T>(val hour: Float, val what: T)
+
+/** The first and last hour a day is drawn from and to. A day ends at 02:00. */
+val HOURS_OF_DAY = 0f..26f
+
+/** From 1 for the mildest to 3, as tall as it is drawn. */
+val Severity.strength: Int
+    get() = when (this) {
+        Severity.Good -> 0
+        Severity.Mild -> 1
+        Severity.Moderate -> 2
+        Severity.Severe -> 3
+    }
+
+/** Forms 3 to 5 are ordinary; harder and looser ones are drawn as a ring. */
+val BristolForm.isOff: Boolean get() = value !in 3..5
+
+fun OffsetDateTime.hourOf(day: RippleDay): Float =
+    Duration.between(day.date.atStartOfDay(), toLocalDateTime()).seconds / 3600f
+
+/** One for each day from [first] to [last]. */
+fun summarize(first: RippleDay, last: RippleDay, entries: List<Entry>, recorded: List<HealthEvent>): List<DaySummary> {
+    val entriesOf = entries.groupBy { it.day }
+    val recordedOf = recorded.groupBy { it.day }
+    return generateSequence(first) { it + 1 }.takeWhile { it <= last }.map { day ->
+        summarize(day, entriesOf[day].orEmpty(), recordedOf[day].orEmpty())
+    }.toList()
+}
+
+private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<HealthEvent>): DaySummary {
+    val byTime = entries.sortedBy { it.occurredAt.toInstant() }
+    // A good report is worth reading in the list, but it is no symptom.
+    val symptoms = byTime.flatMap { entry ->
+        entry.reading?.symptoms.orEmpty().filter { it.severity != Severity.Good }.map { symptom ->
+            // One that began the evening before is drawn where it was logged.
+            val at = symptom.startedAt?.takeIf { RippleDay.of(it) == day } ?: entry.occurredAt
+            symptom.axis to Moment(at.hourOf(day), symptom.severity)
+        }
+    }
+    val sleep = recorded.filter { it.data is HealthData.Sleep }
+    return DaySummary(
+        day = day,
+        slept = sleep.map { it.asleep }.reduceOrNull(Duration::plus),
+        meals = byTime.filter { it.reading?.meal != null }.map { Moment(it.occurredAt.hourOf(day), Unit) },
+        gut = symptoms.filter { it.first == Axis.Gut }.map { it.second },
+        otherSymptoms = symptoms.filter { it.first != Axis.Gut }.map { it.second },
+        movements = byTime.mapNotNull { entry ->
+            (entry.kind as? EntryKind.BowelMovement)?.let { Moment(entry.occurredAt.hourOf(day), it.form) }
+        },
+        sleep = sleep,
+        workouts = recorded.filter { it.data is HealthData.Workout }
+    )
+}
+
+/** The middle half of these nights, or null when there are too few to call anything usual. */
+fun usualSleep(nights: List<Duration>): ClosedRange<Duration>? {
+    if (nights.size < 7) return null
+    val sorted = nights.sorted()
+    return sorted[sorted.size / 4]..sorted[(sorted.size - 1) - sorted.size / 4]
+}

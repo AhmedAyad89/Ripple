@@ -56,7 +56,7 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - [x] A few made-up entries to re-run by hand, before the first change to the reading prompt (`ReadingExamples`)
 - [x] Garmin sleep and workouts through Health Connect, listed in Overview's day. Steps, heart rate, resting heart
       rate and HRV are kept too, for later milestones
-- [ ] Overview by day, week and month
+- [x] Overview by day, week and month. No HRV line yet: it is worth adding only if Garmin turns out to write HRV
 - [ ] Juggluco glucose, behind its switch
 - [ ] A small old-Ripple release that exports a zip, and the one-time import here. `Entries.save` marks every entry
       with words or photos as pending, so the import needs a way to save older ones unread: only the last 2 months are
@@ -83,6 +83,7 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 4. In Health Connect, does Garmin Connect write "Heart rate variability"? Garmin's published list suggests it doesn't,
    and then there is no HRV to show.
 5. How soon after waking does the night appear?
+6. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
 
 ## 4. Days and the long view
 

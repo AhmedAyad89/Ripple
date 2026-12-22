@@ -14,6 +14,8 @@ import java.util.Locale
 
 private val ClockTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 private val Weekday = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
+private val ShortDay = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val ShortWeekday = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 private val FullDay = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.ENGLISH)
 
 /** "7 h 20", as on Overview's charts. */
@@ -25,6 +27,16 @@ fun OffsetDateTime.clock(): String = ClockTime.format(this)
 fun RippleDay.weekday(): String = Weekday.format(date)
 
 fun RippleDay.full(): String = FullDay.format(date)
+
+/** "Mon", over a column. */
+fun RippleDay.shortWeekday(): String = ShortWeekday.format(date)
+
+/** "30 Nov – 6 Dec", or "7 – 13 Dec" within a month. */
+fun spanOf(first: RippleDay, last: RippleDay): String {
+    val isOneMonth = first.date.month == last.date.month && first.date.year == last.date.year
+    val from = if (isOneMonth) first.date.dayOfMonth.toString() else ShortDay.format(first.date)
+    return "$from – ${ShortDay.format(last.date)}"
+}
 
 /** The day as someone would say it on [today]. */
 @Composable

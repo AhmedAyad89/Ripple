@@ -1,12 +1,25 @@
 package app.ripple.ui.overview
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -16,12 +29,20 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.EntryId
+import app.ripple.core.RippleDay
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
 import app.ripple.ui.entry.EntryViewModel
+import app.ripple.ui.full
 import app.ripple.ui.parts.IconAction
+import app.ripple.ui.parts.QuietButton
 import app.ripple.ui.parts.RippleCard
+import app.ripple.ui.parts.SegmentedControl
+import app.ripple.ui.spanOf
 import app.ripple.ui.spoken
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @Composable
 fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (EntryId) -> Unit) {
@@ -29,34 +50,79 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
         model.refresh()
         onPauseOrDispose {}
     }
-    val day by model.day.collectAsStateWithLifecycle()
-    val list by model.list.collectAsStateWithLifecycle()
-    val unread by entry.unread.collectAsStateWithLifecycle()
-    val today = model.today()
+    val latest by model.shown.collectAsStateWithLifecycle()
+    var isJumping by rememberSaveable { mutableStateOf(false) }
 
-    Screen(stringResource(R.string.tab_overview)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconAction(R.drawable.ic_back, stringResource(R.string.day_before), model::earlier)
-            Text(
-                day.spoken(today),
-                Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge
-            )
+    /** The day under the finger, while it slides across the columns. */
+    var picked by remember { mutableStateOf<RippleDay?>(null) }
+    BackHandler(enabled = latest?.canGoBack == true, onBack = model::back)
+
+    Screen(
+        stringResource(R.string.tab_overview),
+        action = {
             IconAction(
-                R.drawable.ic_forward,
-                stringResource(R.string.day_after),
-                model::later,
-                enabled = day < today
+                R.drawable.ic_calendar,
+                stringResource(R.string.jump),
+                onClick = { isJumping = true },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant
             )
         }
-        list?.let { (entries, recorded) ->
-            // Garmin alone doesn't make it a logged day.
-            if (entries.isEmpty()) NothingLogged()
-            if (entries.isNotEmpty() || recorded.isNotEmpty()) {
-                EntryList(entries, unread, onOpen, onRetry = entry::retry, recorded)
+    ) {
+        val shown = latest ?: return@Screen
+        Column {
+            SegmentedControl(Zoom.entries, shown.zoom, model::show, label = { stringResource(it.label) })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(R.drawable.ic_back, stringResource(R.string.earlier), model::earlier)
+                Text(
+                    picked?.full() ?: shown.title(),
+                    Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                IconAction(
+                    R.drawable.ic_forward,
+                    stringResource(R.string.later),
+                    model::later,
+                    enabled = shown.last < shown.today
+                )
             }
         }
+        if (shown.zoom == Zoom.Day) {
+            OneDay(shown, entry, onOpen)
+        } else {
+            SpanCard(shown, onPick = { picked = it }, onOpen = model::open)
+            Text(
+                stringResource(if (shown.zoom == Zoom.Week) R.string.open_day else R.string.pick_day),
+                Modifier.padding(horizontal = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (isJumping) {
+            JumpDialog(shown, onClose = { isJumping = false }, onPick = model::jumpTo)
+        }
+    }
+}
+
+@Composable
+private fun Shown.title() = if (zoom == Zoom.Day) first.spoken(today) else spanOf(first, last)
+
+private val Zoom.label: Int
+    @StringRes get() = when (this) {
+        Zoom.Day -> R.string.zoom_day
+        Zoom.Week -> R.string.zoom_week
+        Zoom.Month -> R.string.zoom_month
+    }
+
+@Composable
+private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Unit) {
+    val unread by entry.unread.collectAsStateWithLifecycle()
+    // Garmin alone doesn't make it a logged day.
+    if (shown.entries.isEmpty()) NothingLogged()
+    if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty()) {
+        DayChart(shown.days.single())
+        EntryList(shown.entries, unread, onOpen, onRetry = entry::retry, shown.recorded)
     }
 }
 
@@ -72,3 +138,36 @@ private fun NothingLogged() {
         )
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JumpDialog(shown: Shown, onClose: () -> Unit, onPick: (RippleDay) -> Unit) {
+    // The picker counts in milliseconds of UTC, whatever the time zone.
+    val today = shown.today.date
+    val state = rememberDatePickerState(
+        initialDisplayedMonthMillis = minOf(shown.last, shown.today).date.toMillis(),
+        yearRange = FIRST_YEAR..today.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today.toMillis()
+        }
+    )
+    DatePickerDialog(
+        onClose,
+        confirmButton = {
+            QuietButton(stringResource(R.string.jump_go), enabled = state.selectedDateMillis != null, onClick = {
+                state.selectedDateMillis?.let { onPick(RippleDay(it.toDate())) }
+                onClose()
+            })
+        },
+        dismissButton = { QuietButton(stringResource(R.string.cancel), onClose) }
+    ) {
+        DatePicker(state, title = null, headline = null, showModeToggle = false)
+    }
+}
+
+private fun LocalDate.toMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun Long.toDate() = Instant.ofEpochMilli(this).atOffset(ZoneOffset.UTC).toLocalDate()
+
+/** Before there was anything to look back on. */
+private const val FIRST_YEAR = 2024
