@@ -70,6 +70,8 @@ class TestApp {
     var restarts = 0
     private val backup by lazy {
         val preferences = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+        // Its own, since a database in memory has no file to copy.
+        val database = RippleDatabase.open(context)
         Backup(context, database, photos, clock, preferences, restart = { restarts++ })
     }
     val settings by lazy {

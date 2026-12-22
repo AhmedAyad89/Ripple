@@ -116,6 +116,17 @@ class BackupTest {
     }
 
     @Test
+    fun `a photo that two entries share is exported once`() = runBlocking {
+        val photo = photos.add { testPhoto() }!!
+        repeat(2) { entries.save(EntryKind.Free("the same draft", listOf(photo)), now) }
+        val zip = export()
+        assertEquals(Found.Export(RecordSummary(2, clock.now)), backup.look { ByteArrayInputStream(zip) })
+
+        startAgain()
+        assertFalse("what was not confirmed is cleared away", File(context.filesDir, "restore-unpacked").exists())
+    }
+
+    @Test
     fun `an export that fails is not counted as one`() {
         val full = object : OutputStream() {
             override fun write(b: Int) = throw IOException("Full")

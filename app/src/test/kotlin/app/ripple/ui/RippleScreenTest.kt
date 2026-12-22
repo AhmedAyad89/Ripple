@@ -36,6 +36,8 @@ import app.ripple.ui.today.TodayViewModel
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.time.Duration
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -50,6 +52,10 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
 /** Uses the app the way a day goes, and draws the screens to app/build/outputs/roborazzi so they can be looked at. */
+private object FullPhone : OutputStream() {
+    override fun write(b: Int) = throw IOException("No space left")
+}
+
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -339,11 +345,26 @@ class RippleScreenTest {
     }
 
     @Test
+    fun `an export asked for while a zip is looked into still gets its turn`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        val zip = app.someExport()
+        var opened = false
+        app.settings.lookInto { zip.inputStream() }
+        app.settings.export(open = { null.also { opened = true } }, onFailed = {})
+        compose.waitForTruth { opened && app.settings.moving == null }
+        compose.waitFor("Replace")
+    }
+
+    @Test
     fun `an export that fails is said and cleared away`() = runBlocking {
         app.show(compose)
         compose.onNodeWithContentDescription("Settings").performClick()
         var cleared = false
         app.settings.export(open = { null }, onFailed = { cleared = true })
+        compose.waitForTruth { app.settings.moving == null && ShadowToast.shownToastCount() == 1 }
+        assertFalse("never opened, so perhaps an older export", cleared)
+        app.settings.export(open = { FullPhone }, onFailed = { cleared = true })
         compose.waitForTruth {
             ShadowToast.getTextOfLatestToast() == "That could not be exported. Is there room for it?"
         }

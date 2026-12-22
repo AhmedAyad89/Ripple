@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class Moving { Out, In }
@@ -60,7 +62,7 @@ class SettingsViewModel @Inject constructor(
 
     fun today(): LocalDate = LocalDate.now(clock)
 
-    /** An export or a restore that is under way. */
+    /** An export or a restore that is under way. Another one waits its turn, so that none is dropped. */
     var moving by mutableStateOf<Moving?>(null)
         private set
 
@@ -77,40 +79,50 @@ class SettingsViewModel @Inject constructor(
         message = null
     }
 
-    /** [onFailed] is for clearing away what was half written. */
+    /** [onFailed] is for clearing away what was half written. A file that was not even opened is left as it was. */
     fun export(open: () -> OutputStream?, onFailed: () -> Unit) = move(Moving.Out) {
-        if (finish { backup.export(open) }) {
+        var opened = false
+        if (finish { backup.export { open().also { opened = it != null } } }) {
             message = R.string.exported
         } else {
             message = R.string.not_exported
-            withContext(Dispatchers.IO) { onFailed() }
+            if (opened) withContext(Dispatchers.IO) { onFailed() }
         }
     }
 
-    fun lookInto(open: () -> InputStream?) = move(Moving.In) {
-        when (val result = backup.look(open)) {
-            is Found.Export -> found = result.holds
-            Found.TooNew -> message = R.string.restore_too_new
-            Found.Unusable -> message = R.string.restore_unusable
+    fun lookInto(open: () -> InputStream?) {
+        // At once, so that what is confirmed is always what was shown.
+        found = null
+        move(Moving.In) {
+            when (val result = backup.look(open)) {
+                is Found.Export -> found = result.holds
+                Found.TooNew -> message = R.string.restore_too_new
+                Found.Unusable -> message = R.string.restore_unusable
+            }
         }
     }
 
-    fun restore() = move(Moving.In) {
+    fun restore() {
         found = null
-        if (!finish { withContext(Dispatchers.IO) { backup.replace() } }) message = R.string.not_restored
+        move(Moving.In) {
+            if (!finish { withContext(Dispatchers.IO) { backup.replace() } }) message = R.string.not_restored
+        }
     }
 
-    fun dontRestore() = move(Moving.In) {
+    fun dontRestore() {
         found = null
-        withContext(Dispatchers.IO) { backup.forget() }
+        move(Moving.In) { withContext(Dispatchers.IO) { backup.forget() } }
     }
+
+    private val oneByOne = Mutex()
 
     private fun move(what: Moving, job: suspend () -> Unit) {
-        if (moving != null) return
-        moving = what
         viewModelScope.launch {
-            job()
-            moving = null
+            oneByOne.withLock {
+                moving = what
+                job()
+                moving = null
+            }
         }
     }
 }

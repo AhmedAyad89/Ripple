@@ -51,6 +51,7 @@ fun YourData(model: SettingsViewModel) {
     val restoreFrom = rememberLauncherForActivityResult(OpenDocument()) { from: Uri? ->
         if (from != null) model.lookInto { files.openInputStream(from) }
     }
+    val busy = model.moving != null
     SayOnce(model.message, model::messageShown)
 
     RippleCard(padding = CardOfRows) {
@@ -63,6 +64,7 @@ fun YourData(model: SettingsViewModel) {
                 stringResource(R.string.export_all_detail, last ?: stringResource(R.string.never_exported))
             },
             onClick = { context.orSay(R.string.no_files) { exportTo.launch("ripple-${model.today()}.zip") } }
+                .takeUnless { busy }
         )
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
         SettingRow(
@@ -70,6 +72,7 @@ fun YourData(model: SettingsViewModel) {
             stringResource(if (model.moving == Moving.In) R.string.restoring else R.string.restore_detail),
             // Some apps that keep files don't know a zip for what it is.
             onClick = { context.orSay(R.string.no_files) { restoreFrom.launch(arrayOf("*/*")) } }
+                .takeUnless { busy }
         )
     }
     model.found?.let { RestoreDialog(it, onConfirm = model::restore, onDismiss = model::dontRestore) }
@@ -77,7 +80,7 @@ fun YourData(model: SettingsViewModel) {
 
 @Composable
 private fun RestoreDialog(found: RecordSummary, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val latest = found.latest?.atZone(ZoneId.systemDefault())?.let { RippleDay(it.toLocalDate()).full() }
+    val latest = found.latest?.atZone(ZoneId.systemDefault())?.let { RippleDay.of(it.toOffsetDateTime()).full() }
     val holds = if (latest == null) {
         stringResource(R.string.restore_empty)
     } else {

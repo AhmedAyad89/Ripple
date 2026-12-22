@@ -167,7 +167,7 @@ internal interface EntryDao {
     suspend fun lastBristolForms(count: Int): List<Int>
 
     /** Those of deleted entries too, since the record keeps them. */
-    @Query("SELECT path FROM entry_photo")
+    @Query("SELECT DISTINCT path FROM entry_photo")
     suspend fun photoNames(): List<String>
 
     @Query("SELECT COUNT(*) AS entries, MAX(created_at) AS latest FROM entry_now")

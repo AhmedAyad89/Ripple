@@ -61,7 +61,9 @@ class Backup(
             val names = database.copyTo(copy)
             val out = open() ?: throw IOException("Could not open the file to export to")
             ZipOutputStream(out.buffered()).use { zip ->
-                names.map(photos::file).filter { it.exists() }.forEach { zip.add("$PHOTOS/${it.name}", it) }
+                val (there, missing) = names.map(photos::file).partition { it.exists() }
+                if (missing.isNotEmpty()) Log.w("Backup", "Exported without ${missing.size} photos that are gone")
+                there.forEach { zip.add("$PHOTOS/${it.name}", it) }
                 // Last, so that a zip that was cut short has no database and is refused.
                 zip.add(DATABASE, copy)
             }
@@ -109,7 +111,11 @@ class Backup(
             generateSequence { zip.nextEntry }.forEach {
                 // Nothing may be written outside the folder, whatever the zip says.
                 if (!ExportedName.matches(it.name)) throw IOException("Not part of an export: ${it.name}")
-                File(folder, it.name).outputStream().use(zip::copyTo)
+                File(folder, it.name).outputStream().use { out ->
+                    zip.copyTo(out)
+                    // On storage for certain before the old record goes, in case the phone switches off.
+                    out.fd.sync()
+                }
             }
         }
         if (!File(folder, DATABASE).exists()) throw IOException("No database in it")
@@ -136,6 +142,8 @@ class Backup(
          * Each step can be repeated, so if the phone switches off half way, the next start finishes the job.
          */
         fun finishRestore(context: Context, database: File, photos: File) {
+            // Left when the app ended before the user had said whether to use it.
+            unpacked(context).deleteRecursively()
             val new = checked(context)
             if (!new.exists()) return
             val newPhotos = File(new, PHOTOS)
