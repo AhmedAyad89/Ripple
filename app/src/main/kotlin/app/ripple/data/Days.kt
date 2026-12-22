@@ -37,7 +37,10 @@ class Days(private val database: RippleDatabase) {
         dao.insert(rows - before.toSet())
     }
 
-    /** Only the days and axes that have a level. */
+    /**
+     * Only the days and axes that have a level. They can be behind the record: while the app is closed, just after it
+     * opens, and for a minute after a build that failed. What was built since comes as the next value.
+     */
     fun between(first: RippleDay, last: RippleDay): Flow<Map<RippleDay, Map<Axis, DayLevel>>> =
         dao.between(first.stored, last.stored).map { rows ->
             rows.groupBy { RippleDay(LocalDate.parse(it.day)) }.mapValues { (_, levels) ->

@@ -79,6 +79,13 @@ class DayBuildTest {
     }
 
     @Test
+    fun `an urgent movement off form is bad`() = runBlocking {
+        entries.save(EntryKind.BowelMovement(BristolForm(6), urgent = true), now)
+        keepUp()
+        expect(today to mapOf(Axis.Gut to guess(Level.Bad)))
+    }
+
+    @Test
     fun `a reading and a second one after a correction both count`() = runBlocking {
         keepUp()
         val id = entries.save(EntryKind.Free("bloated"), now)

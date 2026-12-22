@@ -5,6 +5,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.ripple.claude.ClaudeReply
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
@@ -67,6 +68,11 @@ suspend fun TestApp.fillTheMonth() {
             )
             claude.answers(SOUP_REPLY)
         }
+        if (ago % 3 !=
+            2
+        ) {
+            entries.save(EntryKind.DayTap(Axis.Overall, Level.entries[ago * 7 % 5 / 2]), day.plusHours(21))
+        }
         if (ago % 4 == 1) {
             entries.save(EntryKind.Free("bloated"), day.plusHours(15), timeTapped = true)
             val severity = listOf("mild", "moderate", "severe")[ago % 3]
@@ -91,6 +97,6 @@ suspend fun TestApp.fillTheMonth() {
 fun ComposeContentTestRule.openOverview(zoom: String) {
     onNode(hasText("Overview") and isSelectable()).performClick()
     waitFor(zoom)
-    onNodeWithText(zoom).performClick()
+    onNodeWithText(zoom).performScrollTo().performClick()
     waitForIdle()
 }

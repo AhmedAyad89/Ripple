@@ -62,7 +62,8 @@ A habit, not a check. A part may use the parts below it, never one above it.
 
 1. `ui` and `work` may use everything below, except as in 3. `ui` may ask `work` to run a job now; `work` never uses `ui`.
 2. `reading`, `imports`, `days`, `coach` and `backup` never use each other. When one must follow another
-   (read, then build the day, then the daily look), `work` runs them in that order.
+   (read, then build the days, then the daily look), `work` runs them in that order. While the app is open, `days` needs
+   no order: it follows the record by itself.
 3. Only `reading`, `coach` and `ui` use `claude`: `ui` only to set and check the key. Nothing but `claude` opens a
    network connection.
 4. `data` uses only `core`. `core` uses nothing.

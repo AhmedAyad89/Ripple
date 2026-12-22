@@ -3,6 +3,7 @@ package app.ripple.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -20,6 +21,7 @@ import app.ripple.core.Entry
 import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
 import app.ripple.data.AiCalls
+import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
@@ -28,6 +30,7 @@ import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
+import app.ripple.days.DayBuild
 import app.ripple.imports.FakeHealth
 import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.OldRipple
@@ -79,7 +82,8 @@ class TestApp {
     val healthSource = FakeHealth()
     val glucose = Glucose(database)
     val glucoseSwitch = GlucoseSwitch(context)
-    val overview by lazy { OverviewViewModel(entries, health, glucose, clock) }
+    private val days = Days(database)
+    val overview by lazy { OverviewViewModel(entries, health, glucose, days, clock) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {
@@ -105,6 +109,7 @@ class TestApp {
     }
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
+        LaunchedEffect(Unit) { DayBuild(days).keepUp() }
         RippleTheme(dark) { RippleScreen(today, overview, entry, settings) }
     }
 

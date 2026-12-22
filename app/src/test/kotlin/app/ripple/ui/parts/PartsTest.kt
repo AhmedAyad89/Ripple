@@ -15,6 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -24,13 +30,19 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.ripple.R
+import app.ripple.core.DayLevel
 import app.ripple.core.FoodName
 import app.ripple.core.Ingredient
+import app.ripple.core.Level
+import app.ripple.ui.LevelColors
 import app.ripple.ui.RippleTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,6 +100,19 @@ class PartsTest {
     }
 
     @Test
+    fun `each mark of a level differs from the others, even without its colour and as small as in a month`() {
+        val black = LevelColors(Color.Black, Color.Black, Color.Black)
+        val drawn = AllMarks.map { level ->
+            val image = ImageBitmap(24, 24)
+            CanvasDrawScope().draw(Density(3f), LayoutDirection.Ltr, Canvas(image), Size(24f, 24f)) {
+                levelMark(level, center, 5.5.dp, black, Color.Black)
+            }
+            image.toPixelMap().buffer.toList()
+        }
+        assertEquals(7, drawn.distinct().size)
+    }
+
+    @Test
     fun `a tall sheet scrolls to its end`() {
         compose.setContent {
             RippleTheme(dark = false) { RippleSheet(onDismiss = {}) { repeat(60) { Text("Line $it") } } }
@@ -96,6 +121,10 @@ class PartsTest {
         compose.onNodeWithText("Line 59").performScrollTo().assertIsDisplayed()
     }
 }
+
+/** Tapped, guessed and unknown. */
+private val AllMarks = Level.entries.flatMap { listOf(DayLevel(it, isTapped = true), DayLevel(it, isTapped = false)) } +
+    null
 
 @Composable
 private fun Parts() {
@@ -107,6 +136,7 @@ private fun Parts() {
         SegmentedControl(listOf("Day", "Week", "Month"), zoom, { zoom = it }, label = { it })
         RippleCard {
             Text("What happened?", style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AllMarks.forEach { LevelMark(it) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionChip("Bowel movement", onClick = {}, icon = R.drawable.ic_add)
                 ActionChip("Eaten out", onClick = {}, on = true)

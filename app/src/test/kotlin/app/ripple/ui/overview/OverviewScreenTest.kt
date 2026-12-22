@@ -1,10 +1,13 @@
 package app.ripple.ui.overview
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -14,15 +17,18 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
+import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
+import app.ripple.core.Level
 import app.ripple.imports.night
 import app.ripple.imports.workout
 import app.ripple.ui.SOUP_REPLY
@@ -36,6 +42,7 @@ import app.ripple.ui.waitForTruth
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.time.Duration
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.TimeZone
 import kotlin.math.exp
@@ -100,6 +107,8 @@ class OverviewScreenTest {
         repeat(2) { compose.onNodeWithContentDescription("Earlier").performClick() }
         compose.waitFor("Saturday 19 Dec")
         compose.waitFor("Nothing logged.")
+        compose.onNodeWithText("The day simply stays unknown", substring = true).assertExists()
+        compose.onNodeWithContentDescription("overall unknown").assertDoesNotExist()
         compose.draw("overview-empty-light")
     }
 
@@ -139,6 +148,7 @@ class OverviewScreenTest {
         )
         app.reader.catchUp()
         app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), at("15T09:00"))
+        app.entries.save(EntryKind.DayTap(Axis.Energy, Level.Fine), at("15T21:00"))
         app.entries.save(EntryKind.Free("rice, not read yet"), at("16T13:00"))
         app.health.keep(
             listOf(
@@ -150,7 +160,8 @@ class OverviewScreenTest {
         compose.openOverview("Week")
         compose.waitFor(
             hasContentDescription(
-                "Tuesday 15 Dec, 3 entries, Slept 7 h 30, 1 meal, 2 symptoms, 1 bowel movement, 1 workout"
+                "Tuesday 15 Dec, gut perhaps meh, energy fine, 4 entries, Slept 7 h 30, 1 meal, 2 symptoms, " +
+                    "1 bowel movement, 1 workout"
             )
         )
         compose.onNodeWithContentDescription("Wednesday 16 Dec, 1 entry").assertExists()
@@ -162,6 +173,78 @@ class OverviewScreenTest {
         for ((title, note) in listOf("Sleep" to "average 7 h 30", "Training" to "1 workout, minutes")) {
             val heading = compose.onNode(isHeading() and hasText(title) and hasText(note, substring = true))
             assertTrue(title, heading.getUnclippedBoundsInRoot().left < columns)
+        }
+    }
+
+    @Test
+    fun `a day has a level for each axis, which follows what is logged`() = runBlocking {
+        app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), app.now)
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor(hasContentDescription("gut perhaps fine"))
+        compose.onNodeWithText("dashed = a guess").assertExists()
+        for (axis in listOf("overall", "sleep", "energy")) {
+            compose.onNodeWithContentDescription("$axis unknown").assertExists()
+        }
+        // What is seen is not read out as well.
+        compose.onNodeWithText("Unknown").assertDoesNotExist()
+
+        app.entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), app.now)
+        compose.waitFor(hasContentDescription("gut bad"))
+        compose.onNodeWithText("dashed = a guess").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a day known only from a note after midnight is not called unknown`() = runBlocking {
+        aNoteOnSleep(app.now.withHour(1).withMinute(0))
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor(hasContentDescription("sleep perhaps meh"))
+        compose.onNodeWithText("Nothing logged.").assertExists()
+        compose.onNodeWithText("The day simply stays unknown", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a day to come says nothing of a level it already has`() = runBlocking {
+        app.clock.now = Instant.parse("2026-12-22T00:30:00Z")
+        aNoteOnSleep(app.now)
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitForTruth { app.overview.shown.value?.days?.any { it.levels.isNotEmpty() } == true }
+        compose.onNodeWithContentDescription("Monday 21 Dec, 1 entry, 1 symptom").assertExists()
+        compose.onNodeWithContentDescription("Tuesday 22 Dec").assertExists()
+        Unit
+    }
+
+    private suspend fun aNoteOnSleep(at: OffsetDateTime) {
+        app.entries.save(EntryKind.Free("can't sleep"), at, timeTapped = true)
+        app.claude.answers(
+            """{"title":"Awake","occurredAt":null,"meal":null,"symptoms":[
+                {"name":"Awake","axis":"sleep","severity":"mild","startedAt":null}]}"""
+        )
+        app.reader.catchUp()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    fun `the marks of a month don't touch on a very narrow phone`() = runBlocking {
+        for (ago in 1L..5L) app.entries.save(EntryKind.DayTap(Axis.Overall, Level.Bad), app.now.minusDays(ago))
+        app.show(compose)
+        compose.openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.waitFor(hasContentDescription("Sunday 20 Dec, overall bad", substring = true))
+        fun bounds(matcher: SemanticsMatcher) =
+            compose.onNode(matcher, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val lanes = bounds(hasText("Overall")).top.toInt()..bounds(hasText("Energy")).bottom.toInt()
+        val left = bounds(hasContentDescription("Sunday 22 Nov", substring = true)).left
+        val right = bounds(hasContentDescription("Monday 21 Dec", substring = true)).right
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        for (day in 1..29) {
+            val edge = (left + (right - left) * day / 30).toInt()
+            assertEquals("before day $day", 1, lanes.map { pixels[edge, it] }.distinct().size)
         }
     }
 

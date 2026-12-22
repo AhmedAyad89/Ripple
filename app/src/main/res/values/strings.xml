@@ -87,6 +87,11 @@
     <string name="open_day">Tap a day to open it.</string>
     <string name="pick_day">Tap or slide across the chart to open a day.</string>
     <string name="strongest_drawn">Where a day’s symptoms don’t fit, the strongest are drawn.</string>
+    <string name="how_days_went">How days went</string>
+    <string name="level_unknown">Unknown</string>
+    <string name="dashed_is_a_guess">dashed = a guess</string>
+    <string name="level_tapped">%1$s %2$s</string>
+    <string name="level_guessed">%1$s perhaps %2$s</string>
     <string name="logged">Logged</string>
     <string name="none_logged">nothing logged</string>
     <string name="sleep">Sleep</string>

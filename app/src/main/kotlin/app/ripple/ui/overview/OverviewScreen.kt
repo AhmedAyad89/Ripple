@@ -119,26 +119,31 @@ private val Zoom.label: Int
 @Composable
 private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Unit) {
     val unread by entry.unread.collectAsStateWithLifecycle()
+    val day = shown.days.single()
     // Garmin alone doesn't make it a logged day.
-    if (shown.entries.isEmpty()) NothingLogged()
+    if (shown.entries.isEmpty()) NothingLogged(isUnknown = day.levels.isEmpty())
+    if (shown.entries.isNotEmpty() || day.levels.isNotEmpty()) LevelsCard(day.levels)
     if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty() || shown.readings.isNotEmpty()) {
-        DayChart(shown.days.single(), shown.readings)
+        DayChart(day, shown.readings)
     }
     if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty()) {
         EntryList(shown.entries, unread, onOpen, onRetry = entry::retry, shown.recorded)
     }
 }
 
+/** A day can be known without an entry of its own: a note on sleep after midnight tells of the next one. */
 @Composable
-private fun NothingLogged() {
+private fun NothingLogged(isUnknown: Boolean) {
     RippleCard {
         Text(stringResource(R.string.nothing_that_day), style = MaterialTheme.typography.titleLarge)
-        Text(
-            stringResource(R.string.nothing_that_day_detail),
-            Modifier.padding(top = 4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
-        )
+        if (isUnknown) {
+            Text(
+                stringResource(R.string.nothing_that_day_detail),
+                Modifier.padding(top = 4.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 
