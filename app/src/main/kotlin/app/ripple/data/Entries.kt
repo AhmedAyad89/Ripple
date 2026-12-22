@@ -69,7 +69,7 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
                 is Change.MealTap -> {
                     val readings = database.readingDao()
                     whole.toEntry().reading?.meal?.let { meal ->
-                        readings.replaceMeal(id.value, meal.with(listOf(change), shown = meal))
+                        readings.replaceMeal(id.value, meal.with(change))
                     }
                     readings.untaggedFoods().isNotEmpty()
                 }

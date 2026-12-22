@@ -3,6 +3,7 @@ package app.ripple.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -168,6 +169,42 @@ class EntryTest {
         repeat(3) { compose.onNodeWithContentDescription("Day before").performClick() }
         compose.onNodeWithText("Set").performClick()
         compose.waitFor("Friday 18 Dec, 13:05")
+    }
+
+    @Test
+    fun `a detail that is being written outlives the sheet, and keeps it open`() = runBlocking {
+        logSoup()
+        compose.waitFor("Saved · check while it’s fresh")
+        val detail = compose.onNode(hasSetTextAction() and !hasContentDescription("What happened?"))
+        detail.performTextInput("it was not for me")
+        compose.onNode(hasText("Add") and hasAnySibling(hasSetTextAction())).performClick()
+        compose.waitForTruth { runBlocking { entry().status == ReadingStatus.Pending } }
+        detail.performTextInput("I only watched")
+        app.claude.answers("""{"title":"Someone's soup","occurredAt":null,"meal":null,"symptoms":[]}""")
+        app.reader.catchUp()
+        compose.waitForTruth { runBlocking { entry().reading?.meal == null } }
+        compose.waitForIdle()
+        compose.onNodeWithText("I only watched").assertExists()
+        assertNotNull("still open", app.today.checking)
+
+        app.today.doneChecking()
+        compose.waitForIdle()
+        compose.onNode(hasText("lentil soup", substring = true)).performClick()
+        compose.waitFor("I only watched")
+    }
+
+    @Test
+    fun `the check sheet stays away when the user moves on before the entry is even saved`() = runBlocking {
+        app.show(compose)
+        app.today.addWords("lentil soup")
+        app.today.save()
+        app.today.stopWaiting()
+        compose.waitForTruth { app.today.isEmpty }
+        app.claude.answers(SOUP_REPLY)
+        app.reader.catchUp()
+        compose.waitFor("Lentil soup, sourdough")
+        compose.waitForIdle()
+        assertNull(app.today.checking)
     }
 
     @Test

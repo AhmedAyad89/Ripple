@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -113,8 +112,7 @@ private fun FreeEntry(entry: Entry, kind: EntryKind.Free, unread: Unread, model:
     entry.reading?.let { Understood(entry, it, onChange) }
     val details = entry.corrections.filter { it.change is Change.Words }
     if (details.isNotEmpty()) AddedLater(details, model.now())
-    val detail = rememberTextFieldState()
-    DetailField(detail, onAdd = { model.addDetail(entry.id, detail) })
+    DetailField(model.detail(entry.id), onAdd = { model.addDetail(entry.id) })
 }
 
 @Composable

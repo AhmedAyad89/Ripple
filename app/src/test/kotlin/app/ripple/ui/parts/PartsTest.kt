@@ -111,6 +111,11 @@ private fun Parts() {
                 IngredientChip(onion.copy(name = "Carrot", maybe = true), onHas = {}, onRemove = {})
                 IngredientChip(onion.copy(name = "Garlic", removed = true), onHas = {}, onRemove = {})
             }
+            IngredientChip(
+                onion.copy(name = "Gluten-free sourdough with sunflower and pumpkin seeds", maybe = true),
+                onHas = {},
+                onRemove = {}
+            )
         }
         RippleCard(padding = CardOfRows) {
             EntryRow(R.drawable.ic_symptom, "Bloated since lunch", "Gut · mild · since about 13:30", "15:20", {})

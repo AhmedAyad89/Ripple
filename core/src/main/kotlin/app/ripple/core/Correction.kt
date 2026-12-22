@@ -27,8 +27,13 @@ sealed interface Change {
     /** Null takes a portion back: it is not known. */
     data class SetPortion(val portion: Portion?) : MealTap
 
-    data class RemoveIngredient(val name: String, val food: FoodName) : MealTap
+    sealed interface IngredientTap : MealTap {
+        val name: String
+        val food: FoodName
+    }
+
+    data class RemoveIngredient(override val name: String, override val food: FoodName) : IngredientTap
 
     /** The user added an ingredient, or confirmed one the AI was guessing at. */
-    data class HasIngredient(val name: String, val food: FoodName = FoodName.of(name)) : MealTap
+    data class HasIngredient(override val name: String, override val food: FoodName = FoodName.of(name)) : IngredientTap
 }

@@ -40,8 +40,14 @@ class EntryViewModel @Inject constructor(
 
     fun correct(id: EntryId, change: Change) = write { entries.correct(id, change) }
 
-    /** Corrects the entry with what is in [text], if anything is. When that can't be saved, the words come back. */
-    fun addDetail(id: EntryId, text: TextFieldState, onSaved: () -> Unit = {}) {
+    /** A detail that is being written. It is kept until it is added, also when the entry is closed meanwhile. */
+    fun detail(id: EntryId): TextFieldState = details.getOrPut(id) { TextFieldState() }
+
+    private val details = mutableMapOf<EntryId, TextFieldState>()
+
+    /** Corrects the entry with the [detail], if there is any. When that can't be saved, the words come back. */
+    fun addDetail(id: EntryId, onSaved: () -> Unit = {}) {
+        val text = detail(id)
         val words = text.text.trim().toString()
         if (words.isEmpty()) return onSaved()
         // Cleared at once, so that a second tap can't send it twice.

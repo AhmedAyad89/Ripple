@@ -30,6 +30,8 @@ import java.io.File
 import java.time.Clock
 import java.time.OffsetDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -147,22 +149,29 @@ class TodayViewModel @Inject constructor(
         val words = text.text.toString()
         val names = photoNames
         val at = time
+        val id = CompletableDeferred<EntryId>()
         saving = true
-        whileBusy(onEnd = { saving = false }) {
-            val id = entries.save(EntryKind.Free(words.trim(), names), at ?: now(), timeTapped = at != null)
+        checkWhenRead(id)
+        whileBusy(onEnd = {
+            saving = false
+            // Nothing to wait for if it was not saved.
+            id.cancel()
+        }) {
+            id.complete(entries.save(EntryKind.Free(words.trim(), names), at ?: now(), timeTapped = at != null))
             val more = text.text.toString().removePrefix(words).trimStart()
             text.clearText()
             text.addWords(more)
             setPhotos(photoNames - names.toSet())
             if (time == at) pickTime(null)
             refresh()
-            checkWhenRead(id)
         }
     }
 
-    private fun checkWhenRead(id: EntryId) {
+    /** Waits from the moment of saving, so that [stopWaiting] works before the entry has its [saved] id too. */
+    private fun checkWhenRead(saved: Deferred<EntryId>) {
         waiting?.cancel()
         waiting = viewModelScope.launch {
+            val id = saved.await()
             val entry = entries.watch(id).first { it?.status != ReadingStatus.Pending }
             val isMeal = entry?.status == ReadingStatus.Ready && entry.reading?.meal != null
             if (isMeal && isEmpty && !writing) checking = id

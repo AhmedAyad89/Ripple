@@ -3,7 +3,6 @@ package app.ripple.ui.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import app.ripple.ui.entry.PortionControl
 import app.ripple.ui.entry.RenameAction
 import app.ripple.ui.entry.TimeAndPlace
 import app.ripple.ui.entry.Unread
+import app.ripple.ui.entry.title
 import app.ripple.ui.parts.PrimaryButton
 import app.ripple.ui.parts.RippleSheet
 
@@ -35,10 +35,10 @@ import app.ripple.ui.parts.RippleSheet
 fun CheckSheet(model: EntryViewModel, id: EntryId, onDismiss: () -> Unit) {
     val entry by remember(id) { model.watch(id) }.collectAsStateWithLifecycle(null)
     val unread by model.unread.collectAsStateWithLifecycle(Unread.Soon)
-    val detail = rememberTextFieldState()
+    val detail = model.detail(id)
     val shown = entry ?: return
     val meal = shown.reading?.meal
-    if (meal == null) {
+    if (meal == null && detail.text.isEmpty()) {
         // A correction in words may turn out to leave no meal. Then there is nothing left to check here.
         LaunchedEffect(id) { onDismiss() }
         return
@@ -52,16 +52,18 @@ fun CheckSheet(model: EntryViewModel, id: EntryId, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.labelMedium
         )
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(meal.name, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-            RenameAction(meal, onChange)
+            Text(meal?.name ?: shown.title(), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+            if (meal != null) RenameAction(meal, onChange)
         }
         TimeAndPlace(shown, model)
-        Ingredients(meal, onChange)
-        PortionControl(meal, onChange)
-        DetailField(detail, onAdd = { model.addDetail(id, detail) })
+        if (meal != null) {
+            Ingredients(meal, onChange)
+            PortionControl(meal, onChange)
+        }
+        DetailField(detail, onAdd = { model.addDetail(id) })
         PrimaryButton(
             stringResource(if (detail.text.isBlank()) R.string.looks_right else R.string.save),
-            onClick = { model.addDetail(id, detail, onSaved = onDismiss) },
+            onClick = { model.addDetail(id, onSaved = onDismiss) },
             Modifier.fillMaxWidth()
         )
         Text(

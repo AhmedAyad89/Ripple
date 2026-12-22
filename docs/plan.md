@@ -68,7 +68,8 @@ beside Entry detail, and the mic beside the keyboard's own?
   in the prompt; Claude may add a label, and nothing in the code depends on the list.
 - A time is picked as hours and minutes. One that has yet to come means the day before. The dialog names the day, with
   arrows to another.
-- Tapping the chosen portion again takes it back to not known. Words that can't be saved stay in their field.
+- Tapping the chosen portion again takes it back to not known. That is a tap too, so later words such as "it was a large
+  bowl" don't set it any more. A detail that is written but not added stays in its field.
 - Overview opens on yesterday, because today has its own screen, and shows the day's taps as rows, which Today does not.
 - A photo is kept at 1568 pixels on its long side, and the original is not kept in Ripple. Claude can see a little finer,
   but every photo is also carried in every export.

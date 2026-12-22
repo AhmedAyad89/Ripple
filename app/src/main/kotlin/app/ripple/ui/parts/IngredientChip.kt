@@ -61,6 +61,8 @@ fun IngredientChip(ingredient: Ingredient, onHas: () -> Unit, onRemove: () -> Un
     ) {
         Text(
             name,
+            // A long name wraps, so that it leaves room for what comes after it.
+            Modifier.weight(1f, fill = false).padding(vertical = 8.dp),
             color = if (ingredient.removed) colors.onSurfaceVariant else colors.onSurface,
             textDecoration = if (ingredient.removed) TextDecoration.LineThrough else null,
             style = MaterialTheme.typography.labelLarge
