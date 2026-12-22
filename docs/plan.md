@@ -48,6 +48,7 @@ renaming a meal earn their place?
   meh"). If often, the same taps go on Overview's day.
 - **Phone check:** dictate a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the
   phone beep at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word.
+  Then dictate, press the power button and unlock: the green microphone dot must be gone, and the words still there.
 
 Checked on the phone by Ahmed on 22 December: everything on the phone check works, export and restore included.
 

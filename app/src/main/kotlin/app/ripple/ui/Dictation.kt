@@ -23,6 +23,9 @@ class Dictation(private val context: Context, private val onEnd: (words: String,
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var throughPauses = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    private var longWorked = false
+
+    /** In a row, with nothing heard in between. */
     private var failures = 0
     private var ended = false
 
@@ -38,6 +41,8 @@ class Dictation(private val context: Context, private val onEnd: (words: String,
         private set
 
     fun start() {
+        // The app can come back before its sheet is gone.
+        if (ended) return
         val recognizer = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also {
             it.setRecognitionListener(this)
             recognizer = it
@@ -66,7 +71,10 @@ class Dictation(private val context: Context, private val onEnd: (words: String,
         if (!ended) partialResults.words()?.let { hearing = it }
     }
 
-    override fun onSegmentResults(segmentResults: Bundle) = keep(segmentResults.words())
+    override fun onSegmentResults(segmentResults: Bundle) {
+        longWorked = true
+        keep(segmentResults.words())
+    }
 
     override fun onEndOfSegmentedSession() {
         keep(null)
@@ -83,9 +91,9 @@ class Dictation(private val context: Context, private val onEnd: (words: String,
         keep(null)
         if (isEnding) return end()
         if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            // Perhaps this service can't do long sessions.
-            throughPauses = false
             if (++failures == MAX_FAILURES) return end(failed = true)
+            // Perhaps this service can't do long sessions. One that did just had a passing problem.
+            if (!longWorked || failures > 1) throughPauses = false
         }
         // Needs a new one, a moment later, or the service may say that it is still busy.
         forget()

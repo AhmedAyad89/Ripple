@@ -26,7 +26,7 @@
     <string name="no_camera">This phone has no camera app</string>
     <string name="no_gallery">This phone has no app to pick photos</string>
     <string name="no_speech">This phone has no app that takes dictation</string>
-    <string name="no_microphone">To dictate, allow Ripple the microphone in the phone’s settings</string>
+    <string name="no_microphone">Dictation needs the microphone. If Ripple doesn’t ask again, allow it in the phone’s settings.</string>
     <string name="listening">Listening</string>
     <string name="listening_hint">Take your time. Pauses are fine.</string>
     <string name="done">Done</string>
