@@ -1,7 +1,9 @@
 package app.ripple
 
 import android.content.Context
+import android.content.Intent
 import androidx.work.WorkManager
+import app.ripple.backup.Backup
 import app.ripple.claude.ApiKeys
 import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeApi
@@ -25,6 +27,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Singleton
+import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +40,19 @@ private object PhoneClock : Clock() {
     override fun getZone(): ZoneId = ZoneId.systemDefault()
 
     override fun withZone(zone: ZoneId): Clock = system(zone)
+}
+
+private fun photoFolder(context: Context) = File(context.filesDir, "photos")
+
+/** Puts a restore in place that was asked for before the app last ended. Nothing may have opened the database yet. */
+fun finishRestore(context: Context) =
+    Backup.finishRestore(context, database = RippleDatabase.file(context), photos = photoFolder(context))
+
+/** Ends the app and opens it again. */
+private fun restart(context: Context) {
+    val launch = checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
+    context.startActivity(Intent.makeRestartActivityTask(launch.component))
+    exitProcess(0)
 }
 
 /** Puts the parts together. The one place that may name all of them. */
@@ -65,7 +81,14 @@ object Wiring {
 
     @Provides
     @Singleton
-    fun photos(@ApplicationContext context: Context): Photos = Photos(File(context.filesDir, "photos"))
+    fun photos(@ApplicationContext context: Context): Photos = Photos(photoFolder(context))
+
+    @Provides
+    @Singleton
+    fun backup(@ApplicationContext context: Context, database: RippleDatabase, photos: Photos, clock: Clock): Backup {
+        val preferences = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+        return Backup(context, database, photos, clock, preferences, restart = { restart(context) })
+    }
 
     @Provides
     @Singleton

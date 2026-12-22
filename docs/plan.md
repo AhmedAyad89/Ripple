@@ -31,7 +31,7 @@ Daily use starts here.
       lands, while version 1 of the database can still change
 - [x] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
 - [x] The bowel movement sheet and the "how was today" taps
-- [ ] Export everything to a zip, and restore from it, with a test that nothing changed on the way
+- [x] Export everything to a zip, and restore from it, with a test that nothing changed on the way
 
 *Check on real use:* are readings right often enough that correcting them is rare? Does the check sheet earn its place
 beside Entry detail, and the mic beside the keyboard's own?
@@ -61,6 +61,9 @@ beside Entry detail, and the mic beside the keyboard's own?
 - An unread entry says why in plain words: offline, no key yet, or the key was refused. Logging works before a key is set.
 - Restore asks first, since it replaces what is on the phone. The export leaves the API key out, and Settings shows the
   date of the last export.
+- An export is `photos/…` and then `ripple.db` in one zip. A restore unpacks and checks it beside the record, asks, and
+  swaps it in when the app starts again, so a zip that is damaged, or a phone that switches off, costs nothing. The
+  database keeps everything in one file (no write-ahead log) so that a copy of it is whole.
 - An entry with a meal may also hold symptoms, since one sentence often says both. Tags are read-only and stay off the
   check sheet and Today, where they would read as a flag; "eaten out" is not a tag.
 - Claude Opus 5.5 at low effort reads entries, as the technical design says. When its safety check declines one, the API
@@ -73,14 +76,17 @@ beside Entry detail, and the mic beside the keyboard's own?
 - Overview opens on yesterday, because today has its own screen, and shows the day's taps as rows, which Today does not.
 - A photo is kept at 1568 pixels on its long side, and the original is not kept in Ripple. Claude can see a little finer,
   but every photo is also carried in every export.
+- Where the tables differ from the technical design, the code is right: `reading.title` names an entry that has no words,
+  `meal.left_out` keeps "no garlic", and a food has no other names yet, since nothing merges two foods.
 - The Claude library adds a lot to the size of the APK, because the build shrinks nothing. Kept simple until the size
   bothers someone.
 
 **For Ahmed**
 
 - Phone check, once milestone 2 is in: enter the Claude key, and log a meal with a photo, by voice and from the gallery.
-  Log offline, then online. Turn the phone, and leave the app half way through writing. Export to a folder that syncs off the phone, and try a
-  restore early, before there is much to lose. Until unattended backup exists, that export is the only copy.
+  Log offline, then online. Turn the phone, and leave the app half way through writing.
+  See that the keyboard doesn't cover the field on the check sheet and on Entry detail. Export to a folder that syncs off the phone, and try a restore early, before there is much to lose: Ripple should close
+  and open again by itself. Until unattended backup exists, that export is the only copy.
 
 ## 3. Imports and Overview
 

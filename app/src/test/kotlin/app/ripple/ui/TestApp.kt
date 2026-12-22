@@ -13,14 +13,17 @@ import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
+import app.ripple.backup.Backup
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.testKeys
 import app.ripple.core.Entry
+import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
 import app.ripple.data.AiCalls
 import app.ripple.data.Entries
 import app.ripple.data.Photos
 import app.ripple.data.Readings
+import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
 import app.ripple.reading.FakeClaude
@@ -63,12 +66,19 @@ class TestApp {
 
     val today by lazy { TodayViewModel(entries, photos, clock, unread, saved) }
     private val overview by lazy { OverviewViewModel(entries, clock, unread) }
-    private val entry by lazy { EntryViewModel(entries, photos, clock, unread) }
-    private val settings by lazy {
+    private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
+    var restarts = 0
+    private val backup by lazy {
+        val preferences = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+        // Its own, since a database in memory has no file to copy.
+        val database = RippleDatabase.open(context)
+        Backup(context, database, photos, clock, preferences, restart = { restarts++ })
+    }
+    val settings by lazy {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val catchUp = CatchUp(WorkManager.getInstance(context), CoroutineScope(Dispatchers.Default))
         // Nobody listens on this port, so it is as good as offline.
-        SettingsViewModel(keys, ClaudeApi(keys, calls, "http://localhost:1"), calls, clock, catchUp)
+        SettingsViewModel(keys, ClaudeApi(keys, calls, "http://localhost:1"), calls, clock, catchUp, backup)
     }
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
@@ -76,6 +86,17 @@ class TestApp {
     }
 
     suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
+
+    /** What another phone with one entry would have exported. */
+    suspend fun someExport(): ByteArray {
+        val other = RippleDatabase.open(context, File(context.cacheDir, "other.db"))
+        Entries(other, clock, wake = {}).save(EntryKind.Free("flat white"), now)
+        val preferences = context.getSharedPreferences("other", Context.MODE_PRIVATE)
+        val zip = ByteArrayOutputStream()
+        Backup(context, other, photos, clock, preferences, restart = {}).export { zip }
+        other.close()
+        return zip.toByteArray()
+    }
 
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {

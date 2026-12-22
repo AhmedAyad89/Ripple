@@ -129,5 +129,27 @@
     <string name="key_out_of_credit_detail">The key works, but its account is out of credit or at its spending limit. Entries are read once that changes.</string>
     <string name="cost_this_month">Claude use this month</string>
     <string name="cost_this_month_detail">Reading entries.</string>
+    <string name="export_all">Export everything</string>
+    <string name="export_all_detail">One zip with every entry and photo. %1$s</string>
+    <string name="exporting">Exporting…</string>
+    <string name="never_exported">Not exported yet.</string>
+    <string name="last_export">Last export: %1$s.</string>
+    <string name="exported">Exported</string>
+    <string name="not_exported">That could not be exported. Is there room for it?</string>
+    <string name="restore">Restore from an export</string>
+    <string name="restore_detail">Replaces what is on this phone with a zip.</string>
+    <string name="restoring">Looking at the zip…</string>
+    <string name="restore_question">Replace everything?</string>
+    <plurals name="restore_holds">
+        <item quantity="one">The export holds %1$d entry, logged on %2$s.</item>
+        <item quantity="other">The export holds %1$d entries, the last logged on %2$s.</item>
+    </plurals>
+    <string name="restore_empty">The export holds no entries.</string>
+    <string name="restore_warning">It replaces every entry and photo that is on this phone now, and Ripple starts again. This can’t be undone, unless you export first.</string>
+    <string name="restore_confirm">Replace</string>
+    <string name="restore_unusable">That could not be used. Is it a whole Ripple export, and is there room for it?</string>
+    <string name="restore_too_new">A newer Ripple made that export. Update this one first.</string>
+    <string name="not_restored">That could not be restored. Nothing has changed.</string>
+    <string name="no_files">No app to open files with</string>
     <string name="version">Ripple %1$s</string>
 </resources>

@@ -59,6 +59,7 @@ fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
                 cost?.let(::dollars).orEmpty()
             )
         }
+        YourData(model)
         Text(
             stringResource(R.string.version, appVersion()),
             Modifier.fillMaxWidth(),
@@ -78,7 +79,7 @@ fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(title: String, detail: String, value: String, onClick: (() -> Unit)? = null) {
+internal fun SettingRow(title: String, detail: String, value: String = "", onClick: (() -> Unit)? = null) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
