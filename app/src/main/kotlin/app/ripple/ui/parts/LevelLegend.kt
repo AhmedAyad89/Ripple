@@ -1,4 +1,4 @@
-package app.ripple.ui.overview
+package app.ripple.ui.parts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -15,8 +15,7 @@ import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.DayLevel
 import app.ripple.core.Level
-import app.ripple.ui.entry.label
-import app.ripple.ui.parts.LevelMark
+import app.ripple.ui.label
 
 /** What the marks mean. */
 @Composable

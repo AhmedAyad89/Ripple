@@ -163,6 +163,12 @@ private fun Parts() {
         RippleCard {
             Text("What happened?", style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AllMarks.forEach { LevelMark(it) } }
+            LevelLegend()
+            SectionTitle("Training", "minutes a day")
+            val ink = MaterialTheme.colorScheme.onSurfaceVariant
+            Lane("Workouts", 24.dp) {
+                for (day in 0..6) bar(size.width * (day + 0.5f) / 7, day * 2.dp.toPx(), size.height, 16.dp, ink)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionChip("Bowel movement", onClick = {}, icon = R.drawable.ic_add)
                 ActionChip("Eaten out", onClick = {}, on = true)

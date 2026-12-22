@@ -21,6 +21,7 @@ import app.ripple.core.EntryKind
 import app.ripple.core.Meal
 import app.ripple.core.Portion
 import app.ripple.core.TimeFrom
+import app.ripple.ui.label
 import app.ripple.ui.parts.ActionChip
 import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.IngredientChip

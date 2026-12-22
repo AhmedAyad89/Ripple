@@ -28,6 +28,7 @@ import app.ripple.core.Symptom
 import app.ripple.core.TimeFrom
 import app.ripple.core.titleOf
 import app.ripple.ui.clock
+import app.ripple.ui.label
 import app.ripple.ui.parts.ActionChip
 import app.ripple.ui.parts.CardOfRows
 import app.ripple.ui.parts.EntryRow
@@ -182,44 +183,3 @@ fun Entry.time(): String = if (timeFrom == TimeFrom.Words) {
 }
 
 private const val SEPARATOR = " · "
-
-val Axis.label: Int
-    @StringRes get() = when (this) {
-        Axis.Overall -> R.string.axis_overall
-        Axis.Gut -> R.string.axis_gut
-        Axis.Sleep -> R.string.axis_sleep
-        Axis.Energy -> R.string.axis_energy
-    }
-
-val Level.label: Int
-    @StringRes get() = when (this) {
-        Level.Fine -> R.string.level_fine
-        Level.Meh -> R.string.level_meh
-        Level.Bad -> R.string.level_bad
-    }
-
-val DayLevel?.label: Int
-    @StringRes get() = this?.level?.label ?: R.string.level_unknown
-
-/** For a screen reader, which can't see whether it is a guess. */
-@Composable
-fun DayLevel?.inWords(axis: Axis): String = stringResource(
-    if (this?.isTapped == false) R.string.level_guessed else R.string.level_tapped,
-    stringResource(axis.label).lowercase(),
-    stringResource(label).lowercase()
-)
-
-val Portion.label: Int
-    @StringRes get() = when (this) {
-        Portion.Small -> R.string.portion_small
-        Portion.Medium -> R.string.portion_medium
-        Portion.Large -> R.string.portion_large
-    }
-
-val Severity.label: Int
-    @StringRes get() = when (this) {
-        Severity.Good -> R.string.severity_good
-        Severity.Mild -> R.string.severity_mild
-        Severity.Moderate -> R.string.severity_moderate
-        Severity.Severe -> R.string.severity_severe
-    }
