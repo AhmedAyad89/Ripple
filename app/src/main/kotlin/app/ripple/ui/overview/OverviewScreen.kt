@@ -18,19 +18,20 @@ import app.ripple.R
 import app.ripple.core.EntryId
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
+import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.spoken
 
 @Composable
-fun OverviewScreen(model: OverviewViewModel, onOpen: (EntryId) -> Unit) {
+fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (EntryId) -> Unit) {
     LifecycleResumeEffect(model) {
         model.refresh()
         onPauseOrDispose {}
     }
     val day by model.day.collectAsStateWithLifecycle()
     val entries by model.list.collectAsStateWithLifecycle()
-    val unread by model.unread.collectAsStateWithLifecycle()
+    val unread by entry.unread.collectAsStateWithLifecycle()
     val today = model.today()
 
     Screen(stringResource(R.string.tab_overview)) {
@@ -50,7 +51,7 @@ fun OverviewScreen(model: OverviewViewModel, onOpen: (EntryId) -> Unit) {
             )
         }
         entries?.let {
-            if (it.isEmpty()) NothingLogged() else EntryList(it, unread, onOpen, onRetry = model::retry)
+            if (it.isEmpty()) NothingLogged() else EntryList(it, unread, onOpen, onRetry = entry::retry)
         }
     }
 }

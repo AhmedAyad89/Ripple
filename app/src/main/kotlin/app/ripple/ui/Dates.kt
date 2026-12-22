@@ -27,3 +27,11 @@ fun RippleDay.spoken(today: RippleDay): String = when (date) {
     today.date.minusDays(1) -> stringResource(R.string.yesterday)
     else -> full()
 }
+
+/** Where an entry went that is not on [today]. */
+@Composable
+fun RippleDay.savedTo(today: RippleDay): String = if (date == today.date.minusDays(1)) {
+    stringResource(R.string.saved_to_yesterday)
+} else {
+    stringResource(R.string.saved_to, full())
+}

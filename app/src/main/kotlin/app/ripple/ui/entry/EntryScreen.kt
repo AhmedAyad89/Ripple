@@ -46,7 +46,7 @@ import java.time.OffsetDateTime
 @Composable
 fun EntryScreen(model: EntryViewModel, id: EntryId, onBack: () -> Unit) {
     val watched by remember(id) { model.watch(id) }.collectAsStateWithLifecycle(null)
-    val unread by model.unread.collectAsStateWithLifecycle(Unread.Soon)
+    val unread by model.unread.collectAsStateWithLifecycle()
     var deleting by rememberSaveable { mutableStateOf(false) }
     val entry = watched ?: return
     val meal = entry.reading?.meal

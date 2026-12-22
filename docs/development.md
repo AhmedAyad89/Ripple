@@ -7,8 +7,8 @@ Read this before writing code.
 The everyday commands are in [CLAUDE.md](../CLAUDE.md). To run one app test class:
 `./gradlew :app:testDebugUnitTest --tests '*RippleScreenTest'`
 
-CI runs format, tests and lint on every pull request. There is no emulator in cloud sessions (no KVM), so
-look at the Roborazzi pictures in `app/build/outputs/roborazzi` instead. What only a phone can show, ask the user to check.
+CI runs format, tests and lint on every pull request. There is no emulator in cloud sessions (no KVM), so look at the
+Roborazzi pictures in `app/build/outputs/roborazzi` instead. What only a phone can show, ask the user to check.
 
 Test mostly end to end, through the real database with a recorded Claude reply. The day build is pure logic, so it
 gets unit tests and example weeks with known answers. Screen pictures are for looking at and never fail a build.
@@ -25,8 +25,8 @@ Delete code nothing uses, and trim what is copied from old Ripple.
 Stack, added when first needed: Compose, Room 3 (`androidx.room3`), WorkManager, Hilt, Health Connect,
 the Anthropic Java SDK. Tests use JUnit and Robolectric.
 
-Old Ripple is the `AhmedAyad89/glucolens` repository. Copy from it (Health Connect, Juggluco, photos, the
-meal request and its worker, the key store) and trim to what is needed here; don't rebuild it from scratch.
+Old Ripple is the `AhmedAyad89/glucolens` repository. For milestone 3, copy its Health Connect and
+Juggluco code and trim it to what is needed here; don't rebuild it from scratch.
 It is private, so a thread must add it to its session first. This repository is public, so check copied code and
 test data for personal data before committing.
 

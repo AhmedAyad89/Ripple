@@ -34,6 +34,7 @@ import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.LevelMark
 import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.parts.SegmentedControl
+import app.ripple.ui.savedTo
 import app.ripple.ui.weekday
 
 @Composable
@@ -42,11 +43,12 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
         model.refresh()
         onPauseOrDispose { model.stopWaiting() }
     }
-    SayOnce(model.problem, model::problemShown)
     val day by model.day.collectAsStateWithLifecycle()
+    SayOnce(model.problem, model::problemShown)
+    SayOnce(model.wentTo?.savedTo(today = day), model::wentToShown)
     val entries by model.list.collectAsStateWithLifecycle(null)
     val levels by model.levels.collectAsStateWithLifecycle(emptyMap())
-    val unread by model.unread.collectAsStateWithLifecycle()
+    val unread by entry.unread.collectAsStateWithLifecycle()
     var addingBowelMovement by rememberSaveable { mutableStateOf(false) }
 
     Screen(
@@ -68,7 +70,7 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
         })
         HowWasToday(levels, onTap = { axis, level -> model.tapLevel(axis, level) })
         entries?.let {
-            if (it.isEmpty()) NothingYet() else EntryList(it, unread, onOpen, onRetry = model::retry)
+            if (it.isEmpty()) NothingYet() else EntryList(it, unread, onOpen, onRetry = entry::retry)
         }
     }
     if (addingBowelMovement) BowelSheet(model, onDismiss = { addingBowelMovement = false })

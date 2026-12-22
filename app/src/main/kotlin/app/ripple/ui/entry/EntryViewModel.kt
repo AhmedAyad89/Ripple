@@ -24,17 +24,22 @@ import java.time.Clock
 import java.time.OffsetDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What can be done to an entry once it is saved: the same on the check sheet and on Entry detail. */
+/** What can be done to an entry once it is saved: the same wherever it is shown. */
 @HiltViewModel
 class EntryViewModel @Inject constructor(
     private val entries: Entries,
     private val photos: Photos,
     private val clock: Clock,
-    val unread: Flow<@JvmSuppressWildcards Unread>,
+    unread: Flow<@JvmSuppressWildcards Unread>,
     private val saved: SavedStateHandle
 ) : ViewModel() {
+    val unread: StateFlow<Unread> = unread.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Unread.Soon)
+
     fun watch(id: EntryId): Flow<Entry?> = entries.watch(id)
 
     fun now(): OffsetDateTime = OffsetDateTime.now(clock)
