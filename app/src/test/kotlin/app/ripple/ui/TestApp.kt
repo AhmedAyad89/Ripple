@@ -17,6 +17,8 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import app.ripple.backup.Backup
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.testKeys
+import app.ripple.coach.Coach
+import app.ripple.coach.GlucoseSharing
 import app.ripple.core.Entry
 import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
@@ -26,8 +28,10 @@ import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.LookUp
+import app.ripple.data.Messages
 import app.ripple.data.Photos
 import app.ripple.data.Readings
+import app.ripple.data.Records
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
@@ -38,12 +42,14 @@ import app.ripple.imports.OldRipple
 import app.ripple.imports.oldExport
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
+import app.ripple.ui.coach.CoachViewModel
 import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.lookup.LookUpViewModel
 import app.ripple.ui.overview.OverviewViewModel
 import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.TodayViewModel
+import app.ripple.work.Answering
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -85,6 +91,12 @@ class TestApp {
     val glucose = Glucose(database)
     val glucoseSwitch = GlucoseSwitch(context)
     private val days = Days(database)
+    val messages = Messages(database, clock, wake = {})
+    val sharing = GlucoseSharing(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
+    val coach =
+        Coach(claude, messages, Records(database, entries, days, health, glucose), entries, sharing, clock)
+    val unanswered = MutableStateFlow(Unread.Reading)
+    val coachModel by lazy { CoachViewModel(messages, coach, clock, unanswered, saved) }
     val overview by lazy { OverviewViewModel(entries, health, glucose, days, clock) }
     private val lookUp by lazy { LookUpViewModel(LookUp(database), days, clock, saved) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
@@ -103,17 +115,18 @@ class TestApp {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val workManager = WorkManager.getInstance(context)
         val catchUp = CatchUp(workManager, CoroutineScope(Dispatchers.Default))
+        val answering = Answering(workManager, CoroutineScope(Dispatchers.Default))
         val claude = ClaudeApi(keys, calls, "http://localhost:1")
         // Nobody listens on this port, so it is as good as offline.
         return SettingsViewModel(
-            keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health,
-            glucoseSwitch, oldRipple
+            keys, claude, calls, clock, catchUp, answering, backup, healthSource, ImportJobs(workManager), health,
+            glucoseSwitch, sharing, oldRipple
         )
     }
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false, buildsDays: Boolean = true) = compose.setContent {
         if (buildsDays) LaunchedEffect(Unit) { DayBuild(days, health).keepUp() }
-        RippleTheme(dark) { RippleScreen(today, overview, lookUp, entry, settings) }
+        RippleTheme(dark) { RippleScreen(today, overview, coachModel, lookUp, entry, settings) }
     }
 
     /** Whether the job that has the AI read was asked for. */
@@ -154,7 +167,7 @@ class TestApp {
 
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {
-        for (table in listOf("entry", "entry_edit")) {
+        for (table in listOf("entry", "entry_edit", "coach_message")) {
             for (write in listOf("INSERT", "UPDATE")) {
                 it.executeSQL(
                     "CREATE TRIGGER full_${table}_$write BEFORE $write ON $table BEGIN SELECT RAISE(ABORT, 'full'); END"

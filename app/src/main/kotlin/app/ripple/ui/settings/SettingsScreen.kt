@@ -42,6 +42,7 @@ import java.util.Locale
 fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
     val key by model.key.collectAsStateWithLifecycle()
     val cost by remember(model) { model.costThisMonth() }.collectAsStateWithLifecycle(null)
+    val glucoseIsShared by model.glucoseIsShared.collectAsStateWithLifecycle()
     var editingKey by rememberSaveable { mutableStateOf(false) }
 
     Screen(
@@ -60,6 +61,13 @@ fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
                 stringResource(R.string.cost_this_month),
                 stringResource(R.string.cost_this_month_detail),
                 cost?.let(::dollars).orEmpty()
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(
+                stringResource(R.string.share_glucose),
+                stringResource(R.string.share_glucose_detail),
+                glucoseIsShared,
+                model::shareGlucose
             )
         }
         Connections(model)

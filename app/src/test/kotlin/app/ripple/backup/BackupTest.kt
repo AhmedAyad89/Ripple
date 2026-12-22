@@ -19,12 +19,14 @@ import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.HealthSync
+import app.ripple.data.Messages
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RecordSummary
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.TokenUse
+import app.ripple.data.Work
 import app.ripple.data.writeVersion1
 import app.ripple.data.writeVersion4
 import app.ripple.imports.night
@@ -259,6 +261,9 @@ class BackupTest {
         health.keep(listOf(night("night", "2026-12-20T23:30+01:00", "2026-12-21T06:50+01:00")))
         health.synced(HealthSync("Sleep", "token", clock.now))
         Glucose(database).keep(listOf(GlucoseReading(now, mgdl = 99, sensor = "MADE-UP-1")))
+        val messages = Messages(database, clock, wake = {})
+        messages.say("How was it?")
+        messages.answer(messages.last(1), "Fine.", Work(searches = listOf("soup"), logged = listOf(1)))
         val days = Days(database)
         days.keep(buildDays(days.evidence.first()))
     }

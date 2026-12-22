@@ -3,7 +3,7 @@ package app.ripple.ui.entry
 import androidx.annotation.StringRes
 import app.ripple.R
 import app.ripple.claude.KeyState
-import app.ripple.work.CatchUpState
+import app.ripple.work.JobState
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -24,7 +24,7 @@ enum class Unread(@param:StringRes val text: Int) {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-fun whyUnread(key: Flow<KeyState>, job: Flow<CatchUpState>): Flow<Unread> = combine(key, job) { keyState, jobState ->
+fun whyUnread(key: Flow<KeyState>, job: Flow<JobState>): Flow<Unread> = combine(key, job) { keyState, jobState ->
     when (keyState) {
         KeyState.Missing -> Unread.NoKey
 
@@ -33,10 +33,10 @@ fun whyUnread(key: Flow<KeyState>, job: Flow<CatchUpState>): Flow<Unread> = comb
         KeyState.OutOfCredit -> Unread.OutOfCredit
 
         KeyState.Working -> when (jobState) {
-            CatchUpState.Idle -> Unread.Soon
-            CatchUpState.Reading -> Unread.Reading
-            CatchUpState.WaitingForConnection -> Unread.Offline
-            CatchUpState.WaitingToRetry -> Unread.WillRetry
+            JobState.Idle -> Unread.Soon
+            JobState.Running -> Unread.Reading
+            JobState.WaitingForConnection -> Unread.Offline
+            JobState.WaitingToRetry -> Unread.WillRetry
         }
     }
 }.distinctUntilChanged().transformLatest {

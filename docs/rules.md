@@ -24,3 +24,4 @@ design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
 - **Safety.** Never suggest self-testing a food that has caused hives, swelling or breathing trouble.
 - The Claude API is the only place data may be sent, and only the `claude` package opens a connection. The one exception:
   dictation goes through the phone's speech service, which may use the internet.
+- The coach searches the web through the Claude API, and its instructions say to put nothing personal in a search.

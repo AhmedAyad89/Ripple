@@ -69,7 +69,7 @@ class ReadingExamples {
                 readingRequest(entry, photos = emptyList(), listOf("onion", "butter").map(FoodName::of))
             )
             assertEquals("the key works", KeyState.Working, keys.state.value)
-            val said = (reply as? ClaudeReply.Ok)?.json ?: reply.toString()
+            val said = (reply as? ClaudeReply.Ok)?.answer ?: reply.toString()
             "## ${example.words}\n\nExpected: ${example.expect}\n\n```json\n$said\n```\n"
         }
         val cost = calls.costSince(Instant.EPOCH).first() / 1e6

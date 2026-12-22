@@ -1,0 +1,154 @@
+package app.ripple.ui.coach
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import app.ripple.claude.ClaudeReply
+import app.ripple.claude.Said
+import app.ripple.claude.ToolCall
+import app.ripple.core.EntryKind
+import app.ripple.data.Message
+import app.ripple.ui.TestApp
+import app.ripple.ui.draw
+import app.ripple.ui.entry.Unread
+import app.ripple.ui.waitFor
+import app.ripple.ui.waitForTruth
+import java.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Talks to a coach whose answers are made up, and draws it to app/build/outputs/roborazzi. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h844dp-xxhdpi")
+class CoachScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+    private val app = TestApp()
+
+    private fun openCoach(dark: Boolean = false) {
+        app.show(compose, dark)
+        compose.onNode(hasText("Coach") and isSelectable()).performClick()
+    }
+
+    /** A conversation of two days. */
+    private suspend fun talk() {
+        val today = app.clock.now
+        app.clock.now -= Duration.ofDays(1)
+        app.messages.say("How has my gut been this month?")
+        app.claude.says { use ->
+            use(ToolCall("get_days", mapOf("first" to "2026-12-14", "last" to "2026-12-20")))
+            use(ToolCall("run_query", mapOf("sql" to "SELECT gut, COUNT(*) FROM days GROUP BY gut")))
+            val text = "Better than it sounds: **3 bad days** out of 17 that have a level. 11 days are unknown.\n\n" +
+                "- Two of the three came the day after a late dinner\n- One had nothing unusual before it\n\n" +
+                "Most of these levels are the app's guesses, so take it as a rough picture."
+            val source = Said.Source("Late meals and the gut: a review", "https://example.org/review")
+            ClaudeReply.Ok(Said(text, listOf("late meals gut symptoms review"), listOf(source)), "model")
+        }
+        app.coach.answer()
+        app.clock.now = today
+        app.messages.say("Log for me: had a coffee at noon")
+        app.claude.says { use ->
+            use(ToolCall("log_entry", mapOf("words" to "had a coffee at noon")))
+            ClaudeReply.Ok(Said("Done, it's in today's list."), "model")
+        }
+        app.coach.answer()
+    }
+
+    @Test
+    fun `before anything is said it offers a few questions`() = runBlocking {
+        openCoach()
+        compose.waitFor("Ask about your record")
+        compose.draw("coach-empty-light")
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+
+        compose.onNodeWithText("What came before my bad days?").performClick()
+        compose.onNodeWithContentDescription("Send").performClick()
+        compose.waitFor("Thinking…")
+        compose.waitFor("What came before my bad days?")
+        assertEquals("What came before my bad days?", app.messages.all.first().single().text)
+        assertEquals("", app.coachModel.text.text.toString())
+    }
+
+    @Test
+    fun `an answer comes with what it rests on and what it saved`() = runBlocking {
+        talk()
+        openCoach()
+        compose.waitFor("Done, it's in today's list.")
+        compose.onNodeWithText("Yesterday").assertExists()
+        compose.draw("coach-light")
+
+        compose.onNodeWithText("What this rests on").performClick()
+        compose.waitFor("Days 2026-12-14 to 2026-12-20")
+        compose.onNodeWithText("SELECT gut, COUNT(*) FROM days GROUP BY gut").assertExists()
+        compose.onNodeWithText("Late meals and the gut: a review").assertExists()
+        compose.draw("coach-rests-on-light")
+
+        compose.onNodeWithText("Saved as an entry").performClick()
+        compose.waitFor("had a coffee at noon")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitFor("Done, it's in today's list.")
+    }
+
+    @Test
+    fun `draws in dark`() = runBlocking {
+        talk()
+        openCoach(dark = true)
+        compose.waitFor("Done, it's in today's list.")
+        compose.draw("coach-dark")
+    }
+
+    @Test
+    fun `it says what it is doing, and why there is no answer yet`() = runBlocking {
+        val goOn = CompletableDeferred<Unit>()
+        app.claude.says { use ->
+            use(ToolCall("run_query", mapOf("sql" to "SELECT 1")))
+            goOn.await()
+            ClaudeReply.Unusable
+        }
+        app.unanswered.value = Unread.NoKey
+        openCoach()
+        compose.waitFor("Ask about your record")
+        compose.onNode(hasSetTextAction()).performTextInput("Hello?")
+        compose.onNodeWithContentDescription("Send").performClick()
+        compose.waitFor("Add a Claude key in Settings to get an answer")
+        app.unanswered.value = Unread.Offline
+        compose.waitFor("Will be answered once there is a connection")
+
+        val answering = launch(Dispatchers.IO) { app.coach.answer() }
+        compose.waitFor("Thinking…")
+        goOn.complete(Unit)
+        answering.join()
+        compose.waitFor("The coach could not answer this.")
+        compose.draw("coach-failed-light")
+        compose.onNodeWithText("Try again").performClick()
+        compose.waitForTruth { runBlocking { app.messages.all.first().single().state } == Message.State.Waiting }
+    }
+
+    @Test
+    fun `words that can't be sent come back`() = runBlocking {
+        app.entries.save(EntryKind.Free("toast"), app.now)
+        openCoach()
+        compose.waitFor("Ask about your record")
+        app.refuseWrites()
+        compose.onNode(hasSetTextAction()).performTextInput("Hello?")
+        compose.onNodeWithContentDescription("Send").performClick()
+        compose.waitForTruth { app.coachModel.text.text.toString() == "Hello?" }
+    }
+}

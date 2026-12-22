@@ -37,20 +37,31 @@ fun Screen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, Modifier.semantics { heading() }, style = titleStyle)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-            action?.invoke()
-        }
+        ScreenTitle(title, subtitle, titleStyle, action)
         content()
+    }
+}
+
+/** The top of a [Screen], for one that scrolls in its own way. */
+@Composable
+fun ScreenTitle(
+    title: String,
+    subtitle: String? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.headlineLarge,
+    action: (@Composable () -> Unit)? = null
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, Modifier.semantics { heading() }, style = titleStyle)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        action?.invoke()
     }
 }
 

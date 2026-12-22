@@ -56,13 +56,13 @@ class Reader(private val claude: Claude, private val readings: Readings, private
     }
 
     /** False when the reply makes no sense. */
-    private suspend fun store(entry: Entry, reply: ClaudeReply.Ok): Boolean {
+    private suspend fun store(entry: Entry, reply: ClaudeReply.Ok<String>): Boolean {
         val (reading, occurredAt) = try {
-            parseReply<ReadingReply>(reply.json).let { it.toReading(entry) to it.timeOf(entry) }
+            parseReply<ReadingReply>(reply.answer).let { it.toReading(entry) to it.timeOf(entry) }
         } catch (_: IllegalArgumentException) {
             return false
         }
-        readings.store(entry, reading, occurredAt, reply.json, reply.model, PROMPT_VERSION)
+        readings.store(entry, reading, occurredAt, reply.answer, reply.model, PROMPT_VERSION)
         return true
     }
 
@@ -79,13 +79,13 @@ class Reader(private val claude: Claude, private val readings: Readings, private
         return outcome
     }
 
-    private fun tagsIn(reply: ClaudeReply.Ok): Map<FoodName, List<String>> = try {
-        parseReply<TaggingReply>(reply.json).foods.associate { FoodName.of(it.food) to it.tags }
+    private fun tagsIn(reply: ClaudeReply.Ok<String>): Map<FoodName, List<String>> = try {
+        parseReply<TaggingReply>(reply.answer).foods.associate { FoodName.of(it.food) to it.tags }
     } catch (_: IllegalArgumentException) {
         emptyMap()
     }
 
-    private fun outcomeOf(reply: ClaudeReply) = when (reply) {
+    private fun outcomeOf(reply: ClaudeReply<String>) = when (reply) {
         is ClaudeReply.Ok, ClaudeReply.Unusable -> ReadOutcome.Done
         ClaudeReply.Offline -> ReadOutcome.Offline
         ClaudeReply.Busy -> ReadOutcome.Busy

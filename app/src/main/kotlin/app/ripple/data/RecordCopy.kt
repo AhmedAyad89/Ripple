@@ -33,7 +33,7 @@ data class QueryResult(
 
 /**
  * Runs the coach's queries over a copy of a [Record], in a database of its own that is only in memory. The real one is
- * not even open here, so no query can reach it, whatever it says: it can only read, and only what is in [TABLES].
+ * not even open here, so no query can reach it, whatever it says: it can only read, and only what is in [tablesFor].
  */
 class RecordCopy private constructor(private val database: SQLiteDatabase) : Closeable {
 
@@ -93,7 +93,7 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
         suspend fun of(record: Record): RecordCopy = withContext(Dispatchers.Default) {
             val database = SQLiteDatabase.create(null)
             try {
-                (TABLES + listOfNotNull(GLUCOSE.takeIf { record.glucose != null })).forEach(database::execSQL)
+                tablesFor(record).forEach(database::execSQL)
                 database.transaction { fill(record) }
                 database.execSQL("PRAGMA query_only = 1")
                 RecordCopy(database)
@@ -103,8 +103,11 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
             }
         }
 
-        /** The tables as the coach is told of them. A change here is a change to its instructions. */
-        val TABLES = listOf(
+        /** The tables that a copy of [record] has, as the coach is told of them. */
+        fun tablesFor(record: Record): List<String> = TABLES + listOfNotNull(GLUCOSE.takeIf { record.glucose != null })
+
+        /** A change here is a change to the coach's instructions. */
+        private val TABLES = listOf(
             """CREATE TABLE days ( -- One row for every day from the first to today, also when nothing is known of it.
   day TEXT PRIMARY KEY, -- 2026-12-21. A day runs from 02:00 to 02:00.
   weekday TEXT, -- Mon, Tue, ...
@@ -155,7 +158,7 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
         )
 
         /** Only there when the coach may see it. */
-        const val GLUCOSE =
+        private const val GLUCOSE =
             "CREATE TABLE glucose (day TEXT PRIMARY KEY, lowest REAL, highest REAL, mean REAL) " +
                 "-- mmol/L, on days a sensor was worn."
 

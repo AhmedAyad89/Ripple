@@ -4,6 +4,7 @@
 
     <string name="tab_today">Today</string>
     <string name="tab_overview">Overview</string>
+    <string name="tab_coach">Coach</string>
     <string name="yesterday">Yesterday</string>
     <string name="day_and_time">%1$s, %2$s</string>
     <string name="about_time">~%1$s</string>
@@ -223,13 +224,41 @@
     <string name="unread_out_of_credit">Saved · not read yet, no Claude credit left</string>
     <string name="unread_failed">Saved · could not be read</string>
 
+    <!-- Coach -->
+    <string name="coach_hint">Ask, or tell the coach something…</string>
+    <string name="coach_words">Message to the coach</string>
+    <string name="send">Send</string>
+    <string name="coach_empty">Ask about your record</string>
+    <string name="coach_empty_detail">The coach can look at every day and count anything you logged. It sees your words and what was read in your photos, not the photos. What it looks at goes to Claude, with your key.</string>
+    <string name="coach_example_gut">How has my gut been this month?</string>
+    <string name="coach_example_before">What came before my bad days?</string>
+    <string name="coach_example_sleep">Do I sleep worse after late training?</string>
+    <string name="coach_thinking">Thinking…</string>
+    <string name="coach_looking">Looking at your record…</string>
+    <string name="coach_sending">Sending…</string>
+    <string name="coach_offline">Will be answered once there is a connection</string>
+    <string name="coach_will_retry">Claude is busy. Another try follows soon.</string>
+    <string name="coach_no_key">Add a Claude key in Settings to get an answer</string>
+    <string name="coach_key_refused">No answer yet, the Claude key was refused</string>
+    <string name="coach_out_of_credit">No answer yet, no Claude credit left</string>
+    <string name="coach_failed">The coach could not answer this.</string>
+    <string name="coach_logged">Saved as an entry</string>
+    <string name="coach_work">What this rests on</string>
+    <string name="coach_looked_at_days">Days %1$s to %2$s</string>
+    <string name="coach_looked_at_failed">did not work</string>
+    <plurals name="coach_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <string name="coach_searched">Searched the web for “%1$s”</string>
+
     <!-- Settings -->
     <string name="settings">Settings</string>
     <string name="api_key">Claude API key</string>
     <string name="api_key_help">Make one at platform.claude.com and paste it here. It stays on this phone, encrypted, and is not part of an export.</string>
     <string name="remove_key">Remove the key</string>
     <string name="key_missing">Not set</string>
-    <string name="key_missing_detail">Needed to have entries read. Logging works without it.</string>
+    <string name="key_missing_detail">Needed to have entries read and to talk with the coach. Logging works without it.</string>
     <string name="key_set">Set</string>
     <string name="key_set_detail">Your own key. Kept on this phone, encrypted.</string>
     <string name="key_refused">Refused</string>
@@ -237,7 +266,9 @@
     <string name="key_out_of_credit">No credit</string>
     <string name="key_out_of_credit_detail">The key works, but its account is out of credit or at its spending limit. Entries are read once that changes.</string>
     <string name="cost_this_month">Claude use this month</string>
-    <string name="cost_this_month_detail">Reading entries.</string>
+    <string name="cost_this_month_detail">Reading entries and talking with the coach.</string>
+    <string name="share_glucose">Share glucose with the coach</string>
+    <string name="share_glucose_detail">Daily summaries only, never single readings.</string>
     <string name="glucose_sensor">Glucose sensor</string>
     <string name="glucose_sensor_off">Optional. Takes in readings while a sensor is worn. Earlier ones stay in Overview.</string>
     <string name="glucose_sensor_on">In Juggluco, tick app.ripple under Settings, Exchange data, Glucodata broadcast.</string>

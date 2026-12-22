@@ -4,7 +4,11 @@ import app.ripple.data.CallPurpose
 
 /** The one way to reach Claude. Tests swap it for one that plays recorded replies. */
 interface Claude {
-    suspend fun ask(request: ClaudeRequest): ClaudeReply
+    /** Asks once, for a JSON answer. */
+    suspend fun ask(request: ClaudeRequest): ClaudeReply<String>
+
+    /** Has it say the next thing in a conversation. It may look things up first, each time with [use]. */
+    suspend fun talk(request: TalkRequest, use: suspend (ToolCall) -> ToolResult): ClaudeReply<Said>
 }
 
 class ClaudeRequest(
@@ -22,17 +26,52 @@ class ClaudeRequest(
     class Photo(val jpeg: ByteArray) : Part
 }
 
-sealed interface ClaudeReply {
-    data class Ok(val json: String, val model: String) : ClaudeReply
+class TalkRequest(
+    val purpose: CallPurpose,
+    /** As in [ClaudeRequest]. */
+    val instructions: List<String>,
+    /** What was said so far, oldest first. The last is what needs an answer. */
+    val turns: List<Turn>,
+    /** What the app itself has to say at this point, such as the time. */
+    val note: String,
+    val tools: List<Tool>,
+    /** How many times it may search the web. */
+    val searches: Int,
+    /** How many times it may use its tools, some of them together, before it has to answer. */
+    val steps: Int
+) {
+    class Turn(val byUser: Boolean, val text: String)
+
+    /** [input] has a JSON schema for each thing it takes, by name. All but the [optional] must be given. */
+    class Tool(
+        val name: String,
+        val description: String,
+        val input: Map<String, Map<String, Any>>,
+        val optional: Set<String> = emptySet()
+    )
+}
+
+/** Claude wants the tool [name] used. Nothing has checked the [input] yet. */
+data class ToolCall(val name: String, val input: Map<String, Any?>)
+
+data class ToolResult(val text: String, val isError: Boolean = false)
+
+/** What Claude answered in a conversation, what it searched the web for on the way, and the pages it took from. */
+data class Said(val text: String, val searches: List<String> = emptyList(), val sources: List<Source> = emptyList()) {
+    data class Source(val title: String, val url: String)
+}
+
+sealed interface ClaudeReply<out T> {
+    data class Ok<T>(val answer: T, val model: String) : ClaudeReply<T>
 
     /** Claude declined, or the request or its reply was no good. Asking the same again is unlikely to help. */
-    data object Unusable : ClaudeReply
+    data object Unusable : ClaudeReply<Nothing>
 
-    data object Offline : ClaudeReply
+    data object Offline : ClaudeReply<Nothing>
 
     /** Claude can't answer now: too many requests, or trouble at its end. */
-    data object Busy : ClaudeReply
+    data object Busy : ClaudeReply<Nothing>
 
     /** No key, or one that does not work. [ApiKeys.state] says which. */
-    data object KeyTrouble : ClaudeReply
+    data object KeyTrouble : ClaudeReply<Nothing>
 }
