@@ -11,7 +11,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /** Why a Claude request was made. Stored by name, like every enum here. */
-enum class CallPurpose { Reading, Tagging }
+enum class CallPurpose { Reading, Tagging, Conversation }
 
 /** What a request used, in tokens. */
 data class TokenUse(val input: Long, val cacheRead: Long, val cacheWrite: Long, val output: Long)

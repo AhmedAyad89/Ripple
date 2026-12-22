@@ -74,6 +74,18 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `glucose is shared with the coach until it is switched off`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Share glucose with the coach")
+        assertTrue(app.sharing.isOn.value)
+        compose.onNodeWithText("Share glucose with the coach").performClick()
+        compose.waitForIdle()
+        assertFalse(app.sharing.isOn.value)
+        compose.draw("settings-coach-light")
+    }
+
+    @Test
     fun `Settings says where the import from Garmin stands`() = runBlocking {
         app.healthSource.isThere = false
         app.show(compose)

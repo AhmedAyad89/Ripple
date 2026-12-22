@@ -34,16 +34,8 @@ import kotlinx.coroutines.withContext
 /** [Claude] over the network, straight from the phone with the user's own key. The only code that goes online. */
 class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private val baseUrl: String? = null) : Claude {
 
-    override suspend fun ask(request: ClaudeRequest): ClaudeReply = online { client, key ->
-        // With a refused key every entry would look faulty. It is asked about again, for free, in case that has changed.
-        if (keys.state.value == KeyState.Refused) {
-            if (!accepts(client, key)) return@online ClaudeReply.KeyTrouble
-            keys.report(key, KeyState.Working)
-        }
-        val message = client.beta().messages().create(request.toParams())
-        keys.report(key, KeyState.Working)
-        // The money is spent, so this is written down even if the job has just been stopped.
-        withContext(NonCancellable) { log(request.purpose, message) }
+    override suspend fun ask(request: ClaudeRequest): ClaudeReply<String> = answer(READING_TIME) { client, key ->
+        val message = client.send(request.toParams(), request.purpose, key)
         if (message.stopReason().orElse(null) == BetaStopReason.END_TURN) {
             ClaudeReply.Ok(message.text(), message.model().asString())
         } else {
@@ -51,12 +43,45 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         }
     }
 
+    override suspend fun talk(request: TalkRequest, use: suspend (ToolCall) -> ToolResult): ClaudeReply<Said> =
+        answer(TALKING_TIME) { client, key ->
+            var model = MODEL
+            val said = converse(request, use) { params ->
+                client.send(params, request.purpose, key).also { model = it.model().asString() }
+            }
+            if (said == null) ClaudeReply.Unusable else ClaudeReply.Ok(said, model)
+        }
+
+    private suspend fun <T> answer(
+        time: Duration,
+        call: suspend (AnthropicClient, String) -> ClaudeReply<T>
+    ): ClaudeReply<T> = online(time) { client, key ->
+        // With a refused key every entry would look faulty. It is asked about again, for free, in case that has changed.
+        if (keys.state.value == KeyState.Refused) {
+            if (!accepts(client, key)) return@online ClaudeReply.KeyTrouble
+            keys.report(key, KeyState.Working)
+        }
+        call(client, key)
+    }
+
+    private suspend fun AnthropicClient.send(
+        params: MessageCreateParams,
+        purpose: CallPurpose,
+        key: String
+    ): BetaMessage {
+        val message = beta().messages().create(params)
+        keys.report(key, KeyState.Working)
+        // The money is spent, so this is written down even if the job has just been stopped.
+        withContext(NonCancellable) { log(purpose, message) }
+        return message
+    }
+
     /**
      * Asks whether the key is accepted, for free. If it isn't, that shows up in [ApiKeys.state]. Whether there is credit
      * only shows once something is read.
      */
     suspend fun checkKey() {
-        online { client, key ->
+        online<Nothing>(READING_TIME) { client, key ->
             accepts(client, key)
             ClaudeReply.Unusable
         }
@@ -72,27 +97,30 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         false
     }
 
-    private suspend fun online(call: suspend (AnthropicClient, String) -> ClaudeReply): ClaudeReply =
-        withContext(Dispatchers.IO) {
-            val key = keys.current() ?: return@withContext ClaudeReply.KeyTrouble
-            if (key.any { it !in '!'..'~' }) return@withContext ClaudeReply.KeyTrouble
-            val client = AnthropicOkHttpClient.builder()
-                .apiKey(key)
-                .timeout(Duration.ofMinutes(3))
-                // The job tries again by itself. A second go here would be paid for without being written down.
-                .maxRetries(0)
-                .apply { baseUrl?.let(::baseUrl) }
-                .build()
-            try {
-                call(client, key)
-            } catch (e: AnthropicException) {
-                replyTo(e, key)
-            } finally {
-                client.close()
-            }
+    /** [time] is the longest that one request may take. */
+    private suspend fun <T> online(
+        time: Duration,
+        call: suspend (AnthropicClient, String) -> ClaudeReply<T>
+    ): ClaudeReply<T> = withContext(Dispatchers.IO) {
+        val key = keys.current() ?: return@withContext ClaudeReply.KeyTrouble
+        if (key.any { it !in '!'..'~' }) return@withContext ClaudeReply.KeyTrouble
+        val client = AnthropicOkHttpClient.builder()
+            .apiKey(key)
+            .timeout(time)
+            // The job tries again by itself. A second go here would be paid for without being written down.
+            .maxRetries(0)
+            .apply { baseUrl?.let(::baseUrl) }
+            .build()
+        try {
+            call(client, key)
+        } catch (e: AnthropicException) {
+            replyTo(e, key)
+        } finally {
+            client.close()
         }
+    }
 
-    private fun replyTo(e: AnthropicException, key: String): ClaudeReply = when {
+    private fun replyTo(e: AnthropicException, key: String): ClaudeReply<Nothing> = when {
         e is UnauthorizedException || e is PermissionDeniedException -> {
             keys.report(key, KeyState.Refused)
             ClaudeReply.KeyTrouble
@@ -141,6 +169,8 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
             listOf(message.model().asString() to tokens)
         }
         tries.forEach { (model, tokens) -> calls.log(purpose, model, tokens, costMicroDollars(model, tokens)) }
+        val searches = usage.serverToolUse().map { it.webSearchRequests() }.orElse(0)
+        if (searches > 0) calls.log(purpose, "web search", TokenUse(0, 0, 0, 0), searches * SEARCH_MICRO_DOLLARS)
     }
 
     companion object {
@@ -150,6 +180,9 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         /** Thinking included. A long reading takes about a thousand, and this many still fit in the time allowed. */
         private const val MAX_TOKENS = 6_000L
 
+        private val READING_TIME = Duration.ofMinutes(3)
+        private val TALKING_TIME = Duration.ofMinutes(4)
+
         /** Bad request, too large, unprocessable. */
         private val REQUEST_FAULTS = setOf(400, 413, 422)
 
@@ -158,13 +191,7 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         private fun ClaudeRequest.toParams(): MessageCreateParams = MessageCreateParams.builder()
             .model(MODEL)
             .maxTokens(MAX_TOKENS)
-            .systemOfBetaTextBlockParams(
-                instructions.map {
-                    BetaTextBlockParam.builder().text(it)
-                        .cacheControl(BetaCacheControlEphemeral.builder().build())
-                        .build()
-                }
-            )
+            .systemOfBetaTextBlockParams(cached(instructions))
             .addUserMessageOfContentBlockParams(content.map { it.toBlock() })
             .outputConfig(
                 BetaOutputConfig.builder()
@@ -200,4 +227,8 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
             .mapNotNull { it.text().orElse(null)?.text() }
             .joinToString("")
     }
+}
+
+internal fun cached(instructions: List<String>): List<BetaTextBlockParam> = instructions.map {
+    BetaTextBlockParam.builder().text(it).cacheControl(BetaCacheControlEphemeral.builder().build()).build()
 }

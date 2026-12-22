@@ -10,6 +10,9 @@ private val Opus55 = Price(input = 4.0, cacheRead = 0.2, cacheWrite = 5.0, outpu
 /** Opus 5 and earlier, which a declined request may be passed on to. */
 private val OlderOpus = Price(input = 5.0, cacheRead = 0.5, cacheWrite = 6.25, output = 25.0)
 
+/** One search of the web, whatever came of it. What it found is paid for as input. */
+internal const val SEARCH_MICRO_DOLLARS = 10_000L
+
 /** What a request cost, in millionths of a dollar. A model with no price here counts as the dearer one. */
 internal fun costMicroDollars(model: String, tokens: TokenUse): Long {
     val price = if (model.startsWith("claude-opus-5-5")) Opus55 else OlderOpus

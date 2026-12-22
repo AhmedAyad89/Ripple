@@ -11,6 +11,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.ripple.days.DayBuild
 import app.ripple.ui.RippleScreen
 import app.ripple.ui.RippleTheme
+import app.ripple.work.Answering
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import dagger.hilt.android.AndroidEntryPoint
@@ -21,6 +22,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     @Inject lateinit var catchUp: CatchUp
 
+    @Inject lateinit var answering: Answering
+
     @Inject lateinit var imports: ImportJobs
 
     @Inject lateinit var dayBuild: DayBuild
@@ -30,7 +33,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RippleTheme {
-                RippleScreen(hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel())
+                RippleScreen(
+                    today = hiltViewModel(),
+                    overview = hiltViewModel(),
+                    coach = hiltViewModel(),
+                    lookUp = hiltViewModel(),
+                    entry = hiltViewModel(),
+                    settings = hiltViewModel()
+                )
             }
         }
         // What came in while the app was closed is made up for at once, so there is no need to go on without it.
@@ -40,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         catchUp.wake()
+        answering.wake()
         imports.wake()
     }
 }

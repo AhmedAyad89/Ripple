@@ -1,0 +1,133 @@
+package app.ripple.data
+
+import androidx.room3.ColumnInfo
+import androidx.room3.Dao
+import androidx.room3.Entity
+import androidx.room3.Insert
+import androidx.room3.PrimaryKey
+import androidx.room3.Query
+import androidx.room3.withWriteTransaction
+import app.ripple.core.EntryId
+import java.time.Clock
+import java.time.OffsetDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Something that was said in the conversation with the coach. */
+data class Message(
+    val id: Long,
+    val at: OffsetDateTime,
+    val by: By,
+    val text: String,
+    val state: State,
+    val work: Work
+) {
+    enum class By { User, Coach }
+
+    /** Only what the user says can wait for an answer, or have failed to get one. */
+    enum class State { Said, Waiting, Failed }
+}
+
+/** What the coach did for an answer, so that the user can see what it rests on. */
+@Serializable
+data class Work(
+    val looks: List<Look> = emptyList(),
+    val searches: List<String> = emptyList(),
+    val sources: List<Source> = emptyList(),
+    /** Entries it saved with the user's words. */
+    val logged: List<Long> = emptyList()
+) {
+    /** A look into the record: the days from [first] to [last], or else a [query]. [rows] is null when it failed. */
+    @Serializable
+    data class Look(
+        val query: String? = null,
+        val first: String? = null,
+        val last: String? = null,
+        val rows: Int? = null
+    )
+
+    @Serializable
+    data class Source(val title: String, val url: String)
+
+    val entries: List<EntryId> get() = logged.map(::EntryId)
+}
+
+/** The conversation with the coach. [wake] is called when there is something new for it to answer. */
+class Messages(private val database: RippleDatabase, private val clock: Clock, private val wake: () -> Unit) {
+    private val dao = database.messageDao()
+
+    /** Oldest first. */
+    val all: Flow<List<Message>> = dao.all().map { rows -> rows.map { it.toMessage() } }
+
+    /** The last [count], oldest first. */
+    suspend fun last(count: Int): List<Message> = dao.last(count).reversed().map { it.toMessage() }
+
+    suspend fun say(text: String) {
+        dao.insert(row(Message.By.User, text, Message.State.Waiting, Work()))
+        wake()
+    }
+
+    /** Keeps the coach's answer to the messages in [to], which wait no longer. */
+    suspend fun answer(to: List<Message>, text: String, work: Work) = database.withWriteTransaction {
+        dao.insert(row(Message.By.Coach, text, Message.State.Said, work))
+        dao.set(to.map { it.id }, Message.State.Said.stored)
+    }
+
+    /** There will be no answer to these, unless the user asks to [retry]. */
+    suspend fun fail(messages: List<Message>) = dao.set(messages.map { it.id }, Message.State.Failed.stored)
+
+    /** Asks again for an answer to whatever failed to get one. */
+    suspend fun retry() {
+        dao.replaceState(Message.State.Failed.stored, Message.State.Waiting.stored)
+        wake()
+    }
+
+    private fun row(by: Message.By, text: String, state: Message.State, work: Work): MessageRow {
+        val now = OffsetDateTime.now(clock)
+        return MessageRow(
+            at = now.toInstant().toEpochMilli(),
+            utcOffset = now.offset.totalSeconds,
+            by = by.stored,
+            text = text,
+            state = state.stored,
+            work = Json.encodeToString(work)
+        )
+    }
+}
+
+@Entity(tableName = "coach_message")
+internal data class MessageRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val at: Long,
+    @ColumnInfo(name = "utc_offset") val utcOffset: Int,
+    /** user or coach. */
+    val by: String,
+    val text: String,
+    /** said, waiting or failed. */
+    val state: String,
+    /** JSON of [Work]. */
+    val work: String
+)
+
+private fun MessageRow.toMessage() =
+    Message(id, timeOf(at, utcOffset), fromStored(by), text, fromStored(state), Json.decodeFromString(work))
+
+@Dao
+internal interface MessageDao {
+    @Insert
+    suspend fun insert(message: MessageRow)
+
+    @Query("SELECT * FROM coach_message ORDER BY id")
+    fun all(): Flow<List<MessageRow>>
+
+    @Query("SELECT * FROM coach_message ORDER BY id DESC LIMIT :count")
+    suspend fun last(count: Int): List<MessageRow>
+
+    @Query("UPDATE coach_message SET state = :state WHERE id IN (:ids)")
+    suspend fun set(ids: List<Long>, state: String)
+
+    @Query("UPDATE coach_message SET state = :to WHERE state = :from")
+    suspend fun replaceState(from: String, to: String)
+}

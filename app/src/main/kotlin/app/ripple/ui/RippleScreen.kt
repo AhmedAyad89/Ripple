@@ -28,6 +28,8 @@ import androidx.compose.ui.res.stringResource
 import app.ripple.R
 import app.ripple.core.EntryId
 import app.ripple.core.Topic
+import app.ripple.ui.coach.CoachScreen
+import app.ripple.ui.coach.CoachViewModel
 import app.ripple.ui.entry.EntryScreen
 import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.lookup.LookUpScreen
@@ -40,16 +42,18 @@ import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.TodayScreen
 import app.ripple.ui.today.TodayViewModel
 
-/** One tab per verb: log, look. Talk joins them with the coach. */
+/** One tab per verb: log, look, talk. */
 private enum class Tab(@param:StringRes val title: Int, @param:DrawableRes val icon: Int) {
     Today(R.string.tab_today, R.drawable.ic_today),
-    Overview(R.string.tab_overview, R.drawable.ic_overview)
+    Overview(R.string.tab_overview, R.drawable.ic_overview),
+    Coach(R.string.tab_coach, R.drawable.ic_coach)
 }
 
 @Composable
 fun RippleScreen(
     today: TodayViewModel,
     overview: OverviewViewModel,
+    coach: CoachViewModel,
     lookUp: LookUpViewModel,
     entry: EntryViewModel,
     settings: SettingsViewModel
@@ -95,6 +99,8 @@ fun RippleScreen(
                             onOpen,
                             onLookUp = { pages.open(Page.LookUp) }
                         )
+
+                        Tab.Coach -> CoachScreen(coach, onOpen)
                     }
 
                     Page.Settings -> SettingsScreen(settings, onBack = { close(page) })

@@ -46,13 +46,13 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | Part | Holds | Milestone |
 | --- | --- | --- |
 | `core` | `RippleDay`, levels and axes, one type per kind of entry, what the AI read and how a tap corrects it, the day build. No Android, no database | 1 |
-| `data` | The Room database: tables, queries, looking up a food, tag or symptom, photo files, the record as the coach is given it, and the copy of it that runs its queries | 1 |
-| `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
+| `data` | The Room database: tables, queries, looking up a food, tag or symptom, photo files, the conversation with the coach, the record as the coach is given it, and the copy of it that runs its queries | 1 |
+| `claude` | The only code that talks to the network: the key store, one request for a JSON answer, a conversation in which Claude uses tools and searches the web, the `ai_call` cost log | 2 |
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
 | `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import | 3 |
 | `days` | While the app is open, builds the levels of all days anew whenever the record changes: loads the evidence and the nights, calls the day build in `core`, stores what is different. So no day can be forgotten, and there is nothing to say which were touched. The coach doesn't depend on it, since it may run while the app is closed: `Records` builds the levels it is given | 4 |
-| `coach` | The turn loop, the tools, the notebook, trials, the daily look and weekly review, their prompts | 5 |
+| `coach` | What the coach is told, its tools, and answering what was said to it. Still to come: the notebook, trials, the daily look and weekly review | 5 |
 | `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The daily look runs in the morning (guess) | 2 |
 | `ui` | Screens and their view models, the theme, the shared parts. Composables hold no logic that a test would want to reach | 1 |
 

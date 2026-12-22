@@ -8,14 +8,18 @@ import app.ripple.claude.ApiKeys
 import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeystoreKey
+import app.ripple.coach.Coach
+import app.ripple.coach.GlucoseSharing
 import app.ripple.data.AiCalls
 import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.LookUp
+import app.ripple.data.Messages
 import app.ripple.data.Photos
 import app.ripple.data.Readings
+import app.ripple.data.Records
 import app.ripple.data.RippleDatabase
 import app.ripple.days.DayBuild
 import app.ripple.imports.GlucoseSwitch
@@ -26,6 +30,7 @@ import app.ripple.imports.OldRipple
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.entry.whyUnread
+import app.ripple.work.Answering
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import dagger.Module
@@ -37,6 +42,7 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
@@ -170,6 +176,39 @@ object Wiring {
     @Provides
     @Singleton
     fun importJobs(@ApplicationContext context: Context): ImportJobs = ImportJobs(WorkManager.getInstance(context))
+
+    @Provides
+    @Singleton
+    fun messages(database: RippleDatabase, clock: Clock, answering: Answering): Messages =
+        Messages(database, clock, wake = answering::wake)
+
+    @Provides
+    @Singleton
+    fun glucoseSharing(@ApplicationContext context: Context): GlucoseSharing =
+        GlucoseSharing(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
+    fun coach(
+        claude: Claude,
+        messages: Messages,
+        database: RippleDatabase,
+        entries: Entries,
+        days: Days,
+        health: HealthEvents,
+        glucose: Glucose,
+        sharing: GlucoseSharing,
+        clock: Clock
+    ): Coach = Coach(claude, messages, Records(database, entries, days, health, glucose), entries, sharing, clock)
+
+    @Provides
+    @Singleton
+    fun answering(@ApplicationContext context: Context): Answering =
+        Answering(WorkManager.getInstance(context), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    @Provides
+    @Named("coach")
+    fun unanswered(keys: ApiKeys, answering: Answering): Flow<Unread> = whyUnread(keys.state, answering.state)
 
     @Provides
     fun unread(keys: ApiKeys, catchUp: CatchUp): Flow<Unread> = whyUnread(keys.state, catchUp.state)

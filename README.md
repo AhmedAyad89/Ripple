@@ -1,9 +1,9 @@
 # Ripple
 
-A personal Android app that keeps eating, sleep, training and how each day felt in one place, shows it
-over time, and has a coach to make sense of it with. Everything stays on the phone, with two exceptions: the
-Claude API reads entries with the owner's own key, and dictation goes through the phone's speech service, which may
-go online. It is not a medical device.
+A personal Android app that keeps eating, sleep, training and how each day felt in one place, shows it over time, and
+has a coach to make sense of it with. Everything stays on the phone, with two exceptions: the Claude API reads entries
+and is the coach, with the owner's own key, and dictation goes through the phone's speech service, which may go
+online. It is not a medical device.
 
 It replaces the first Ripple (`glucolens`) and installs beside it.
 

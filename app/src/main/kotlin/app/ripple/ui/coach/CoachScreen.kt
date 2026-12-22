@@ -1,0 +1,272 @@
+package app.ripple.ui.coach
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ripple.R
+import app.ripple.core.EntryId
+import app.ripple.core.RippleDay
+import app.ripple.data.Message
+import app.ripple.data.Work
+import app.ripple.ui.SayOnce
+import app.ripple.ui.ScreenTitle
+import app.ripple.ui.parts.ActionChip
+import app.ripple.ui.parts.IconAction
+import app.ripple.ui.parts.Markdown
+import app.ripple.ui.parts.QuietButton
+import app.ripple.ui.parts.RippleCard
+import app.ripple.ui.parts.WordsField
+import app.ripple.ui.parts.addWords
+import app.ripple.ui.rememberSpeech
+import app.ripple.ui.spoken
+
+@Composable
+fun CoachScreen(model: CoachViewModel, onOpen: (EntryId) -> Unit) {
+    val messages by model.all.collectAsStateWithLifecycle()
+    val progress by model.progress.collectAsStateWithLifecycle()
+    SayOnce(model.problem, model::problemShown)
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+        ScreenTitle(stringResource(R.string.tab_coach))
+        val all = messages
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                all == null -> Unit
+                all.isEmpty() -> NothingSaid(onPick = model.text::setTextAndPlaceCursorAtEnd)
+                else -> Conversation(all, stringResource(progress), model.today(), onOpen, onRetry = model::retry)
+            }
+        }
+        SayField(model.text, model::send)
+    }
+}
+
+@Composable
+private fun Conversation(
+    messages: List<Message>,
+    progress: String,
+    today: RippleDay,
+    onOpen: (EntryId) -> Unit,
+    onRetry: () -> Unit
+) {
+    val list = rememberLazyListState()
+    val newest = messages.last().id
+    // Goes to what is new, but stays where it was when the user only comes back.
+    var seen by rememberSaveable { mutableStateOf(newest) }
+    LaunchedEffect(newest) {
+        if (seen != newest) list.animateScrollToItem(0)
+        seen = newest
+    }
+    // From the bottom up, so that the end stays in view when the keyboard opens.
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        list,
+        PaddingValues(vertical = 4.dp),
+        reverseLayout = true,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom)
+    ) {
+        when {
+            messages.any { it.state == Message.State.Waiting } -> item("progress") { Progress(progress) }
+            messages.any { it.state == Message.State.Failed } -> item("failed") { Failed(onRetry) }
+        }
+        items(messages.size, key = { messages[messages.lastIndex - it].id }) {
+            val index = messages.lastIndex - it
+            val message = messages[index]
+            val day = RippleDay.of(message.at)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (index == 0 || RippleDay.of(messages[index - 1].at) != day) DayMark(day.spoken(today))
+                when (message.by) {
+                    Message.By.User -> FromUser(message.text)
+                    Message.By.Coach -> FromCoach(message, onOpen)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayMark(day: String) = Text(
+    day,
+    Modifier.fillMaxWidth(),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+    style = MaterialTheme.typography.bodySmall
+)
+
+@Composable
+private fun FromUser(text: String) {
+    Box(Modifier.fillMaxWidth().padding(start = 48.dp), Alignment.CenterEnd) {
+        Surface(
+            shape = UserShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ) {
+            Text(
+                text,
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+private val UserShape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
+
+@Composable
+private fun FromCoach(message: Message, onOpen: (EntryId) -> Unit) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Markdown(message.text, style = MaterialTheme.typography.titleMedium)
+        message.work.entries.forEach {
+            ActionChip(stringResource(R.string.coach_logged), onClick = { onOpen(it) }, icon = R.drawable.ic_check)
+        }
+        with(message.work) {
+            if (looks.isNotEmpty() || searches.isNotEmpty() || sources.isNotEmpty()) WhatItRestsOn(this)
+        }
+    }
+}
+
+/** What the coach looked at for an answer: folded away, for whoever wants to check it. */
+@Composable
+private fun WhatItRestsOn(work: Work) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    ActionChip(
+        stringResource(R.string.coach_work),
+        onClick = { open = !open },
+        icon = if (open) R.drawable.ic_collapse else R.drawable.ic_expand
+    )
+    if (!open) return
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val small = MaterialTheme.typography.bodySmall
+    val links = LocalUriHandler.current
+    RippleCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            work.looks.forEach { look ->
+                val query = look.query
+                val rows = look.rows
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (query == null) {
+                        Text(
+                            stringResource(R.string.coach_looked_at_days, look.first.orEmpty(), look.last.orEmpty()),
+                            style = small
+                        )
+                    } else {
+                        Text(query, style = small.copy(fontFamily = FontFamily.Monospace))
+                        Text(
+                            rows?.let { pluralStringResource(R.plurals.coach_rows, it, it) }
+                                ?: stringResource(R.string.coach_looked_at_failed),
+                            color = muted,
+                            style = small
+                        )
+                    }
+                }
+            }
+            work.searches.forEach { Text(stringResource(R.string.coach_searched, it), style = small) }
+            work.sources.forEach { source ->
+                ActionChip(source.title, onClick = { links.openUri(source.url) }, icon = R.drawable.ic_forward)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Progress(text: String) = Text(
+    text,
+    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodySmall
+)
+
+@Composable
+private fun Failed(onRetry: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.coach_failed),
+            Modifier.weight(1f, fill = false),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        QuietButton(stringResource(R.string.try_again), onRetry)
+    }
+}
+
+@Composable
+private fun NothingSaid(onPick: (String) -> Unit) {
+    // Scrolls, since the keyboard leaves little room.
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        RippleCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.coach_empty), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.coach_empty_detail),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.coach_example_gut, R.string.coach_example_before, R.string.coach_example_sleep)
+                        .map { stringResource(it) }
+                        .forEach { ActionChip(it, onClick = { onPick(it) }) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SayField(text: TextFieldState, onSend: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val speak = rememberSpeech(text::addWords)
+    Surface(shape = RoundedCornerShape(26.dp), color = colors.surface) {
+        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            WordsField(
+                text,
+                stringResource(R.string.coach_hint),
+                stringResource(R.string.coach_words),
+                Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp).heightIn(max = 160.dp)
+            )
+            IconAction(R.drawable.ic_mic, stringResource(R.string.speak), speak, shape = CircleShape)
+            IconAction(
+                R.drawable.ic_send,
+                stringResource(R.string.send),
+                onSend,
+                enabled = text.text.isNotBlank(),
+                shape = CircleShape,
+                color = if (text.text.isNotBlank()) colors.primary else colors.surfaceVariant,
+                contentColor = if (text.text.isNotBlank()) colors.onPrimary else colors.onSurfaceVariant
+            )
+        }
+    }
+}

@@ -95,12 +95,12 @@ week or two.
 
 **Done when** the coach has written a weekly note worth reading, and a trial has been started by talking to it.
 
-- [ ] Show the Coach tab, which is hidden until it works
+- [x] Show the Coach tab, which is hidden until it works
 - [ ] Choose the coach's model by trying a few real questions
 - [x] What it queries: a copy of the record with tables made for it, never the database itself
-- [ ] The conversation, with the read-only tools (`get_days`, `run_query`, web search)
-- [ ] `log_entry`, which passes on Ahmed's own words as a new entry
-- [ ] The setting that keeps glucose from the coach
+- [x] The conversation, with the read-only tools (`get_days`, `run_query`, web search)
+- [x] `log_entry`, which passes on Ahmed's own words as a new entry
+- [x] The setting that keeps glucose from the coach
 - [x] A test that throws hostile queries at `run_query`: none may write
 - [ ] The notebook: notes with history, and the two pinned ones
 - [ ] Trials, and their spans on Overview
@@ -113,6 +113,16 @@ week or two.
 - It starts with the model that reads entries. Trying others takes his key and his record, so he does that on his phone.
 - What the coach is given says which levels are guesses, and which entries from old Ripple were never read. Otherwise it
   would take a food as not eaten in those months.
+
+**Phone check, for Ahmed**
+
+About 10 minutes, in the Coach tab, with your own record.
+
+1. **Ask three real questions**, such as how your gut has been this month, what came before your bad days, and one you
+   already know the answer to. Tap "What this rests on" under an answer: do the numbers fit what Overview shows?
+2. **Leave the app** right after sending, and come back after a minute. Is the answer there?
+3. **Tell it something you ate** and ask it to log that. Is it in Today, in your words?
+4. How long did an answer take, and what does Settings say Claude has cost? Each message was guessed at 10 to 20 cents.
 
 ## Not in these milestones
 

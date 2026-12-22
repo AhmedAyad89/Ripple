@@ -13,6 +13,7 @@ import app.ripple.backup.Found
 import app.ripple.claude.ApiKeys
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeyState
+import app.ripple.coach.GlucoseSharing
 import app.ripple.data.AiCalls
 import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
@@ -21,6 +22,7 @@ import app.ripple.imports.HealthSource
 import app.ripple.imports.OldRecord
 import app.ripple.imports.OldRipple
 import app.ripple.ui.finish
+import app.ripple.work.Answering
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -65,11 +67,13 @@ class SettingsViewModel @Inject constructor(
     private val calls: AiCalls,
     private val clock: Clock,
     private val catchUp: CatchUp,
+    private val answering: Answering,
     private val backup: Backup,
     private val health: HealthSource,
     private val imports: ImportJobs,
     healthEvents: HealthEvents,
     private val glucose: GlucoseSwitch,
+    private val sharing: GlucoseSharing,
     private val oldRipple: OldRipple
 ) : ViewModel() {
     val key: StateFlow<KeyState> = keys.state
@@ -78,12 +82,15 @@ class SettingsViewModel @Inject constructor(
     fun costThisMonth(): Flow<Long> =
         calls.costSince(LocalDate.now(clock).withDayOfMonth(1).atStartOfDay(clock.zone).toInstant())
 
-    /** Keeps the key, asks Claude whether it works, and has whatever waited for it read. */
+    /** Keeps the key, asks Claude whether it works, and has whatever waited for it done. */
     fun setKey(key: String) {
         keys.set(key)
         viewModelScope.launch {
             claude.checkKey()
-            if (keys.state.value == KeyState.Working) catchUp.wake()
+            if (keys.state.value == KeyState.Working) {
+                catchUp.wake()
+                answering.wake()
+            }
         }
     }
 
@@ -92,6 +99,10 @@ class SettingsViewModel @Inject constructor(
     val glucoseIsOn: StateFlow<Boolean> = glucose.isOn
 
     fun turnGlucose(on: Boolean) = glucose.turn(on)
+
+    val glucoseIsShared: StateFlow<Boolean> = sharing.isOn
+
+    fun shareGlucose(on: Boolean) = sharing.turn(on)
 
     private val allowed = MutableStateFlow<Garmin?>(null)
 
