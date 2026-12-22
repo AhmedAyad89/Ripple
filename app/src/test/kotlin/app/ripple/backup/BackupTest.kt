@@ -24,6 +24,7 @@ import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.TokenUse
 import app.ripple.data.writeVersion1
+import app.ripple.data.writeVersion4
 import app.ripple.imports.night
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
@@ -40,11 +41,17 @@ import java.time.OffsetDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,7 +69,10 @@ class BackupTest {
     private var restarts = 0
     private var database = RippleDatabase.open(context)
     private val entries get() = Entries(database, clock, wake = {})
-    private val backup get() = Backup(
+    private var backup = backupOf(database)
+
+    /** Only one at a time, as in the app. */
+    private fun backupOf(database: RippleDatabase) = Backup(
         context,
         database,
         photos,
@@ -82,11 +92,9 @@ class BackupTest {
         assertEquals(LocalDate.parse("2026-12-21"), backup.lastExport.value)
 
         database.close()
-        database = RippleDatabase.open(context)
+        openDatabase()
         entries.save(EntryKind.Free("logged after the export", listOf(photos.add { testPhoto() }!!)), now)
-        val found = backup.look { ByteArrayInputStream(zip) }
-        assertEquals(Found.Export(RecordSummary(entries = 3, latest = clock.now)), found)
-        backup.replace()
+        assertEquals(RecordSummary(entries = 3, latest = clock.now), replaceWith(zip))
         assertEquals(1, restarts)
         startAgain()
 
@@ -100,8 +108,7 @@ class BackupTest {
         logADay()
         val before = everything()
         val zip = export()
-        backup.look { ByteArrayInputStream(zip) }
-        backup.replace()
+        replaceWith(zip)
         database.close()
         // As if it had stopped just after the photos were in place.
         photoFolder.deleteRecursively()
@@ -119,8 +126,7 @@ class BackupTest {
         val zip = zipOf("photos/soup.jpg" to byteArrayOf(1, 2, 3), "ripple.db" to old.readBytes())
 
         val holds = RecordSummary(entries = 3, latest = Instant.ofEpochMilli(1_797_861_600_000))
-        assertEquals(Found.Export(holds), backup.look { ByteArrayInputStream(zip) })
-        backup.replace()
+        assertEquals(holds, replaceWith(zip))
         startAgain()
 
         val soup = entries.on(RippleDay(LocalDate.parse("2026-12-20"))).first().single()
@@ -128,6 +134,42 @@ class BackupTest {
         assertTrue(photos.file("soup.jpg").exists())
         // Written by this version now, so it can be exported and restored again.
         assertEquals(Found.Export(holds), export().let { again -> backup.look { ByteArrayInputStream(again) } })
+    }
+
+    @Test
+    fun `an export with entries from old Ripple in version 4 can still be restored`() = runBlocking {
+        val old = File(context.cacheDir, "old.db").also(::writeVersion4)
+        replaceWith(zipOf("ripple.db" to old.readBytes()))
+        startAgain()
+        assertEquals(setOf("1", "2", "it's \"x\"", "4"), entries.oldIds())
+    }
+
+    @Test
+    fun `an export waits for the one before it`() = runBlocking {
+        entries.save(EntryKind.Free("soup"), now)
+        val opened = CompletableDeferred<Unit>()
+        val goOn = CompletableDeferred<Unit>()
+        val order = mutableListOf<String>()
+        val first = launch(Dispatchers.Default) {
+            backup.export {
+                opened.complete(Unit)
+                runBlocking { goOn.await() }
+                order += "first"
+                ByteArrayOutputStream()
+            }
+        }
+        opened.await()
+        val second = launch(Dispatchers.Default) {
+            backup.export {
+                order += "second"
+                ByteArrayOutputStream()
+            }
+        }
+        assertNull(withTimeoutOrNull(500) { second.join() })
+        assertEquals(emptyList<String>(), order)
+        goOn.complete(Unit)
+        joinAll(first, second)
+        assertEquals(listOf("first", "second"), order)
     }
 
     @Test
@@ -184,8 +226,8 @@ class BackupTest {
         assertFalse(File(context.filesDir, "escaped.txt").exists() || File(context.dataDir, "escaped.txt").exists())
         assertFalse(File(context.filesDir, "restore-unpacked").exists())
 
-        assertTrue(look(zip) is Found.Export)
-        backup.forget()
+        backup.forget((look(zip) as Found.Export).holds)
+        assertFalse(File(context.filesDir, "restore-unpacked").exists())
         startAgain()
         assertEquals(before, everything())
     }
@@ -220,7 +262,19 @@ class BackupTest {
     private fun startAgain() {
         database.close()
         Backup.finishRestore(context, file, photoFolder)
+        openDatabase()
+    }
+
+    private fun openDatabase() {
         database = RippleDatabase.open(context)
+        backup = backupOf(database)
+    }
+
+    /** Looks into the zip and agrees to what it holds, which is given back. */
+    private suspend fun replaceWith(zip: ByteArray): RecordSummary {
+        val holds = (backup.look { ByteArrayInputStream(zip) } as Found.Export).holds
+        backup.replace(holds)
+        return holds
     }
 
     /** Every row of every table, and every photo. */

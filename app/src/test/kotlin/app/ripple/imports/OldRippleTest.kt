@@ -344,7 +344,7 @@ class OldRippleTest {
         photoFolder.writeText("a file where the folder should be")
         assertFalse(comesOver(zip))
         assertEquals(setOf("Pasta", "Yoghurt"), all().map { it.words }.toSet())
-        assertEquals("one for each", 2, database.count("reading"))
+        assertEquals("nothing was read", 0, database.count("reading"))
         assertFalse("nothing is left unpacked", unpacked.exists())
 
         photoFolder.delete()
@@ -358,7 +358,7 @@ class OldRippleTest {
     @Test
     fun `an entry that can't be saved leaves nothing behind`() = runBlocking {
         val zip = oldExport(context)
-        sql("CREATE TRIGGER full BEFORE INSERT ON reading BEGIN SELECT RAISE(ABORT, 'full'); END")
+        sql("CREATE TRIGGER full BEFORE INSERT ON meal BEGIN SELECT RAISE(ABORT, 'full'); END")
         assertFalse(comesOver(zip))
         assertEquals(0 to 0, database.count("entry") to database.count("entry_photo"))
         assertEquals(0, photoFolder.list()?.size)

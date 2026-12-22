@@ -1,6 +1,7 @@
 package app.ripple.data
 
 import android.content.Context
+import androidx.room3.useReaderConnection
 import androidx.test.core.app.ApplicationProvider
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
@@ -51,6 +52,39 @@ class MigrationTest {
         )
         assertEquals("the deleted one is kept too", 4, database.count("entry"))
         assertEquals(5L, AiCalls(database, TestClock(Instant.EPOCH)).costSince(Instant.EPOCH).first())
+        database.close()
+    }
+
+    @Test
+    fun `what old Ripple called an entry moves to the entry`() = runBlocking {
+        val file = File(context.cacheDir, "imported.db").also(::writeVersion4)
+        val database = RippleDatabase.open(context, file)
+        val entries = Entries(database, TestClock(Instant.parse("2026-12-21T14:00:00Z")), wake = {})
+
+        val day = entries.on(RippleDay(LocalDate.parse("2026-12-21"))).first().associateBy { it.id.value }
+        assertEquals(
+            mapOf(
+                1L to ("Rice bowl" to "Rice bowl"),
+                2L to ("Pasta with pesto" to "Pasta with pesto"),
+                3L to (null to null),
+                5L to ("Toast" to null)
+            ),
+            day.mapValues { (_, entry) -> entry.reading?.title to entry.reading?.meal?.name }
+        )
+        assertEquals(listOf(Change.Rename("Rice bowl")), day.getValue(1).corrections.map { it.change })
+        assertEquals(
+            listOf("1|1|Rice bowl|1", "2|2|Pasta|1", "3|it's \"x\"|null|0", "4|4|A cat|0", "5|null|null|null"),
+            database.useReaderConnection { connection ->
+                connection.usePrepared("SELECT id, old_id, old_name, old_is_meal FROM entry ORDER BY id") {
+                    buildList {
+                        while (it.step()) {
+                            add((0..3).joinToString("|") { at -> if (it.isNull(at)) "null" else it.getText(at) })
+                        }
+                    }
+                }
+            }
+        )
+        assertEquals("only the AI's own", 2, database.count("reading"))
         database.close()
     }
 }

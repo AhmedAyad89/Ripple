@@ -35,7 +35,13 @@ internal data class EntryRow(
     @ColumnInfo(name = "bristol_form") val bristolForm: Int? = null,
     val urgent: Boolean? = null,
     @ColumnInfo(name = "tap_axis") val tapAxis: String? = null,
-    @ColumnInfo(name = "tap_level") val tapLevel: String? = null
+    @ColumnInfo(name = "tap_level") val tapLevel: String? = null,
+    /** Its number in old Ripple, for an entry from there. A second import knows it by this. */
+    @ColumnInfo(name = "old_id") val oldId: String? = null,
+    /** What old Ripple called it, if anything. Its title until the AI reads it. */
+    @ColumnInfo(name = "old_name") val oldName: String? = null,
+    /** Whether it was a meal there. */
+    @ColumnInfo(name = "old_is_meal") val oldIsMeal: Boolean? = null
 )
 
 @Entity(
@@ -87,7 +93,7 @@ internal data class EntryEditRow(
             CASE WHEN t.id IS NOT NULL OR e.time_tapped = 1 THEN 'tapped'
                 WHEN r.occurred_at IS NOT NULL THEN 'words'
                 ELSE 'saved' END AS time_from,
-            r.title AS read_title
+            COALESCE(r.title, e.old_name) AS read_title
         FROM entry e
         LEFT JOIN entry_edit t ON t.id =
             (SELECT MAX(id) FROM entry_edit WHERE entry_id = e.id AND occurred_at IS NOT NULL)
@@ -108,7 +114,7 @@ internal data class EntryNow(
     @ColumnInfo(name = "utc_offset") val utcOffset: Int,
     /** tapped, words or saved. */
     @ColumnInfo(name = "time_from") val timeFrom: String,
-    /** Null until the entry has been read. */
+    /** What the AI called it, or until then what old Ripple did. Null when neither has. */
     @ColumnInfo(name = "read_title") val readTitle: String?,
     /** The `RippleDay` it belongs to, such as 2026-12-21. `EntriesTest` checks that both count alike. */
     val day: String
@@ -175,6 +181,10 @@ internal interface EntryDao {
     /** In deleted entries too. */
     @Query("SELECT COUNT(*) FROM entry_photo WHERE path = :name")
     suspend fun countPhoto(name: String): Int
+
+    /** In deleted entries too. */
+    @Query("SELECT old_id FROM entry WHERE old_id IS NOT NULL")
+    suspend fun oldIds(): List<String>
 
     @Query("SELECT COUNT(*) AS entries, MAX(created_at) AS latest FROM entry_now")
     suspend fun summary(): SummaryRow

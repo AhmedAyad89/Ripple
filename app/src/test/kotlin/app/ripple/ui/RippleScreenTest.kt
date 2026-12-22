@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewModelScope
 import androidx.test.espresso.Espresso
+import app.ripple.R
 import app.ripple.claude.ClaudeReply
 import app.ripple.claude.KeyState
 import app.ripple.core.Axis
@@ -857,6 +858,33 @@ class RippleScreenTest {
         compose.waitFor("Replace")
         compose.onNodeWithText("Replace").performClick()
         compose.waitForTruth { app.restarts == 1 }
+    }
+
+    @Test
+    fun `a restore puts back only the zip it showed, whatever another Settings looked into since`() = runBlocking {
+        val shown = app.someExport("flat white")
+        val other = app.someExport("tea", "toast")
+        val first = app.settings
+        val second = app.anotherSettings()
+        first.lookInto { shown.inputStream() }
+        compose.waitForTruth { first.found?.entries == 1 }
+        second.lookInto { other.inputStream() }
+        compose.waitForTruth { second.found?.entries == 2 }
+
+        first.restore()
+        compose.waitForTruth { first.moving == null && first.message == R.string.not_restored }
+        assertEquals(0, app.restarts)
+
+        first.lookInto { shown.inputStream() }
+        compose.waitForTruth { first.found?.entries == 1 }
+        second.dontRestore()
+        compose.waitForTruth { second.moving == null }
+        first.restore()
+        compose.waitForTruth { app.restarts == 1 }
+        assertTrue(
+            "the other's Cancel left it alone",
+            File(RuntimeEnvironment.getApplication().filesDir, "restore").exists()
+        )
     }
 
     @Test

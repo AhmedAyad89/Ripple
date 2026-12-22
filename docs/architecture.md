@@ -75,8 +75,8 @@ Three things follow from these.
   `Entries.save`. It writes the row, as pending when it holds words or photos to read and as ready otherwise (a bowel
   movement, a day tap), and wakes the catch-up job. The wake is handed to `data` when the app is wired up, so `data`
   knows nothing about WorkManager. Only the old-Ripple import has its own, `Entries.saveOld`, because those entries
-  bring their own time and a name, and most needn't be read. It also writes the old entry's number, in a `reading` row, so
-  that a second import knows it.
+  bring their own time, name and number, and most needn't be read. Name and number are kept with the entry, as part of the
+  raw record; a second import knows it by the number.
 - **The coach cannot write the record because it has no code that does.** Its queries go through the read-only
   runner in `data`. Its only writers are the notebook, trials, messages and that one save function.
 

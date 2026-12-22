@@ -21,9 +21,6 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 /**
  * The entries: what was logged and what was corrected since. [save] is the only way in, whoever an entry comes from,
@@ -65,34 +62,20 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
     ) = database.withWriteTransaction {
         val status = if (toRead) ReadingStatus.Pending else ReadingStatus.Ready
         val at = occurredAt.toInstant().toEpochMilli()
-        val id = dao.insert(kind.toRow(createdAt = at, occurredAt, timeTapped = true).copy(status = status.stored))
+        val row = kind.toRow(createdAt = at, occurredAt, timeTapped = true)
+        val id = dao.insert(row.copy(status = status.stored, oldId = oldId, oldName = name, oldIsMeal = isMeal))
         dao.insert(kind.photos.map { EntryPhotoRow(entryId = id, path = it) })
-        val readings = database.readingDao()
-        readings.insert(
-            ReadingRow(
-                entryId = id,
-                at = at,
-                json = Json.encodeToString(OldEntry(oldId)),
-                model = OLD_RIPPLE,
-                promptVersion = 0,
-                // Without a name it says nothing about the entry, and must not pass for a reading of it.
-                current = name != null,
-                title = name.orEmpty(),
-                occurredAt = null,
-                utcOffset = null
-            )
-        )
         if (name != null) {
             if (isMeal) {
-                readings.replaceMeal(id, Meal(name, eatenOut = false, portion = null, ingredients = emptyList()))
+                val meal = Meal(name, eatenOut = false, portion = null, ingredients = emptyList())
+                database.readingDao().replaceMeal(id, meal)
             }
             if (nameByHand) dao.insert(Change.Rename(name).toRow(id, at))
         }
     }
 
     /** The numbers in old Ripple of the entries that came from there, also of those deleted since. */
-    suspend fun oldIds(): Set<String> =
-        database.readingDao().fromOldRipple().map { Json.decodeFromString<OldEntry>(it).oldId }.toSet()
+    suspend fun oldIds(): Set<String> = dao.oldIds().toSet()
 
     /** A day has at most one live tap for each axis, so a new one replaces it, and clearing it leaves none. */
     suspend fun clearDayTap(axis: Axis, day: RippleDay) {
@@ -151,10 +134,6 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
         .maxByOrNull { it.value }
         ?.let { BristolForm(it.key) }
 }
-
-/** The JSON of a row of [OLD_RIPPLE]. */
-@Serializable
-private data class OldEntry(val oldId: String)
 
 private fun EntryKind.toRow(createdAt: Long, occurredAt: OffsetDateTime, timeTapped: Boolean): EntryRow {
     val row = EntryRow(

@@ -25,9 +25,48 @@ private val DAY_IN_VERSION_1 = listOf(
     "INSERT INTO ai_call VALUES (1, 1797861660000, 'reading', 'model', 1, 2, 3, 4, 5)"
 )
 
-/** Writes the database that version 1 would have left in [file], from its schema file. */
-fun writeVersion1(file: File) {
-    val schema = JSONObject(File("schemas/app.ripple.data.RippleDatabase/1.json").readText()).getJSONObject("database")
+/** What an import from old Ripple left in version 4, whose old names and numbers are in `reading`. Made up. */
+private val IMPORTED_IN_VERSION_4 = listOf(
+    // A meal that waits to be read, renamed by the user.
+    importedEntry(1, "pending", "rice for lunch"),
+    importedReading(1, """{"oldId":"1"}""", current = true, "Rice bowl"),
+    "INSERT INTO meal VALUES (1, 'Rice bowl', 0, NULL, '[]')",
+    "INSERT INTO entry_edit (entry_id, at, type, payload) VALUES (1, 1797861600000, 'rename', '{\"name\":\"Rice bowl\"}')",
+    // A meal the AI has read since.
+    importedEntry(2, "ready", "pasta"),
+    importedReading(2, """{"oldId":"2"}""", current = false, "Pasta"),
+    """INSERT INTO reading (entry_id, at, json, model, prompt_version, current, title)
+        VALUES (2, 1797861660000, '{}', 'model', 1, 1, 'Pasta with pesto')""",
+    "INSERT INTO meal VALUES (2, 'Pasta with pesto', 0, NULL, '[]')",
+    // A note, which had no name there.
+    importedEntry(3, "ready", "slept badly"),
+    importedReading(3, """{"oldId":"it''s \"x\""}""", current = false, ""),
+    // No food, and deleted here since.
+    importedEntry(4, "ready", "", deletedAt = 1797861600001),
+    importedReading(4, """{"oldId":"4"}""", current = true, "A cat"),
+    // Logged here.
+    importedEntry(5, "ready", "toast"),
+    """INSERT INTO reading (entry_id, at, json, model, prompt_version, current, title)
+        VALUES (5, 1797861660000, '{}', 'model', 1, 1, 'Toast')"""
+)
+
+private fun importedEntry(id: Int, status: String, text: String, deletedAt: Long? = null) =
+    """INSERT INTO entry (id, kind, created_at, occurred_at, utc_offset, time_tapped, status, deleted_at, text)
+        VALUES ($id, 'free', 1797861600000, 1797861600000, 3600, 1, '$status', $deletedAt, '$text')"""
+
+private fun importedReading(entryId: Int, json: String, current: Boolean, title: String) =
+    """INSERT INTO reading (entry_id, at, json, model, prompt_version, current, title)
+        VALUES ($entryId, 1797861600000, '$json', 'old-ripple', 0, ${if (current) 1 else 0}, '$title')"""
+
+fun writeVersion1(file: File) = write(file, 1, DAY_IN_VERSION_1)
+
+fun writeVersion4(file: File) = write(file, 4, IMPORTED_IN_VERSION_4)
+
+/** Writes the database that this version would have left in [file], from its schema file. */
+private fun write(file: File, version: Int, rows: List<String>) {
+    val schema = JSONObject(
+        File("schemas/app.ripple.data.RippleDatabase/$version.json").readText()
+    ).getJSONObject("database")
 
     // A table without indices has no list of them.
     fun list(from: JSONObject, name: String) =
@@ -44,7 +83,7 @@ fun writeVersion1(file: File) {
             database.execSQL(view.getString("createSql").replace("\${VIEW_NAME}", view.getString("viewName")))
         }
         list(schema, "setupQueries").forEach { database.execSQL(it as String) }
-        DAY_IN_VERSION_1.forEach(database::execSQL)
-        database.version = 1
+        rows.forEach(database::execSQL)
+        database.version = version
     }
 }
