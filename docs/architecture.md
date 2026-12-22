@@ -155,6 +155,7 @@ app/src/main/kotlin/app/ripple/
         ReadingTables.kt  Readings.kt   what the AI read: its rows; what waits to be read, storing a reply
         AiCalls.kt                      the cost log
         Photos.kt                       the photo files
+        WholeRecord.kt                  the database as one file, for `backup`
 
 app/schemas/                            the schema of each database version, written by the build
 

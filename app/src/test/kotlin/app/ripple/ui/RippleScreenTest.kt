@@ -312,6 +312,45 @@ class RippleScreenTest {
         Unit
     }
 
+    @Test
+    fun `restoring says what it would bring, and asks first`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("One zip with every entry and photo. Not exported yet.")
+
+        app.settings.lookInto { "no zip".byteInputStream() }
+        compose.waitForTruth {
+            ShadowToast.getTextOfLatestToast() ==
+                "That could not be used. Is it a whole Ripple export, and is there room for it?"
+        }
+
+        val zip = app.someExport()
+        app.settings.lookInto { zip.inputStream() }
+        compose.waitFor(hasText("The export holds 1 entry, logged on Monday 21 Dec.", substring = true))
+        captureScreenRoboImage("build/outputs/roborazzi/restore-light.png")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForTruth { app.settings.moving == null }
+        assertEquals(0, app.restarts)
+
+        app.settings.lookInto { zip.inputStream() }
+        compose.waitFor("Replace")
+        compose.onNodeWithText("Replace").performClick()
+        compose.waitForTruth { app.restarts == 1 }
+    }
+
+    @Test
+    fun `an export that fails is said and cleared away`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        var cleared = false
+        app.settings.export(open = { null }, onFailed = { cleared = true })
+        compose.waitForTruth {
+            ShadowToast.getTextOfLatestToast() == "That could not be exported. Is there room for it?"
+        }
+        compose.waitForTruth { cleared }
+        compose.waitFor("One zip with every entry and photo. Not exported yet.")
+    }
+
     /** Made up. */
     private suspend fun fillTheDay() {
         val morning = app.now.withHour(8).withMinute(10)

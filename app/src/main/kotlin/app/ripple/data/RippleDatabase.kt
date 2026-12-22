@@ -5,6 +5,7 @@ import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import java.io.File
 
 /** The one database. Only this package sees Room; everything above it gets `core` types. */
 @Database(
@@ -14,7 +15,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
         AiCallRow::class
     ],
     views = [EntryNow::class],
-    version = 1
+    version = RippleDatabase.VERSION
 )
 abstract class RippleDatabase : RoomDatabase() {
     internal abstract fun entryDao(): EntryDao
@@ -24,8 +25,17 @@ abstract class RippleDatabase : RoomDatabase() {
     internal abstract fun aiCallDao(): AiCallDao
 
     companion object {
-        fun open(context: Context): RippleDatabase = Room.databaseBuilder<RippleDatabase>(context, "ripple.db")
-            .setDriver(AndroidSQLiteDriver())
-            .build()
+        internal const val VERSION = 1
+
+        /** Where the app keeps its database. */
+        fun file(context: Context): File = context.getDatabasePath("ripple.db")
+
+        fun open(context: Context, file: File = file(context)): RippleDatabase =
+            Room.databaseBuilder<RippleDatabase>(context, file.path)
+                .setDriver(AndroidSQLiteDriver())
+                // Keeps everything in the one file, which an export can then copy. Room's usual mode is faster with
+                // many writes at once, but leaves the latest ones in a second file.
+                .setJournalMode(JournalMode.TRUNCATE)
+                .build()
     }
 }

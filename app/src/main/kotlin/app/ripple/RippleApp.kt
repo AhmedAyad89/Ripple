@@ -14,4 +14,9 @@ class RippleApp :
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
+    override fun onCreate() {
+        finishRestore(this)
+        super.onCreate()
+    }
 }

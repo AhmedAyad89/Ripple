@@ -122,6 +122,8 @@ internal data class WholeEntry(
     @Relation(parentColumns = ["id"], entityColumns = ["entry_id"]) val symptoms: List<SymptomRow>
 )
 
+internal data class SummaryRow(val entries: Int, val latest: Long?)
+
 @Dao
 internal interface EntryDao {
     @Insert
@@ -163,4 +165,11 @@ internal interface EntryDao {
 
     @Query("SELECT bristol_form FROM entry_now WHERE kind = 'bowel' ORDER BY occurred_at DESC LIMIT :count")
     suspend fun lastBristolForms(count: Int): List<Int>
+
+    /** Those of deleted entries too, since the record keeps them. */
+    @Query("SELECT path FROM entry_photo")
+    suspend fun photoNames(): List<String>
+
+    @Query("SELECT COUNT(*) AS entries, MAX(created_at) AS latest FROM entry_now")
+    suspend fun summary(): SummaryRow
 }
