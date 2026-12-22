@@ -1,0 +1,78 @@
+package app.ripple.ui.overview
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.ripple.R
+import app.ripple.core.Axis
+import app.ripple.core.DayLevel
+import app.ripple.core.Level
+import app.ripple.ui.entry.label
+import app.ripple.ui.parts.LevelMark
+import app.ripple.ui.parts.RippleCard
+
+/** How one day went. */
+@Composable
+fun LevelsCard(levels: Map<Axis, DayLevel>) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    RippleCard {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp)) {
+            Axis.entries.forEach { axis ->
+                val level = levels[axis]
+                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text(stringResource(axis.label), color = colors.onSurfaceVariant, style = type.bodySmall)
+                    Row(Modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+                        LevelMark(level, size = 11.dp)
+                        Text(stringResource(level?.level?.label ?: R.string.level_unknown), style = type.labelLarge)
+                    }
+                }
+            }
+        }
+        if (levels.values.any { !it.isTapped }) {
+            Text(
+                stringResource(R.string.dashed_is_a_guess),
+                Modifier.padding(top = 6.dp),
+                color = colors.onSurfaceVariant,
+                style = type.bodySmall
+            )
+        }
+    }
+}
+
+/** What the marks mean. */
+@Composable
+fun LevelLegend() = FlowRow(
+    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    Arrangement.spacedBy(12.dp)
+) {
+    (Level.entries + null).forEach { level ->
+        Row(Modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+            LevelMark(level?.let { DayLevel(it, isTapped = true) })
+            Text(
+                stringResource(level?.label ?: R.string.level_unknown),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** For a screen reader, which can't see whether it is a guess. */
+@Composable
+fun DayLevel.inWords(axis: Axis): String = stringResource(
+    if (isTapped) R.string.level_tapped else R.string.level_guessed,
+    stringResource(axis.label).lowercase(),
+    stringResource(level.label).lowercase()
+)

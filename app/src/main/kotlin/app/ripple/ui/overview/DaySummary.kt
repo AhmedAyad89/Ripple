@@ -2,6 +2,7 @@ package app.ripple.ui.overview
 
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
+import app.ripple.core.DayLevel
 import app.ripple.core.Entry
 import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseDay
@@ -13,7 +14,7 @@ import app.ripple.core.Severity
 import java.time.Duration
 import java.time.OffsetDateTime
 
-/** What Overview draws of a day. Nothing in it is a judgement: a day without anything is only a gap. */
+/** What Overview draws of a day. One without anything is only a gap. */
 data class DaySummary(
     val day: RippleDay,
     /** How many entries the user logged, read or not. */
@@ -26,7 +27,9 @@ data class DaySummary(
     val movements: List<Moment<BristolForm>>,
     val sleep: List<HealthEvent>,
     val workouts: List<HealthEvent>,
-    val glucose: GlucoseDay? = null
+    val glucose: GlucoseDay? = null,
+    /** Only those that are known. */
+    val levels: Map<Axis, DayLevel> = emptyMap()
 )
 
 /** Something at an [hour] of its day, counted from midnight, so that 01:30 the night after is 25.5. */
@@ -53,12 +56,14 @@ fun summarize(
     last: RippleDay,
     entries: List<Entry>,
     recorded: List<HealthEvent>,
-    glucose: Map<RippleDay, GlucoseDay> = emptyMap()
+    glucose: Map<RippleDay, GlucoseDay> = emptyMap(),
+    levels: Map<RippleDay, Map<Axis, DayLevel>> = emptyMap()
 ): List<DaySummary> {
     val entriesOf = entries.groupBy { it.day }
     val recordedOf = recorded.groupBy { it.day }
     return generateSequence(first) { it + 1 }.takeWhile { it <= last }.map { day ->
-        summarize(day, entriesOf[day].orEmpty(), recordedOf[day].orEmpty()).copy(glucose = glucose[day])
+        summarize(day, entriesOf[day].orEmpty(), recordedOf[day].orEmpty())
+            .copy(glucose = glucose[day], levels = levels[day].orEmpty())
     }.toList()
 }
 

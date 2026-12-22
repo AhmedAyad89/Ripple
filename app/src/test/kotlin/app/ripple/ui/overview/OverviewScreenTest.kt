@@ -19,10 +19,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
+import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
+import app.ripple.core.Level
 import app.ripple.imports.night
 import app.ripple.imports.workout
 import app.ripple.ui.SOUP_REPLY
@@ -139,6 +141,7 @@ class OverviewScreenTest {
         )
         app.reader.catchUp()
         app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), at("15T09:00"))
+        app.entries.save(EntryKind.DayTap(Axis.Energy, Level.Fine), at("15T21:00"))
         app.entries.save(EntryKind.Free("rice, not read yet"), at("16T13:00"))
         app.health.keep(
             listOf(
@@ -150,7 +153,8 @@ class OverviewScreenTest {
         compose.openOverview("Week")
         compose.waitFor(
             hasContentDescription(
-                "Tuesday 15 Dec, 3 entries, Slept 7 h 30, 1 meal, 2 symptoms, 1 bowel movement, 1 workout"
+                "Tuesday 15 Dec, gut perhaps meh, energy fine, 4 entries, Slept 7 h 30, 1 meal, 2 symptoms, " +
+                    "1 bowel movement, 1 workout"
             )
         )
         compose.onNodeWithContentDescription("Wednesday 16 Dec, 1 entry").assertExists()
@@ -163,6 +167,23 @@ class OverviewScreenTest {
             val heading = compose.onNode(isHeading() and hasText(title) and hasText(note, substring = true))
             assertTrue(title, heading.getUnclippedBoundsInRoot().left < columns)
         }
+    }
+
+    @Test
+    fun `a day has a level for each axis, which follows what is logged`() = runBlocking {
+        app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), app.now)
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor(hasText("Gut") and hasText("Fine"))
+        compose.onNodeWithText("dashed = a guess").assertExists()
+        for (axis in listOf("Overall", "Sleep", "Energy")) {
+            compose.onNode(hasText(axis) and hasText("Unknown")).assertExists()
+        }
+
+        app.entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), app.now)
+        compose.waitFor(hasText("Gut") and hasText("Bad"))
+        compose.onNodeWithText("dashed = a guess").assertDoesNotExist()
     }
 
     @Test
