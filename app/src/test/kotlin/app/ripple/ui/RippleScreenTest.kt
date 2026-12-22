@@ -509,11 +509,11 @@ class RippleScreenTest {
         compose.waitFor(week)
         compose.onNodeWithText("Month").performClick()
         compose.waitFor(month)
-        symptoms("gut")
+        symptoms("energy")
         compose.waitFor(month + note)
         compose.onNodeWithText("Week").performClick()
         compose.waitFor(week)
-        symptoms("gut", "gut", "gut")
+        symptoms("gut", "gut", "gut", "gut")
         compose.waitForTruth { app.overview.shown.value?.days?.maxOf { it.gut.size } == 5 }
         compose.waitFor(week)
         symptoms("gut")

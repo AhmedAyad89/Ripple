@@ -56,25 +56,28 @@ In this order: about 20 minutes, a look the next morning, and an hour's wait if 
 anything that is not as described.
 
 1. **Publish old Ripple's update.** Signed in to GitHub, open [the prepared
-   release](https://github.com/AhmedAyad89/glucolens/releases/new?tag=v0.4.0&target=main&title=v0.4.0) and tap "Publish
-   release". Its APK appears some minutes later; go on meanwhile.
-2. **Make a safety copy.** In Ripple's Settings tap "Export everything", and note how big the zip is; the phone's Files
-   app shows it. Then install the [newest Ripple](https://github.com/AhmedAyad89/Ripple/releases/latest), v0.1.62 or
-   later, over the one you have. Don't import with an earlier one.
-3. **Dictate** a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the phone beep
-   at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word. Dictate again,
-   press the power button and unlock: the green microphone dot must be gone, and the words still there.
-4. **Connect Garmin.** In Garmin Connect, turn on sharing with Health Connect. In Ripple's Settings tap Garmin and allow
-   everything, past data and background access too. After a minute or so the row says when it last read.
-5. **Compare.** Overview shows last night's sleep and the recent workouts, with the times Garmin Connect shows. Tap a day
-   in the week, go back, and slide a finger across the month: is a day easy to hit?
-6. **Export again, before the next step.** Is the zip more than about 10 MB bigger? Then heart rate needs a smaller form.
-7. **Move the old record over.** Install `Ripple-0.4.0.apk` from [old Ripple's
-   releases](https://github.com/AhmedAyad89/glucolens/releases) over the old app. If Android refuses, **don't uninstall
-   it**: that deletes the old record. In old Ripple's settings tap "Export for new Ripple", then in the new one "Import
-   from old Ripple". Are the old meals and nights in Overview, with their photos? Keep that zip.
+   release](https://github.com/AhmedAyad89/glucolens/releases/new?tag=v0.4.0&target=main&title=v0.4.0) and tap
+   "Publish release". Its APK appears some minutes later; go on meanwhile.
+2. **Make a safety copy.** In Ripple's Settings tap "Export everything", and note how big the zip is; the phone's
+   Files app shows it. Then install the [newest Ripple](https://github.com/AhmedAyad89/Ripple/releases/latest),
+   v0.1.62 or later, over the one you have. Don't import with an earlier one.
+3. **Dictate** a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the phone
+   beep at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word. Dictate
+   again, press the power button and unlock: the green microphone dot must be gone, and the words still there.
+4. **Connect Garmin.** In Garmin Connect, turn on sharing with Health Connect. In Ripple's Settings tap Garmin and
+   allow everything, past data and background access too. After a minute or so the row says when it last read.
+5. **Compare.** Overview shows last night's sleep and the recent workouts, with the times Garmin Connect shows. Tap a
+   day in the week, go back, tap "Month" and slide a finger across the chart: is a day easy to hit?
+6. **Export again, before the next step.** Is the zip more than about 10 MB bigger? Then heart rate needs a smaller
+   form.
+7. **Move the old record over**, before 20 January 2027: meals older than 2 months come over without ingredients.
+   Install `Ripple-0.4.0.apk` from [old Ripple's releases](https://github.com/AhmedAyad89/glucolens/releases) over the
+   old app. If Android refuses, **don't uninstall it**: that deletes the old record. In old Ripple's settings tap
+   "Export for new Ripple", then in the new one "Import from old Ripple". Are the old meals and nights in Overview,
+   with their photos? Keep that zip.
 8. **Glucose, only if a sensor is worn.** Switch on "Glucose sensor" in Ripple's Settings. In Juggluco tick app.ripple
    under Settings, Exchange data, Glucodata broadcast. Close Ripple for an hour: does Overview's day have that hour?
+   If there are many gaps, Claude looks again at how to fetch missed readings.
 9. **Next morning.** How long after waking does the night appear? In Health Connect, does Garmin Connect write "Heart
    rate variability"? If not, there is no HRV to show.
 
