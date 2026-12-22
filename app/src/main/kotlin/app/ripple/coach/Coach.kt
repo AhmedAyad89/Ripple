@@ -11,6 +11,7 @@ import app.ripple.data.Messages
 import app.ripple.data.Notebook
 import app.ripple.data.RecordCopy
 import app.ripple.data.Records
+import app.ripple.data.Trials
 import app.ripple.data.Work
 import java.time.Clock
 import java.time.OffsetDateTime
@@ -32,6 +33,7 @@ class Coach(
     private val records: Records,
     private val entries: Entries,
     private val notebook: Notebook,
+    private val trials: Trials,
     private val sharing: GlucoseSharing,
     private val clock: Clock
 ) {
@@ -67,21 +69,25 @@ class Coach(
         val notes = notebook.all.first()
         // Counted before it begins, since Android may stop it at any time.
         messages.countTry(waiting)
-        var hasBegun = false
         val reply = RecordCopy.of(record).use { copy ->
             val said = (before + waiting).filter { it.by == Message.By.User }
-            val tools = Tools(record, copy, entries, said, NoteTools(notebook, notes, record.today))
+            val noteTools = NoteTools(notebook, notes, record.today)
+            val trialTools = TrialTools(trials, noteTools, record.today)
+            val tools = Tools(record, copy, entries, said, noteTools, trialTools)
             val request = TalkRequest(
                 purpose = CallPurpose.Conversation,
                 instructions = listOf(INSTRUCTIONS),
                 turns = turns.map { TalkRequest.Turn(it.by == Message.By.User, it.asSent()) },
-                note = stateOf(record, now) + "\n\n" + notebookInWords(notes),
+                note = listOf(
+                    stateOf(record, now),
+                    trialsInWords(trials.all.first(), notes.associate { it.id.value to it.title }, record.today),
+                    notebookInWords(notes)
+                ).joinToString("\n\n"),
                 tools = tools.all,
                 searches = SEARCHES,
                 steps = STEPS
             )
             claude.talk(request) { call ->
-                hasBegun = true
                 _doing.value = Doing.LookingAtRecord
                 tools.use(call).also { _doing.value = Doing.Thinking }
             } to tools.work
@@ -105,14 +111,14 @@ class Coach(
 
             ClaudeReply.Offline -> {
                 // Without a connection it may wait for as long as it takes.
-                if (!hasBegun) messages.countTry(waiting, by = -1)
+                messages.countTry(waiting, by = -1)
                 AnswerOutcome.Offline
             }
 
             ClaudeReply.Busy -> AnswerOutcome.Busy
 
             ClaudeReply.KeyTrouble -> {
-                if (!hasBegun) messages.countTry(waiting, by = -1)
+                messages.countTry(waiting, by = -1)
                 AnswerOutcome.KeyTrouble
             }
         }

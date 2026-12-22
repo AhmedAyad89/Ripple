@@ -43,14 +43,17 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         }
     }
 
-    override suspend fun talk(request: TalkRequest, use: suspend (ToolCall) -> ToolResult): ClaudeReply<Said> =
-        answer(TALKING_TIME) { client, key ->
-            var model = MODEL
+    override suspend fun talk(request: TalkRequest, use: suspend (ToolCall) -> ToolResult): ClaudeReply<Said> {
+        var model: String? = null
+        val reply = answer(TALKING_TIME) { client, key ->
             val said = converse(request, use) { params ->
                 client.send(params, request.purpose, key).also { model = it.model().asString() }
             }
-            if (said == null) ClaudeReply.Unusable else ClaudeReply.Ok(said, model)
+            if (said == null) ClaudeReply.Unusable else ClaudeReply.Ok(said, model ?: MODEL)
         }
+        // Once a part was paid for, losing the connection is no longer something to try again without end.
+        return if (reply == ClaudeReply.Offline && model != null) ClaudeReply.Busy else reply
+    }
 
     private suspend fun <T> answer(
         time: Duration,

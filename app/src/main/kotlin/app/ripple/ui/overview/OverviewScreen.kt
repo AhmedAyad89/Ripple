@@ -180,6 +180,14 @@ private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Uni
     // The taps have their own place here, as on Today.
     val logged = shown.entries.filterNot { it.kind is EntryKind.DayTap }
     // Garmin alone doesn't make it a logged day.
+    if (shown.trials.isNotEmpty()) {
+        Text(
+            shown.trials.map { stringResource(R.string.trial_day, it.what, it.dayNumber(day.day)) }.joinToString("\n"),
+            Modifier.padding(horizontal = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
     if (shown.entries.isEmpty()) NothingLogged()
     AllLevels(
         stringResource(if (day.day == shown.today) R.string.how_was_today else R.string.how_was_this_day),

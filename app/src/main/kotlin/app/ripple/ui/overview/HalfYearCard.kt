@@ -27,6 +27,7 @@ import app.ripple.core.Axis
 import app.ripple.core.DayLevel
 import app.ripple.core.Level
 import app.ripple.core.RippleDay
+import app.ripple.data.Trial
 import app.ripple.ui.LevelColors
 import app.ripple.ui.LocalLevelColors
 import app.ripple.ui.hoursAndMinutes
@@ -53,6 +54,7 @@ fun HalfYearCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) 
         Box {
             Column {
                 Months(shown.days)
+                TrialLanes(shown)
                 HowWeeksWent(weeks)
                 LevelLegend(Modifier.padding(top = 6.dp), Blocks) { level ->
                     val colors = LocalLevelColors.current
@@ -68,7 +70,7 @@ fun HalfYearCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) 
                 picked,
                 canMark = true,
                 onPick,
-                inWords = { weeks[it].inWords(shown.today) },
+                inWords = { weeks[it].inWords(shown.today, shown.trials) },
                 Modifier.matchParentSize().padding(start = LaneNames)
             )
         }
@@ -204,7 +206,7 @@ private fun List<DaySummary>.trained() = sumOf { it.trained }
 
 /** For a screen reader: "Week of 14 – 20 Dec, gut 4 fine, 2 meh, 1 unknown, 3 of them guesses, …". */
 @Composable
-private fun List<DaySummary>.inWords(today: RippleDay): String {
+private fun List<DaySummary>.inWords(today: RippleDay, trials: List<Trial>): String {
     val first = first().day
     val sessions = sumOf { it.workouts.size }
     val known = listOfNotNull(
@@ -220,7 +222,8 @@ private fun List<DaySummary>.inWords(today: RippleDay): String {
             "${stringResource(axis.label).lowercase()} ${(parts + listOfNotNull(guessed)).joinToString()}"
         }.toTypedArray(),
         meanSleep()?.let { stringResource(R.string.slept_average, it.hoursAndMinutes()) },
-        if (sessions == 0) null else pluralStringResource(R.plurals.workouts, sessions, sessions)
+        if (sessions == 0) null else pluralStringResource(R.plurals.workouts, sessions, sessions),
+        *trials.namesOn(first, last().day, today)
     ).ifEmpty { listOf(stringResource(R.string.nothing_known)) }
     return (listOf(stringResource(R.string.week_of, spanOf(first, first + 6, today))) + known).joinToString()
 }

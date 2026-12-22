@@ -11,6 +11,8 @@ import app.ripple.core.RippleDay
 import app.ripple.data.Message
 import app.ripple.data.Note
 import app.ripple.data.Notebook
+import app.ripple.data.Trial
+import app.ripple.data.Trials
 import app.ripple.data.Version
 import app.ripple.ui.finish
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,10 +26,28 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class NotebookViewModel @Inject constructor(private val notebook: Notebook, private val clock: Clock) : ViewModel() {
+class NotebookViewModel @Inject constructor(
+    private val notebook: Notebook,
+    private val tried: Trials,
+    private val clock: Clock
+) : ViewModel() {
     /** Null until they are loaded. */
     val notes: StateFlow<List<Note>?> =
         notebook.all.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Null until they are loaded. The one that began last comes first. */
+    val trials: StateFlow<List<Trial>?> =
+        tried.all.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Ends it today, or has it never begin if it was still to come. */
+    fun end(trial: Trial) = change { tried.end(trial, today()) }
+
+    /** Takes the end back. */
+    fun goOn(trial: Trial) = change { tried.change(trial.copy(last = null)) }
+
+    private fun change(job: suspend () -> Unit) {
+        viewModelScope.launch { if (!finish(job)) problem = R.string.not_saved }
+    }
 
     fun history(id: Note.Id): Flow<List<Version>> = notebook.history(id)
 

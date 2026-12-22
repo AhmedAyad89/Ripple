@@ -11,6 +11,8 @@ import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
+import app.ripple.data.Trial
+import app.ripple.data.Trials
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.DayOfWeek
@@ -47,6 +49,8 @@ data class Shown(
     val usualSleep: Map<RippleDay, Duration>,
     /** Every reading, for a single day. For more, each day's [DaySummary.glucose] has to do. */
     val readings: List<GlucoseReading>,
+    /** Those that ran on one of the days, the first to begin first. */
+    val trials: List<Trial>,
     /** The day or week was picked in a longer span, which back returns to. */
     val canGoBack: Boolean
 )
@@ -58,6 +62,7 @@ class OverviewViewModel @Inject constructor(
     private val health: HealthEvents,
     private val glucose: Glucose,
     private val levels: Days,
+    private val trials: Trials,
     private val clock: Clock
 ) : ViewModel() {
     /** The [day] is in the week or month that is shown, wherever in it. */
@@ -94,10 +99,13 @@ class OverviewViewModel @Inject constructor(
                 recorded,
                 usualSleep = emptyMap(),
                 readings,
+                trials = emptyList(),
                 canGoBack = place.cameFrom != null
             )
         }.combine(nights) { shown, nights ->
             shown.copy(usualSleep = usualSleep(nights, shown.days.map { it.day }))
+        }.combine(trials.all) { shown, trials ->
+            shown.copy(trials = trials.filter { it.isIn(first, last, place.today) }.reversed())
         }.flowOn(Dispatchers.Default)
     }
 

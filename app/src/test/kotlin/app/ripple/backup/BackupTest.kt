@@ -28,6 +28,7 @@ import app.ripple.data.RecordSummary
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.TokenUse
+import app.ripple.data.Trials
 import app.ripple.data.Work
 import app.ripple.data.writeVersion1
 import app.ripple.data.writeVersion4
@@ -266,7 +267,8 @@ class BackupTest {
         val messages = Messages(database, clock, wake = {})
         messages.say("How was it?")
         messages.answer(messages.last(1), "Fine.", Work(searches = listOf("soup"), logged = listOf(1)))
-        Notebook(database, clock).start("Onions", "Fine so far.", Message.By.Coach)
+        val note = Notebook(database, clock).start("Onions", "Fine so far.", Message.By.Coach)!!
+        Trials(database).start("Onions back", RippleDay.of(now), until = null, note)
         val days = Days(database)
         days.keep(buildDays(days.evidence.first()))
     }

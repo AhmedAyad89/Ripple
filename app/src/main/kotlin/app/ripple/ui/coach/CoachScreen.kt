@@ -66,6 +66,7 @@ fun CoachScreen(
     onOpenNote: (Note.Id) -> Unit
 ) {
     val messages by model.all.collectAsStateWithLifecycle()
+    val trials by notebook.trials.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
     SayOnce(model.problem, model::problemShown)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
@@ -79,6 +80,18 @@ fun CoachScreen(
         if (model.showsNotebook) {
             NotebookList(notebook, model.today(), onOpenNote)
             return@Column
+        }
+        val running = trials.orEmpty().filter { it.isRunning(model.today()) }
+        if (running.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                running.forEach { trial ->
+                    ActionChip(
+                        stringResource(R.string.trial_day, trial.what, trial.dayNumber(model.today())),
+                        onClick = { onOpenNote(trial.note) },
+                        icon = R.drawable.ic_trial
+                    )
+                }
+            }
         }
         val all = messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -177,6 +190,13 @@ private fun FromCoach(message: Message, onOpen: (EntryId) -> Unit, onOpenNote: (
         Markdown(message.text, style = MaterialTheme.typography.titleMedium)
         message.work.entries.forEach {
             ActionChip(stringResource(R.string.coach_logged), onClick = { onOpen(it) }, icon = R.drawable.ic_check)
+        }
+        message.work.trials.forEach {
+            ActionChip(
+                stringResource(if (it.isNew) R.string.coach_trial_started else R.string.coach_trial_changed, it.what),
+                onClick = { onOpenNote(Note.Id(it.note)) },
+                icon = R.drawable.ic_trial
+            )
         }
         message.work.notes.forEach {
             ActionChip(
