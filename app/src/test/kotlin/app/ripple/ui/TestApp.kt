@@ -66,7 +66,7 @@ class TestApp {
 
     val today by lazy { TodayViewModel(entries, photos, clock, unread, saved) }
     private val overview by lazy { OverviewViewModel(entries, clock, unread) }
-    private val entry by lazy { EntryViewModel(entries, photos, clock, unread) }
+    private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {
         val preferences = context.getSharedPreferences("backup", Context.MODE_PRIVATE)

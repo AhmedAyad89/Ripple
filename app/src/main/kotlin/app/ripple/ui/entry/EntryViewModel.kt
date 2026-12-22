@@ -7,6 +7,8 @@ import androidx.compose.foundation.text.input.insert
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ripple.R
@@ -30,7 +32,8 @@ class EntryViewModel @Inject constructor(
     private val entries: Entries,
     private val photos: Photos,
     private val clock: Clock,
-    val unread: Flow<@JvmSuppressWildcards Unread>
+    val unread: Flow<@JvmSuppressWildcards Unread>,
+    private val saved: SavedStateHandle
 ) : ViewModel() {
     fun watch(id: EntryId): Flow<Entry?> = entries.watch(id)
 
@@ -40,8 +43,16 @@ class EntryViewModel @Inject constructor(
 
     fun correct(id: EntryId, change: Change) = write { entries.correct(id, change) }
 
-    /** A detail that is being written. It is kept until it is added, also when the entry is closed meanwhile. */
-    fun detail(id: EntryId): TextFieldState = details.getOrPut(id) { TextFieldState() }
+    /**
+     * A detail that is being written. It is kept until it is added, also when the entry is closed meanwhile, and outside
+     * this process too, since speaking opens another app, which can end it.
+     */
+    fun detail(id: EntryId): TextFieldState = details.getOrPut(id) {
+        val key = "detail-${id.value}"
+        TextFieldState(saved[key] ?: "").also { text ->
+            viewModelScope.launch { snapshotFlow { text.text.toString() }.collect { saved[key] = it } }
+        }
+    }
 
     private val details = mutableMapOf<EntryId, TextFieldState>()
 

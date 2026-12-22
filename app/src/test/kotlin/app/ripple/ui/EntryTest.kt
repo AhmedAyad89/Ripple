@@ -25,6 +25,7 @@ import app.ripple.core.EntryKind
 import app.ripple.core.Portion
 import app.ripple.core.ReadingStatus
 import app.ripple.core.TimeFrom
+import app.ripple.ui.entry.EntryViewModel
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
@@ -191,6 +192,9 @@ class EntryTest {
         compose.waitForIdle()
         compose.onNode(hasText("lentil soup", substring = true)).performClick()
         compose.waitFor("I only watched")
+
+        val afterAndroidEndedTheApp = EntryViewModel(app.entries, app.photos, app.clock, app.unread, app.saved)
+        assertEquals("I only watched", afterAndroidEndedTheApp.detail(entry().id).text.toString())
     }
 
     @Test
