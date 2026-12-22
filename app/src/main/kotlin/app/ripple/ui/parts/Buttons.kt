@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The one thing a card or sheet is for, such as Save. */
@@ -35,8 +36,8 @@ fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
 
 /** A quieter action, in words only. */
 @Composable
-fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick, modifier) { Text(label, style = MaterialTheme.typography.labelLarge) }
+fun QuietButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TextButton(onClick, modifier, enabled) { Text(label, style = MaterialTheme.typography.labelLarge) }
 }
 
 /** An action drawn as an icon. [description] is what a screen reader says. */
@@ -47,13 +48,15 @@ fun IconAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    iconSize: Dp = 20.dp,
     shape: Shape = MaterialTheme.shapes.small,
     color: Color = Color.Transparent,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
-    Surface(onClick, modifier.size(40.dp), enabled, shape, color, contentColor) {
+    val ink = if (enabled) contentColor else contentColor.copy(alpha = 0.3f)
+    Surface(onClick, modifier.size(40.dp), enabled, shape, color, ink) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), description, Modifier.size(20.dp))
+            Icon(painterResource(icon), description, Modifier.size(iconSize))
         }
     }
 }

@@ -35,7 +35,7 @@ internal fun Change.toRow(entryId: Long, at: Long): EntryEditRow {
         is Change.Time -> TIME to Payload()
         is Change.Rename -> RENAME to Payload(name = name)
         is Change.SetEatenOut -> EATEN_OUT to Payload(eatenOut = eatenOut)
-        is Change.SetPortion -> PORTION to Payload(portion = portion.stored)
+        is Change.SetPortion -> PORTION to Payload(portion = portion?.stored)
         is Change.RemoveIngredient -> REMOVE_INGREDIENT to Payload(name = name, food = food.value)
         is Change.HasIngredient -> HAS_INGREDIENT to Payload(name = name, food = food.value)
     }
@@ -57,7 +57,7 @@ internal fun EntryEditRow.toCorrection(): Correction {
         TIME -> Change.Time(timeOf(checkNotNull(occurredAt), checkNotNull(utcOffset)))
         RENAME -> Change.Rename(checkNotNull(payload.name))
         EATEN_OUT -> Change.SetEatenOut(checkNotNull(payload.eatenOut))
-        PORTION -> Change.SetPortion(fromStored<Portion>(checkNotNull(payload.portion)))
+        PORTION -> Change.SetPortion(payload.portion?.let { fromStored<Portion>(it) })
         REMOVE_INGREDIENT -> Change.RemoveIngredient(checkNotNull(payload.name), foodOf(payload))
         HAS_INGREDIENT -> Change.HasIngredient(checkNotNull(payload.name), foodOf(payload))
         else -> error("Unknown type of correction: $type")

@@ -3,7 +3,6 @@ package app.ripple.ui.today
 import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,17 +18,22 @@ import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
 import app.ripple.core.Level
+import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
 import app.ripple.data.Entries
 import app.ripple.data.Photos
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.finish
+import app.ripple.ui.parts.addWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.time.Clock
 import java.time.OffsetDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -65,6 +69,14 @@ class TodayViewModel @Inject constructor(
     }
 
     val unread: StateFlow<Unread> = unread.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Unread.Soon)
+
+    /** A meal that was just saved and read, to be looked over while it is fresh. */
+    var checking by mutableStateOf<EntryId?>(null)
+        private set
+    private var waiting: Job? = null
+
+    /** The cursor is in the input. */
+    var writing by mutableStateOf(false)
 
     // What is being written. It is kept outside this process too, since opening the camera can end it.
 
@@ -103,10 +115,7 @@ class TodayViewModel @Inject constructor(
     }
 
     /** Adds words that were spoken to the ones already there. */
-    fun addWords(words: String) {
-        val before = text.text.trimEnd()
-        text.setTextAndPlaceCursorAtEnd(if (before.isEmpty()) words else "$before $words")
-    }
+    fun addWords(words: String) = text.addWords(words)
 
     fun pickTime(time: OffsetDateTime?) {
         this.time = time
@@ -140,21 +149,42 @@ class TodayViewModel @Inject constructor(
         val words = text.text.toString()
         val names = photoNames
         val at = time
+        val id = CompletableDeferred<EntryId>()
         saving = true
-        whileBusy(onEnd = { saving = false }) {
-            entries.save(EntryKind.Free(words.trim(), names), at ?: now(), timeTapped = at != null)
-            val more = text.text.toString()
-            if (more ==
-                words
-            ) {
-                text.clearText()
-            } else {
-                text.setTextAndPlaceCursorAtEnd(more.removePrefix(words).trimStart())
-            }
+        checkWhenRead(id)
+        whileBusy(onEnd = {
+            saving = false
+            // Nothing to wait for if it was not saved.
+            id.cancel()
+        }) {
+            id.complete(entries.save(EntryKind.Free(words.trim(), names), at ?: now(), timeTapped = at != null))
+            val more = text.text.toString().removePrefix(words).trimStart()
+            text.clearText()
+            text.addWords(more)
             setPhotos(photoNames - names.toSet())
             if (time == at) pickTime(null)
             refresh()
         }
+    }
+
+    /** Waits from the moment of saving, so that [stopWaiting] works before the entry has its [saved] id too. */
+    private fun checkWhenRead(saved: Deferred<EntryId>) {
+        waiting?.cancel()
+        waiting = viewModelScope.launch {
+            val id = saved.await()
+            val entry = entries.watch(id).first { it?.status != ReadingStatus.Pending }
+            val isMeal = entry?.status == ReadingStatus.Ready && entry.reading?.meal != null
+            if (isMeal && isEmpty && !writing) checking = id
+        }
+    }
+
+    /** The user moved on, so the last entry's reading should not interrupt. */
+    fun stopWaiting() {
+        waiting?.cancel()
+    }
+
+    fun doneChecking() {
+        checking = null
     }
 
     /** The form to start the sheet with. */

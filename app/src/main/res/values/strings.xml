@@ -35,6 +35,35 @@
     <string name="nothing_today">Nothing logged yet today.</string>
     <string name="nothing_today_detail">Log when something happens, or not at all. A day without entries simply stays unknown; it never counts as a good day.</string>
 
+    <!-- The check sheet and Entry detail -->
+    <string name="check_while_fresh">Saved · check while it’s fresh</string>
+    <string name="looks_right">Looks right</string>
+    <string name="already_saved">Already saved. You can change it later from the entry.</string>
+    <string name="rename">Rename</string>
+    <string name="name">Name</string>
+    <string name="ingredients">Ingredients</string>
+    <string name="add">Add</string>
+    <string name="add_ingredient">Add an ingredient</string>
+    <string name="maybe">maybe</string>
+    <string name="confirm_ingredient">Yes, %1$s was in it</string>
+    <string name="remove_ingredient">Remove %1$s</string>
+    <string name="put_back_ingredient">Put %1$s back</string>
+    <string name="left_out">%1$s left out, as you said.</string>
+    <string name="portion">Portion</string>
+    <string name="tags">Tags</string>
+    <string name="more_tags">+%1$d more</string>
+    <string name="symptoms">Symptoms and feelings</string>
+    <string name="your_words">Your words</string>
+    <string name="added_later">Added later</string>
+    <string name="understood">What Ripple understood</string>
+    <string name="understood_nothing">No food or symptom in this one.</string>
+    <string name="add_detail">Add a detail</string>
+    <string name="add_detail_hint">Such as “had a second bowl”</string>
+    <string name="delete_entry">Delete entry</string>
+    <string name="delete_entry_question">Delete this entry?</string>
+    <string name="delete_entry_detail">It disappears from every day, and you can’t bring it back.</string>
+    <string name="delete">Delete</string>
+
     <!-- Overview -->
     <string name="day_before">Day before</string>
     <string name="day_after">Day after</string>

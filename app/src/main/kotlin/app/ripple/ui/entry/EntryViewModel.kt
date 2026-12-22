@@ -1,0 +1,85 @@
+package app.ripple.ui.entry
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.insert
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.ripple.R
+import app.ripple.core.Change
+import app.ripple.core.Entry
+import app.ripple.core.EntryId
+import app.ripple.data.Entries
+import app.ripple.data.Photos
+import app.ripple.ui.finish
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import java.time.Clock
+import java.time.OffsetDateTime
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+
+/** What can be done to an entry once it is saved: the same on the check sheet and on Entry detail. */
+@HiltViewModel
+class EntryViewModel @Inject constructor(
+    private val entries: Entries,
+    private val photos: Photos,
+    private val clock: Clock,
+    val unread: Flow<@JvmSuppressWildcards Unread>
+) : ViewModel() {
+    fun watch(id: EntryId): Flow<Entry?> = entries.watch(id)
+
+    fun now(): OffsetDateTime = OffsetDateTime.now(clock)
+
+    fun photo(name: String): File = photos.file(name)
+
+    fun correct(id: EntryId, change: Change) = write { entries.correct(id, change) }
+
+    /** A detail that is being written. It is kept until it is added, also when the entry is closed meanwhile. */
+    fun detail(id: EntryId): TextFieldState = details.getOrPut(id) { TextFieldState() }
+
+    private val details = mutableMapOf<EntryId, TextFieldState>()
+
+    /** Corrects the entry with the [detail], if there is any. When that can't be saved, the words come back. */
+    fun addDetail(id: EntryId, onSaved: () -> Unit = {}) {
+        val text = detail(id)
+        val words = text.text.trim().toString()
+        if (words.isEmpty()) return onSaved()
+        // Cleared at once, so that a second tap can't send it twice.
+        text.clearText()
+        write(onFailed = { text.edit { insert(0, if (length > 0) "$words " else words) } }) {
+            entries.correct(id, Change.Words(words))
+            onSaved()
+        }
+    }
+
+    fun retry(id: EntryId) = write { entries.retry(id) }
+
+    fun delete(id: EntryId, onDeleted: () -> Unit) = write {
+        entries.delete(id)
+        onDeleted()
+    }
+
+    /** What went wrong just now, to be said once. */
+    @get:StringRes
+    var problem by mutableStateOf<Int?>(null)
+        private set
+
+    fun problemShown() {
+        problem = null
+    }
+
+    private fun write(onFailed: () -> Unit = {}, job: suspend () -> Unit) {
+        viewModelScope.launch {
+            if (!finish(job)) {
+                problem = R.string.not_saved
+                onFailed()
+            }
+        }
+    }
+}

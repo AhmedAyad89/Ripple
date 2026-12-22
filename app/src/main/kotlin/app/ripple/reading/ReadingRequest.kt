@@ -117,7 +117,7 @@ private fun describe(change: Change): String = when (change) {
     is Change.Time -> error("The time is not told as a correction")
     is Change.Rename -> "by tapping: the meal is called \"${change.name}\""
     is Change.SetEatenOut -> "by tapping: ${if (change.eatenOut) "eaten out" else "not eaten out"}"
-    is Change.SetPortion -> "by tapping: the portion was ${change.portion.name.lowercase()}"
+    is Change.SetPortion -> "by tapping: the portion was ${change.portion?.name?.lowercase() ?: "not known"}"
     is Change.RemoveIngredient -> "by tapping: \"${change.name}\" was not in it"
     is Change.HasIngredient -> "by tapping: \"${change.name}\" was in it"
 }

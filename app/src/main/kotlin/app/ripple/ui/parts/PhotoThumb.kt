@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
 fun PhotoThumb(file: File, description: String, modifier: Modifier = Modifier) {
     val photo by produceState<ImageBitmap?>(null, file) {
         value = withContext(Dispatchers.IO) {
-            // Kept photos are at most 1568 pixels long, so a quarter is plenty for a thumbnail.
-            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
+            // Kept photos are at most 1568 pixels long, so half is plenty for anything smaller than the screen.
+            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
         }
     }
     Box(modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {

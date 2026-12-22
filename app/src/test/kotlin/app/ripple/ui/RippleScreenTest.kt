@@ -38,7 +38,6 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.ByteArrayOutputStream
 import java.time.Duration
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -60,9 +59,6 @@ class RippleScreenTest {
     val compose = createComposeRule()
     private val app = TestApp()
 
-    @After
-    fun close() = app.close()
-
     @Test
     fun `words are saved at once and the row fills in when they are read`() = runBlocking {
         app.show(compose)
@@ -80,9 +76,12 @@ class RippleScreenTest {
         assertEquals(TimeFrom.Saved, app.logged().single().timeFrom)
         assertTrue("the draft is gone", app.today.isEmpty)
 
-        app.claude.answers(SOUP)
+        app.claude.answers(SOUP_REPLY)
         app.reader.catchUp()
-        compose.waitFor("Lentil soup, sourdough")
+        compose.waitFor("Looks right")
+        compose.onNodeWithText("Looks right").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Lentil soup, sourdough").assertExists()
         compose.onNodeWithText("Red lentils, Sourdough · eaten out").assertExists()
         compose.onNodeWithText("~13:05").assertExists()
         Unit
@@ -174,7 +173,7 @@ class RippleScreenTest {
         var cleared = 0
         app.today.addPhotos(
             listOf(
-                PhotoSource({ picture() }, onKept = { cleared++ }),
+                PhotoSource({ testPhoto() }, onKept = { cleared++ }),
                 PhotoSource({ throw SecurityException("No longer yours") }, onKept = { cleared++ })
             )
         )
@@ -198,7 +197,7 @@ class RippleScreenTest {
     @Test
     fun `what is added while an entry is being saved is kept for the next`() = runBlocking {
         app.show(compose)
-        app.today.addPhotos(listOf(PhotoSource({ picture() })))
+        app.today.addPhotos(listOf(PhotoSource({ testPhoto() })))
         compose.waitForTruth { app.today.canSave }
         val photo = app.today.photoNames.single()
         app.today.addWords("soup")
@@ -321,7 +320,7 @@ class RippleScreenTest {
         app.reader.catchUp()
         app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = true), morning.withHour(10))
         app.entries.save(EntryKind.Free("lentil soup and sourdough at the café, no garlic"), app.now.withHour(13))
-        app.claude.answers(SOUP)
+        app.claude.answers(SOUP_REPLY)
         app.reader.catchUp()
         app.entries.save(EntryKind.Free("Bloated since lunch"), app.now.withHour(15).withMinute(20))
         app.claude.answers(
@@ -334,23 +333,10 @@ class RippleScreenTest {
         app.entries.save(EntryKind.DayTap(Axis.Overall, Level.Meh), app.now)
     }
 
-    private fun picture() = ByteArrayOutputStream().also {
-        val bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.rgb(200, 120, 60))
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)
-    }.toByteArray().inputStream()
-
     private companion object {
         val isChosen = isSelected()
 
-        /** The chip, not the row of the same name, which can't be tapped yet. */
-        val isChip = hasClickAction()
-
-        const val SOUP = """{"title":"Soup","occurredAt":"2026-12-21T13:05",
-            "meal":{"name":"Lentil soup, sourdough","eatenOut":true,"portion":null,"ingredients":[
-              {"name":"Red lentils","food":"red lentil","tags":["Pulses (GOS)"],"maybe":false},
-              {"name":"Sourdough","food":"sourdough bread","tags":["Wheat and grains"],"maybe":false},
-              {"name":"Onion","food":"onion","tags":["Onion family"],"maybe":true}],"leftOut":["Garlic"]},
-            "symptoms":[]}"""
+        /** The chip, not the row of the same name, which also holds a time. */
+        val isChip = hasClickAction() and !hasText("15:42")
     }
 }

@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RippleTheme {
-                RippleScreen(hiltViewModel(), hiltViewModel(), hiltViewModel())
+                RippleScreen(hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel())
             }
         }
     }

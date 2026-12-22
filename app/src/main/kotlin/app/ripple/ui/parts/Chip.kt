@@ -21,14 +21,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** A small action: outlined, or green while [on]. Null when it is not something that can be on. */
+/**
+ * A small action: outlined, or green while [on]. Null when it is not something that can be on. A [guess] of the app's is
+ * dashed.
+ */
 @Composable
 fun ActionChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
-    on: Boolean? = null
+    on: Boolean? = null,
+    guess: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -37,9 +41,9 @@ fun ActionChip(
         shape = CircleShape,
         color = if (on == true) colors.primaryContainer else Color.Transparent,
         contentColor = if (on == true) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        border = if (on == true) null else BorderStroke(1.dp, colors.outlineVariant)
+        border = if (on == true || guess) null else BorderStroke(1.dp, colors.outlineVariant)
     ) {
-        ChipContent(label, icon)
+        ChipContent(label, icon, if (guess) Modifier.dashedPill(colors.outline) else Modifier)
     }
 }
 
@@ -53,9 +57,9 @@ fun TagChip(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChipContent(label: String, @DrawableRes icon: Int?) {
+private fun ChipContent(label: String, @DrawableRes icon: Int?, modifier: Modifier = Modifier) {
     Row(
-        Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp),
+        modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

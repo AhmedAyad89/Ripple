@@ -1,6 +1,8 @@
 package app.ripple.ui
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -23,12 +25,14 @@ import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
+import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.overview.OverviewViewModel
 import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.TodayViewModel
 import app.ripple.work.CatchUp
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -37,7 +41,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
-/** The whole app over an empty database, at 15:42 on a Monday, with a Claude that plays made-up replies. */
+/**
+ * The whole app over an empty database, at 15:42 on a Monday, with a Claude that plays made-up replies. The database is
+ * never closed, because the screens still listen to it when a test ends; it is only in memory.
+ */
 class TestApp {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val database = inMemoryDatabase()
@@ -56,6 +63,7 @@ class TestApp {
 
     val today by lazy { TodayViewModel(entries, photos, clock, unread, saved) }
     private val overview by lazy { OverviewViewModel(entries, clock, unread) }
+    private val entry by lazy { EntryViewModel(entries, photos, clock, unread) }
     private val settings by lazy {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val catchUp = CatchUp(WorkManager.getInstance(context), CoroutineScope(Dispatchers.Default))
@@ -64,17 +72,17 @@ class TestApp {
     }
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
-        RippleTheme(dark) { RippleScreen(today, overview, settings) }
+        RippleTheme(dark) { RippleScreen(today, overview, entry, settings) }
     }
 
     suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
 
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {
-        it.executeSQL("CREATE TRIGGER full BEFORE INSERT ON entry BEGIN SELECT RAISE(ABORT, 'full'); END")
+        for (table in listOf("entry", "entry_edit")) {
+            it.executeSQL("CREATE TRIGGER full_$table BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'full'); END")
+        }
     }
-
-    fun close() = database.close()
 }
 
 /** Waits for what comes from the database, which answers on another thread. */
@@ -90,3 +98,17 @@ fun ComposeContentTestRule.waitForTruth(condition: () -> Boolean) = waitUntil(5_
 }
 
 fun ComposeContentTestRule.draw(name: String) = onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+
+/** Made up, like everything Claude says in these tests. */
+const val SOUP_REPLY = """{"title":"Soup","occurredAt":"2026-12-21T13:05",
+    "meal":{"name":"Lentil soup, sourdough","eatenOut":true,"portion":null,"ingredients":[
+      {"name":"Red lentils","food":"red lentil","tags":["Pulses (GOS)"],"maybe":false},
+      {"name":"Sourdough","food":"sourdough bread","tags":["Wheat and grains"],"maybe":false},
+      {"name":"Onion","food":"onion","tags":["Onion family"],"maybe":true}],"leftOut":["Garlic"]},
+    "symptoms":[]}"""
+
+fun testPhoto() = ByteArrayOutputStream().also {
+    val bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+    bitmap.eraseColor(Color.rgb(200, 120, 60))
+    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)
+}.toByteArray().inputStream()
