@@ -46,8 +46,6 @@ private enum class Tab(@param:StringRes val title: Int, @param:DrawableRes val i
     Overview(R.string.tab_overview, R.drawable.ic_overview)
 }
 
-private const val LOOK_UP = "look up"
-
 @Composable
 fun RippleScreen(
     today: TodayViewModel,
@@ -57,79 +55,64 @@ fun RippleScreen(
     settings: SettingsViewModel
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    var inSettings by rememberSaveable { mutableStateOf(false) }
-    var openEntry by rememberSaveable { mutableStateOf<Long?>(null) }
-    var isLookingUp by rememberSaveable { mutableStateOf(false) }
-    // Its kind and its name, which can be kept while Android has the app closed.
-    var openTopic by rememberSaveable { mutableStateOf<Pair<Topic.Kind, String>?>(null) }
+    val pages = rememberPages()
     SayOnce(entry.problem, entry::problemShown)
-    // Remembers how far a tab, the search or a page was scrolled while something is open over it.
+    // Remembers how far a tab or a page was scrolled while something is open over it.
     val kept = rememberSaveableStateHolder()
 
-    // Once closed they are forgotten, so that they open afresh.
-    fun closeTopic() {
-        openTopic?.let(kept::removeState)
-        openTopic = null
+    // Once closed it is forgotten, so that it opens afresh.
+    fun close(page: Page) {
+        if (!pages.close(page)) return
+        kept.removeState(page.key)
+        if (page == Page.LookUp) lookUp.clear()
     }
 
-    fun closeLookUp() {
-        kept.removeState(LOOK_UP)
-        lookUp.clear()
-        isLookingUp = false
-    }
-    val covered = inSettings || openEntry != null || isLookingUp
-    BackHandler(enabled = covered || tab != Tab.Today) {
-        when {
-            inSettings -> inSettings = false
-            openEntry != null -> openEntry = null
-            openTopic != null -> closeTopic()
-            isLookingUp -> closeLookUp()
-            else -> tab = Tab.Today
-        }
+    val page = pages.top
+    BackHandler(enabled = page != null || tab != Tab.Today) {
+        if (page != null) close(page) else tab = Tab.Today
     }
 
     Scaffold(bottomBar = {
-        if (!covered) {
+        if (page == null) {
             TabBar(selected = tab, onSelect = { tab = it })
         }
     }) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
-            val id = openEntry
-            val topic = openTopic
-            when {
-                inSettings -> SettingsScreen(settings, onBack = { inSettings = false })
-
-                id != null -> EntryScreen(entry, EntryId(id), onBack = { openEntry = null })
-
-                topic != null -> kept.SaveableStateProvider(topic) {
-                    TopicScreen(
-                        lookUp,
-                        Topic(topic.first, topic.second),
-                        onOpen = { openEntry = it.value },
-                        onBack = ::closeTopic
-                    )
-                }
-
-                isLookingUp -> kept.SaveableStateProvider(LOOK_UP) {
-                    LookUpScreen(lookUp, onOpen = { openTopic = it.kind to it.name }, onBack = ::closeLookUp)
-                }
-
-                else -> kept.SaveableStateProvider(tab) {
-                    when (tab) {
+            kept.SaveableStateProvider(page?.key ?: tab) {
+                val onOpen = { id: EntryId -> pages.open(Page.Entry(id.value), from = page) }
+                when (page) {
+                    null -> when (tab) {
                         Tab.Today -> TodayScreen(
                             today,
                             entry,
-                            onOpen = { openEntry = it.value },
-                            onOpenSettings = { inSettings = true }
+                            onOpen,
+                            onOpenSettings = { pages.open(Page.Settings) }
                         )
 
                         Tab.Overview -> OverviewScreen(
                             overview,
                             entry,
-                            onOpen = { openEntry = it.value },
-                            onLookUp = { isLookingUp = true }
+                            onOpen,
+                            onLookUp = { pages.open(Page.LookUp) }
                         )
                     }
+
+                    Page.Settings -> SettingsScreen(settings, onBack = { close(page) })
+
+                    is Page.Entry -> EntryScreen(entry, EntryId(page.id), onBack = { close(page) })
+
+                    Page.LookUp -> LookUpScreen(
+                        lookUp,
+                        onOpen = { pages.open(Page.About(it.kind, it.name), from = page) },
+                        onBack = { close(page) }
+                    )
+
+                    is Page.About -> TopicScreen(
+                        lookUp,
+                        Topic(page.kind, page.name),
+                        onOpen,
+                        onBack = { close(page) }
+                    )
                 }
             }
         }

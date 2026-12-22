@@ -20,7 +20,11 @@ import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.GlucoseReading
 import app.ripple.ui.hoursAndMinutes
+import app.ripple.ui.parts.Lane
 import app.ripple.ui.parts.RippleCard
+import app.ripple.ui.parts.SectionTitle
+import app.ripple.ui.parts.rememberChartMeasurer
+import app.ripple.ui.parts.words
 
 /** Where in the day everything happened. The list under it says what it was. */
 @Composable
