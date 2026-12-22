@@ -111,8 +111,8 @@ class TestApp {
         )
     }
 
-    fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
-        LaunchedEffect(Unit) { DayBuild(days, health).keepUp() }
+    fun show(compose: ComposeContentTestRule, dark: Boolean = false, buildsDays: Boolean = true) = compose.setContent {
+        if (buildsDays) LaunchedEffect(Unit) { DayBuild(days, health).keepUp() }
         RippleTheme(dark) { RippleScreen(today, overview, lookUp, entry, settings) }
     }
 

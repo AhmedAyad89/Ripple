@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.Axis
+import app.ripple.core.DayLevel
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
@@ -196,6 +197,17 @@ val Level.label: Int
         Level.Meh -> R.string.level_meh
         Level.Bad -> R.string.level_bad
     }
+
+val DayLevel?.label: Int
+    @StringRes get() = this?.level?.label ?: R.string.level_unknown
+
+/** For a screen reader, which can't see whether it is a guess. */
+@Composable
+fun DayLevel?.inWords(axis: Axis): String = stringResource(
+    if (this?.isTapped == false) R.string.level_guessed else R.string.level_tapped,
+    stringResource(axis.label).lowercase(),
+    stringResource(label).lowercase()
+)
 
 val Portion.label: Int
     @StringRes get() = when (this) {

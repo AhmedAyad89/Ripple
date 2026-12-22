@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +44,7 @@ import app.ripple.ui.RippleTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +115,29 @@ class PartsTest {
     }
 
     @Test
+    fun `a guess has a dashed edge, and only until something is picked`() {
+        var selected by mutableStateOf<String?>(null)
+        var guess by mutableStateOf<String?>(null)
+        compose.setContent {
+            RippleTheme(dark = false) {
+                SegmentedControl(listOf("Fine", "Meh", "Bad"), selected, {}, label = { it }, guess = guess)
+            }
+        }
+        // Along the top edge, halfway between the corners.
+        fun edge(option: String): List<Color> {
+            val pixels = compose.onNodeWithText(option).captureToImage().toPixelMap()
+            return (pixels.width / 3..pixels.width * 2 / 3).map { pixels[it, 1] }
+        }
+        assertEquals(1, edge("Meh").distinct().size)
+        guess = "Meh"
+        val changes = edge("Meh").zipWithNext().count { (one, next) -> one != next }
+        assertTrue("$changes changes", changes > 6)
+        assertEquals(1, edge("Bad").distinct().size)
+        selected = "Bad"
+        assertEquals(1, edge("Meh").distinct().size)
+    }
+
+    @Test
     fun `a tall sheet scrolls to its end`() {
         compose.setContent {
             RippleTheme(dark = false) { RippleSheet(onDismiss = {}) { repeat(60) { Text("Line $it") } } }
@@ -134,6 +159,7 @@ private fun Parts() {
     ) {
         var zoom by remember { mutableStateOf("Week") }
         SegmentedControl(listOf("Day", "Week", "Month"), zoom, { zoom = it }, label = { it })
+        SegmentedControl(listOf("Fine", "Meh", "Bad"), selected = null, {}, label = { it }, guess = "Meh")
         RippleCard {
             Text("What happened?", style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AllMarks.forEach { LevelMark(it) } }

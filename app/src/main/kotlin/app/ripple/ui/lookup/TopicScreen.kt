@@ -44,10 +44,10 @@ import app.ripple.core.Occurrence
 import app.ripple.core.RippleDay
 import app.ripple.core.Topic
 import app.ripple.ui.Screen
+import app.ripple.ui.entry.inWords
 import app.ripple.ui.entry.label
 import app.ripple.ui.overview.LevelLegend
 import app.ripple.ui.overview.bar
-import app.ripple.ui.overview.inWords
 import app.ripple.ui.overview.rememberChartMeasurer
 import app.ripple.ui.overview.words
 import app.ripple.ui.parts.IconAction

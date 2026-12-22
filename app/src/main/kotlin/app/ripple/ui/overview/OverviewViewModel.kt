@@ -19,6 +19,7 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 enum class Zoom(val days: Int) { Day(1), Week(7), Month(30), HalfYear(26 * 7) }
@@ -63,7 +65,7 @@ class OverviewViewModel @Inject constructor(
 
     private val place = MutableStateFlow(start())
 
-    /** Null until it has loaded. Always whole: the days, and what is said about them, change together. */
+    /** Null until it has loaded. The days change together with their entries; the usual sleep may follow a moment later. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val shown: StateFlow<Shown?> = place.flatMapLatest(::load)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -71,6 +73,8 @@ class OverviewViewModel @Inject constructor(
     private fun load(place: Place): Flow<Shown> {
         val (first, last) = place.span()
         val isHalfYear = place.zoom == Zoom.HalfYear
+        // Only where it is drawn, since it takes all nights there are.
+        val nights = if (isHalfYear || place.zoom == Zoom.Day) flowOf(emptyMap()) else health.nights
         val readings = if (place.zoom == Zoom.Day) glucose.on(first) else flowOf(emptyList())
         return combine(
             // Six months show no single entry and no glucose, and would be long to load.
@@ -92,9 +96,9 @@ class OverviewViewModel @Inject constructor(
                 readings,
                 canGoBack = place.cameFrom != null
             )
-        }.combine(if (isHalfYear) flowOf(emptyMap()) else health.nights) { shown, nights ->
+        }.combine(nights) { shown, nights ->
             shown.copy(usualSleep = usualSleep(nights, shown.days.map { it.day }))
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     /**

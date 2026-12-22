@@ -20,6 +20,7 @@ import app.ripple.core.RippleDay
 import app.ripple.core.SHORT_OF_USUAL
 import app.ripple.core.Severity
 import app.ripple.ui.LocalLevelColors
+import app.ripple.ui.entry.inWords
 import app.ripple.ui.entry.label
 import app.ripple.ui.full
 import app.ripple.ui.hoursAndMinutes

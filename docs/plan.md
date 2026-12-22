@@ -55,11 +55,11 @@ as described.
    day in the week, go back, tap "Month" and open three days: is a day easy to hit? Swipe between weeks: does one
    ever change when you only meant to scroll?
 3. **Export everything**, which is also your backup, and tell Claude how big the zip is. If much of it is heart rate, that
-   needs a smaller form.
+   needs a smaller form. Keep the zip from old Ripple too.
 4. **Glucose, only if a sensor is worn.** Switch on "Glucose sensor" in Ripple's Settings. In Juggluco tick app.ripple
    under Settings, Exchange data, Glucodata broadcast. Close Ripple for an hour: does Overview's day have that hour?
    If there are many gaps, Claude looks again at how to fetch missed readings.
-5. **Next morning.** How long after waking does the night appear? In Health Connect, does Garmin Connect write "Heart
+5. **Next morning.** In Health Connect, may Ripple read in the background and see past data? How long after waking does the night appear? In Health Connect, does Garmin Connect write "Heart
    rate variability"? If not, there is no HRV to show.
 
 ## 4. Days and the long view

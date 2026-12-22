@@ -27,7 +27,6 @@ import app.ripple.R
 import app.ripple.core.Axis
 import app.ripple.core.DayLevel
 import app.ripple.core.Level
-import app.ripple.ui.overview.inWords
 import app.ripple.ui.parts.ActionChip
 import app.ripple.ui.parts.LevelMark
 import app.ripple.ui.parts.RippleCard
