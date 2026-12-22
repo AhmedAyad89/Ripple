@@ -22,4 +22,5 @@ design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
   the check sheet, where they would read as one. Neutral words: never "trigger", "suspect" or
   "culprit". No red. Never ask "any symptoms?". At most one notification a week.
 - **Safety.** Never suggest self-testing a food that has caused hives, swelling or breathing trouble.
-- The Claude API is the only place data may be sent, and only the `claude` package opens a connection.
+- The Claude API is the only place data may be sent, and only the `claude` package opens a connection. The one exception:
+  dictation goes through the phone's speech service, which may use the internet.

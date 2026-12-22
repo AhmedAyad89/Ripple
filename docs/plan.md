@@ -22,7 +22,8 @@ renaming a meal earn their place?
 
 - One entry is one meal. Two meals are two entries; the app never splits one.
 - Entry detail shows a food's tags. When there are many, they are collapsed.
-- Dictation listens inside Ripple until he taps Done, since the phone's own prompt stops at a pause.
+- Dictation listens inside Ripple until he taps Done, since the phone's own prompt stops at a pause. It may
+  use the phone's speech service, also when that goes online.
 - Unattended backup does not have to come before the imports. Until it exists, his own export is the only copy.
 
 ## 3. Imports and Overview
@@ -38,12 +39,6 @@ from Garmin through Health Connect, glucose from Juggluco, and the old record fr
 - An HRV line in Overview only if Garmin turns out to write HRV to Health Connect.
 - "Import from old Ripple" leaves Settings, with its code, once Ahmed has moved over and stopped using old Ripple. The old
   names and numbers stay with the entries.
-
-**For Ahmed**
-
-- Dictation sends what he says to the phone's speech service, which may use the internet, while the rules say that data
-  goes only to the Claude API. Is that service allowed, or must speech stay on the phone? Assumed: allowed, as with the
-  speech prompt before.
 
 **Phone check, for Ahmed**
 
