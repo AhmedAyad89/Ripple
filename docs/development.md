@@ -5,7 +5,7 @@ Read this before writing code.
 ## Testing
 
 The everyday commands are in [CLAUDE.md](../CLAUDE.md). To run one app test class:
-`./gradlew :app:testDebugUnitTest --tests '*RippleScreenTest'`
+`./gradlew :app:testDebugUnitTest --tests '*OverviewScreenTest'`
 
 CI runs format, tests and lint on every pull request. There is no emulator in cloud sessions (no KVM), so look at the
 Roborazzi pictures in `app/build/outputs/roborazzi` instead. What only a phone can show, ask the user to check.

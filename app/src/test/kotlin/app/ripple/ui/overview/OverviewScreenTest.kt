@@ -1,0 +1,463 @@
+package app.ripple.ui.overview
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
+import app.ripple.claude.ClaudeReply
+import app.ripple.core.BristolForm
+import app.ripple.core.EntryKind
+import app.ripple.core.GlucoseReading
+import app.ripple.core.HealthData
+import app.ripple.imports.night
+import app.ripple.imports.workout
+import app.ripple.ui.SOUP_REPLY
+import app.ripple.ui.TestApp
+import app.ripple.ui.draw
+import app.ripple.ui.fillTheDay
+import app.ripple.ui.fillTheMonth
+import app.ripple.ui.openOverview
+import app.ripple.ui.waitFor
+import app.ripple.ui.waitForTruth
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.time.Duration
+import java.time.OffsetDateTime
+import java.util.TimeZone
+import kotlin.math.exp
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
+
+/** Looks back in Overview, on made-up days, and draws it to app/build/outputs/roborazzi. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h844dp-xxhdpi")
+class OverviewScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+    private val app = TestApp()
+
+    @Test
+    fun `Overview says so when a retry can't be saved`() = runBlocking {
+        app.entries.save(EntryKind.Free("soup"), app.now.minusDays(1))
+        app.claude.answers(ClaudeReply.Unusable)
+        app.reader.catchUp()
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor("Try again")
+        app.refuseWrites()
+        compose.onNodeWithText("Try again").performClick()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "That could not be saved. Is the phone full?" }
+    }
+
+    @Test
+    fun `a day in Overview has a chart and its entries, and goes no further than today`() = runBlocking {
+        app.fillTheDay()
+        app.entries.save(EntryKind.Free("rice, chicken"), app.now.minusDays(1))
+        app.health.keep(
+            listOf(
+                night("night", "2026-12-20T23:30+01:00", "2026-12-21T07:05+01:00", HealthData.Sleep(awakeMinutes = 15)),
+                workout("run", "2026-12-21T11:00+01:00", 40, "Running")
+            )
+        )
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.onNode(hasText("Overview") and isHeading()).assertExists()
+        compose.waitFor("rice, chicken")
+        compose.onNodeWithText("Yesterday").assertExists()
+
+        compose.onNodeWithContentDescription("Later").assertIsEnabled().performClick()
+        compose.waitFor("Overall: meh")
+        compose.onNodeWithContentDescription("Later").assertIsNotEnabled()
+        compose.draw("overview-day-light")
+
+        repeat(2) { compose.onNodeWithContentDescription("Earlier").performClick() }
+        compose.waitFor("Saturday 19 Dec")
+        compose.waitFor("Nothing logged.")
+        compose.draw("overview-empty-light")
+    }
+
+    @Test
+    fun `Overview opens on last week, and a tap opens a day of it`() = runBlocking {
+        app.fillTheMonth()
+        app.show(compose)
+        compose.onNode(hasText("Overview") and isSelectable()).performClick()
+        compose.waitFor("14 – 20 Dec")
+        compose.onNodeWithText("Week").assertIsSelected()
+        compose.draw("overview-week-light")
+
+        compose.onNode(hasContentDescription("Thursday 17 Dec", substring = true)).performClick()
+        compose.waitFor("Thursday 17 Dec")
+        compose.onNodeWithText("Day").assertIsSelected()
+        compose.onNodeWithText("Through the day").assertExists()
+        Espresso.pressBack()
+        compose.waitFor("14 – 20 Dec")
+
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("21 – 27 Dec")
+        compose.onNodeWithContentDescription("Later").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Tuesday 22 Dec").assertIsNotEnabled()
+        Unit
+    }
+
+    @Test
+    fun `each day of a week says in words what is drawn of it, and so does each part`() = runBlocking {
+        fun at(time: String) = OffsetDateTime.parse("2026-12-$time+01:00")
+        app.entries.save(EntryKind.Free("soup"), at("15T13:00"), timeTapped = true)
+        app.claude.answers(SOUP_REPLY)
+        app.entries.save(EntryKind.Free("bloated and tired"), at("15T15:00"), timeTapped = true)
+        app.claude.answers(
+            """{"title":"Bloating","occurredAt":null,"meal":null,"symptoms":[
+                {"name":"Bloating","axis":"gut","severity":"mild","startedAt":null},
+                {"name":"Tired","axis":"energy","severity":"mild","startedAt":null}]}"""
+        )
+        app.reader.catchUp()
+        app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), at("15T09:00"))
+        app.entries.save(EntryKind.Free("rice, not read yet"), at("16T13:00"))
+        app.health.keep(
+            listOf(
+                night("night", "2026-12-14T23:00+01:00", "2026-12-15T06:30+01:00"),
+                workout("run", "2026-12-15T18:00+01:00", 40, "Running")
+            )
+        )
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor(
+            hasContentDescription(
+                "Tuesday 15 Dec, 3 entries, Slept 7 h 30, 1 meal, 2 symptoms, 1 bowel movement, 1 workout"
+            )
+        )
+        compose.onNodeWithContentDescription("Wednesday 16 Dec, 1 entry").assertExists()
+        compose.onNodeWithContentDescription("Thursday 17 Dec, nothing logged").assertExists()
+
+        // Left of the columns, which would hide them from TalkBack.
+        val columns = compose.onNode(hasContentDescription("Monday 14 Dec", substring = true))
+            .getUnclippedBoundsInRoot().left
+        for ((title, note) in listOf("Sleep" to "average 7 h 30", "Training" to "1 workout, minutes")) {
+            val heading = compose.onNode(isHeading() and hasText(title) and hasText(note, substring = true))
+            assertTrue(title, heading.getUnclippedBoundsInRoot().left < columns)
+        }
+    }
+
+    @Test
+    fun `only when symptoms are left out does Overview say which are drawn`() = runBlocking {
+        val week = "Tap a day to open it."
+        val month = "Tap or slide across the chart to open a day."
+        val note = " Where a day’s symptoms don’t fit, the strongest are drawn."
+
+        suspend fun symptoms(vararg axes: String) {
+            app.entries.save(EntryKind.Free("not well"), app.now.minusDays(1), timeTapped = true)
+            val all = axes.joinToString { """{"name":"Made up","axis":"$it","severity":"mild","startedAt":null}""" }
+            app.claude.answers("""{"title":"Not well","occurredAt":null,"meal":null,"symptoms":[$all]}""")
+            app.reader.catchUp()
+        }
+        symptoms("gut", "energy")
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor(week)
+        compose.onNodeWithText("Month").performClick()
+        compose.waitFor(month)
+        symptoms("energy")
+        compose.waitFor(month + note)
+        compose.onNodeWithText("Week").performClick()
+        compose.waitFor(week)
+        symptoms("gut", "gut", "gut", "gut")
+        compose.waitForTruth { app.overview.shown.value?.days?.maxOf { it.gut.size } == 5 }
+        compose.waitFor(week)
+        symptoms("gut")
+        compose.waitFor(week + note)
+    }
+
+    @Test
+    fun `usual sleep needs seven nights, and a nap is none`() = runBlocking {
+        fun night(day: Int) = night("night$day", "2026-12-${day}T00:00+01:00", "2026-12-${day}T07:00+01:00")
+        app.health.keep((10..15).map(::night) + night("nap", "2026-12-16T15:00+01:00", "2026-12-16T15:20+01:00"))
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor("average 7 h 00")
+        assertEquals(null, app.overview.shown.value?.usualSleep)
+
+        app.health.keep(listOf(night(17)))
+        val seven = Duration.ofHours(7)
+        compose.waitForTruth { app.overview.shown.value?.usualSleep == seven..seven }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun `a week in large text on a small phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        app.fillTheMonth()
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        trainingStandsOverItsNote()
+        compose.draw("overview-week-large-text-light")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    fun `a week on a very narrow phone`() = runBlocking {
+        app.fillTheMonth()
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        trainingStandsOverItsNote()
+    }
+
+    /** The note doesn't fit beside the title, so it goes below it. */
+    private fun trainingStandsOverItsNote() {
+        val title = compose.onNodeWithText("Training", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val note = compose.onNode(hasText("dot = after 20:00", substring = true), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("$title, $note", title.bottom <= note.top)
+    }
+
+    @Test
+    fun `sliding across a month picks a day of it`() = runBlocking {
+        app.fillTheMonth()
+        app.show(compose)
+        compose.openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.draw("overview-month-light")
+
+        val column = compose.onNode(hasContentDescription("Monday 23 Nov", substring = true))
+        column.slide(columns = 10)
+        compose.waitFor("Thursday 3 Dec")
+        captureScreenRoboImage("build/outputs/roborazzi/overview-month-sliding-light.png")
+        column.performTouchInput { up() }
+        compose.waitFor("Through the day")
+        compose.onNodeWithText("Thursday 3 Dec").assertExists()
+
+        compose.openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        compose.waitFor("23 Oct – 21 Nov")
+    }
+
+    @Test
+    fun `sliding past today picks today`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("21 – 27 Dec")
+        val column = compose.onNode(hasContentDescription("Monday 21 Dec", substring = true))
+        column.slide(columns = 4)
+        compose.waitFor(title("Today"))
+        column.performTouchInput { up() }
+        compose.waitFor("Nothing logged.")
+        compose.onNode(title("Today")).assertExists()
+        Unit
+    }
+
+    @Test
+    fun `a slide that is cut short, or whose month goes away, opens nothing`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        val column = compose.onNode(hasContentDescription("Monday 23 Nov", substring = true))
+        column.slide(columns = 10)
+        compose.waitFor("Thursday 3 Dec")
+        column.performTouchInput { cancel() }
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.onNodeWithText("Month").assertIsSelected()
+
+        column.slide(columns = 10)
+        compose.waitFor("Thursday 3 Dec")
+        app.overview.earlier()
+        compose.waitFor("23 Oct – 21 Nov")
+        compose.onNode(hasContentDescription("Saturday 24 Oct", substring = true)).performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("23 Oct – 21 Nov").assertExists()
+        compose.onNodeWithText("Month").assertIsSelected()
+        Unit
+    }
+
+    @Test
+    fun `back from an opened day still leads to its week after moving on`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        compose.onNode(hasContentDescription("Monday 14 Dec", substring = true)).performClick()
+        compose.waitFor("Monday 14 Dec")
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        compose.waitFor("Sunday 13 Dec")
+        Espresso.pressBack()
+        compose.waitFor("14 – 20 Dec")
+
+        compose.onNode(hasContentDescription("Monday 14 Dec", substring = true)).performClick()
+        compose.waitFor("Monday 14 Dec")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("Tuesday 15 Dec")
+        Espresso.pressBack()
+        compose.waitFor("14 – 20 Dec")
+    }
+
+    @Test
+    fun `a month in the dark`() = runBlocking {
+        app.fillTheMonth()
+        app.show(compose, dark = true)
+        compose.openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        compose.draw("overview-week-dark")
+        compose.openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.draw("overview-month-dark")
+    }
+
+    @Test
+    fun `Overview jumps to a date`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.onNodeWithContentDescription("Jump to a date").performClick()
+        compose.onNodeWithText("Go").assertIsNotEnabled()
+        compose.onNode(hasText("Wednesday, December 2, 2026", substring = true)).performClick()
+        captureScreenRoboImage("build/outputs/roborazzi/overview-jump-light.png")
+        compose.onNodeWithText("Go").performClick()
+        compose.waitFor("30 Nov – 6 Dec")
+    }
+
+    @Test
+    fun `the date that is picked is the day that opens, west of UTC too`() = runBlocking {
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+        try {
+            app.show(compose)
+            compose.openOverview("Day")
+            compose.onNodeWithContentDescription("Jump to a date").performClick()
+            compose.onNode(hasText("Wednesday, December 2, 2026", substring = true)).performClick()
+            compose.onNodeWithText("Go").performClick()
+            compose.waitFor("Wednesday 2 Dec")
+        } finally {
+            TimeZone.setDefault(zone)
+        }
+    }
+
+    @Test
+    fun `Overview lists a night and a workout among what was logged`() = runBlocking {
+        aDayWithAWatch()
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor("Slept 7 h 20")
+        compose.onNodeWithText("23:30 – 07:05 · Garmin").assertExists()
+        compose.onNodeWithText("65 min · Garmin").assertExists()
+        compose.draw("overview-watch-light")
+
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        compose.waitFor("23:30 – 06:30 · Phone")
+        compose.onNodeWithText("Nothing logged.").assertExists()
+        Unit
+    }
+
+    @Test
+    fun `Overview with a night and a workout in the dark`() = runBlocking {
+        aDayWithAWatch()
+        app.show(compose, dark = true)
+        compose.openOverview("Day")
+        compose.waitFor("Slept 7 h 20")
+        compose.draw("overview-watch-dark")
+    }
+
+    private suspend fun aDayWithAWatch() {
+        app.entries.save(EntryKind.Free("rice, chicken"), app.now.minusDays(1).withHour(13))
+        app.health.keep(
+            listOf(
+                night("night", "2026-12-19T23:30+01:00", "2026-12-20T07:05+01:00", HealthData.Sleep(awakeMinutes = 15)),
+                workout("lift", "2026-12-20T18:00+01:00", 65, "Strength training"),
+                night("before", "2026-12-18T23:30+01:00", "2026-12-19T06:30+01:00", app = "com.example.phone")
+            )
+        )
+    }
+
+    @Test
+    fun `Overview shows any glucose there is, also while the switch is off`() = runBlocking {
+        app.fillTheMonth()
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        compose.onNodeWithText("Glucose").assertDoesNotExist()
+
+        wearSensors()
+        assertFalse(app.glucoseSwitch.isOn.value)
+        compose.waitFor("Glucose")
+        compose.waitFor(hasContentDescription("mean glucose", substring = true))
+        compose.onNode(hasText("Tap a day to open it.", substring = true)).performScrollTo()
+        compose.draw("overview-week-glucose-light")
+        compose.openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.onNode(hasText("Tap or slide across the chart", substring = true)).performScrollTo()
+        compose.draw("overview-month-glucose-light")
+        compose.openOverview("Day")
+        compose.waitFor("mmol/L")
+        compose.onNode(hasContentDescription("mean glucose", substring = true)).assertExists()
+        compose.draw("overview-day-glucose-light")
+    }
+
+    @Test
+    fun `a day with glucose in the dark`() = runBlocking {
+        app.fillTheMonth()
+        wearSensors()
+        app.show(compose, dark = true)
+        compose.openOverview("Day")
+        compose.waitFor("mmol/L")
+        compose.draw("overview-day-glucose-dark")
+    }
+
+    /**
+     * Four days and a bit, with a hump after each meal, and one low reading in the silence from four to seven in the
+     * morning. Yesterday a second sensor took over, and both were worn from eleven to four.
+     */
+    private suspend fun wearSensors() {
+        val midnight = app.now.minusDays(4).withHour(0).withMinute(0)
+        val change = midnight.plusDays(3)
+        val readings = (0 until 5 * 24 * 12).map { midnight.plusMinutes(it * 5L) }
+            .filter { it.hour !in 4..6 && it < app.now }
+            .map {
+                val sinceMeal = listOf(8, 13, 20).map { meal ->
+                    it.hour + it.minute / 60.0 - meal
+                }.filter { h -> h > 0 }
+                val hump = sinceMeal.minOrNull()?.let { h -> 60 * h * exp(1 - h) } ?: 0.0
+                GlucoseReading(it, (90 + hump + it.dayOfMonth % 3 * 5).toInt(), "MADE-UP-1")
+            }
+        app.glucose.keep(readings.filter { it.at < change.withHour(16) })
+        app.glucose.keep(
+            readings.filter { it.at >= change.withHour(11) }.map { it.copy(mgdl = it.mgdl - 15, sensor = "MADE-UP-2") }
+        )
+        app.glucose.keep(listOf(GlucoseReading(change.withHour(5).withMinute(30), mgdl = 48, "MADE-UP-1")))
+    }
+
+    /** The large title between the arrows, not the tab. */
+    private fun title(text: String) = hasText(text) and !hasClickAction()
+
+    /** Puts a finger down and slides it to the right, without lifting it. */
+    private fun SemanticsNodeInteraction.slide(columns: Int) = performTouchInput {
+        down(center)
+        // The first half is past the slop, whatever that is.
+        repeat(2) { moveBy(Offset(width * columns / 2f, 0f)) }
+    }
+}
