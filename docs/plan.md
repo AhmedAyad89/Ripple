@@ -80,13 +80,48 @@ beside Entry detail, and the mic beside the keyboard's own?
   `meal.left_out` keeps "no garlic", and a food has no other names yet, since nothing merges two foods.
 - The Claude library adds a lot to the size of the APK, because the build shrinks nothing. Kept simple until the size
   bothers someone.
+- Nothing is taken out after the first look at the whole milestone. The mic, the check sheet and renaming a meal are the
+  ones to watch in use.
+- An entry that lands on another day leaves Today without a word, which looks as if it was lost: when an earlier day is
+  picked while composing, or when the AI reads "yesterday evening". A passing message will say where it went, such as
+  "Saved to yesterday". To do in the cleanup; it doesn't hold up daily use.
+- The reader sees one entry at a time, so "same as yesterday" tells it nothing. That stays so until use shows the need,
+  as with saved dishes.
 
 **For Ahmed**
 
-- Phone check, once milestone 2 is in: enter the Claude key, and log a meal with a photo, by voice and from the gallery.
-  Log offline, then online. Turn the phone, and leave the app half way through writing.
-  See that the keyboard doesn't cover the field on the check sheet and on Entry detail. Export to a folder that syncs off the phone, and try a restore early, before there is much to lose: Ripple should close
-  and open again by itself. Until unattended backup exists, that export is the only copy.
+- **Does unattended backup come before the imports?** Until it exists, his own export is the only copy of the record.
+  Assumed: no, he exports about once a week while he tries the app, and we decide after that.
+- **After some weeks of use:** does he often want to tap how a day was on the morning after? Today only takes taps for
+  today, and an earlier day's tap can be deleted but not set again. Assumed: rarely, and words will do ("yesterday was
+  meh"). If often, the same taps go on Overview's day.
+
+**Phone check**, about ten minutes, in this order. Tests can't cover these: they need a phone and a real key.
+
+*Before:* install the newest APK from [Releases](https://github.com/AhmedAyad89/Ripple/releases), built after pull
+request 12, or it has no export. For the key, sign in at [platform.claude.com](https://platform.claude.com/), buy a
+little credit under [Billing](https://platform.claude.com/spending/billing) and leave auto-reload off, so that the credit
+is the most it can cost. A Claude subscription does not pay for this by itself. Then make a key under
+[API keys](https://platform.claude.com/keys/api-keys): linked to you, for one workspace and not "Organization", which
+Ripple can't use. It is shown only once, so copy it straight away.
+
+1. Settings, the round button on Today: paste the key. It should say *Set*, and still say so a few seconds later.
+2. Photograph something you eat, add a few words, save, and stay on Today. Within about a minute a sheet shows what was
+   understood. Tap its detail field: the keyboard must not cover it. Add a detail in words.
+3. Log a feeling with the mic. Then log a bowel movement and tap how today was.
+4. Turn on flight mode and log a meal with a photo from the gallery. The row says it is saved and not read yet. Turn
+   flight mode off: it fills in by itself.
+5. Start writing an entry, turn the phone, go to another app and come back. The words should still be there. Save it.
+6. Open a meal from the list and tap the field near the bottom, *Such as "had a second bowl"*: the keyboard must not
+   cover it.
+7. Settings, *Export everything*: save to a folder that syncs off the phone. Check there that the zip has arrived.
+8. Log "test after export". Then *Restore from an export*, pick that zip and check that the number of entries looks right
+   before tapping *Replace*. Ripple should close and open again by itself; if it only closes, open it by hand. Right if
+   the test entry is gone and everything else is there, photos and key too. Little is at risk: only what was logged after
+   the export goes.
+9. Settings shows what the readings cost.
+
+If something fails, don't uninstall Ripple, because that deletes the record. Installing a newer version over it is safe.
 
 ## 3. Imports and Overview
 
