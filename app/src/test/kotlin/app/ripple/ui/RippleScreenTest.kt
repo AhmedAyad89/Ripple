@@ -863,20 +863,21 @@ class RippleScreenTest {
     @Test
     fun `a restore puts back only the zip it showed, whatever another Settings looked into since`() = runBlocking {
         val shown = app.someExport("flat white")
-        val other = app.someExport("tea", "toast")
+        val other = app.someExport("tea")
         val first = app.settings
         val second = app.anotherSettings()
         first.lookInto { shown.inputStream() }
-        compose.waitForTruth { first.found?.entries == 1 }
+        compose.waitForTruth { first.found != null }
         second.lookInto { other.inputStream() }
-        compose.waitForTruth { second.found?.entries == 2 }
+        compose.waitForTruth { second.found != null }
+        assertEquals("they look the same", first.found, second.found)
 
         first.restore()
         compose.waitForTruth { first.moving == null && first.message == R.string.not_restored }
         assertEquals(0, app.restarts)
 
         first.lookInto { shown.inputStream() }
-        compose.waitForTruth { first.found?.entries == 1 }
+        compose.waitForTruth { first.found != null }
         second.dontRestore()
         compose.waitForTruth { second.moving == null }
         first.restore()

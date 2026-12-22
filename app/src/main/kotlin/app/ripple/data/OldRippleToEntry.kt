@@ -8,8 +8,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Until version 4, what old Ripple called an entry and its number there were in a row of `reading` that was no reply.
- * They belong to the entry. Whether it was a meal there is told by its `meal` row. Once the AI has read the entry that
- * row is the AI's, which is as near as it gets.
+ * They belong to the entry. Without a name it was no meal there. With one, its `meal` row tells. Once the AI has read
+ * the entry that row is the AI's, which is as near as it gets.
  */
 internal class OldRippleToEntry : AutoMigrationSpec {
     override suspend fun onPostMigrate(connection: SQLiteConnection) {
@@ -25,7 +25,8 @@ internal class OldRippleToEntry : AutoMigrationSpec {
         connection.prepare(
             """UPDATE entry SET old_id = ?,
                 old_name = (SELECT NULLIF(title, '') FROM reading WHERE entry_id = entry.id AND model = 'old-ripple'),
-                old_is_meal = EXISTS (SELECT 1 FROM meal WHERE entry_id = entry.id)
+                old_is_meal = EXISTS (SELECT 1 FROM meal WHERE entry_id = entry.id) AND EXISTS
+                    (SELECT 1 FROM reading WHERE entry_id = entry.id AND model = 'old-ripple' AND title <> '')
                 WHERE id = ?"""
         ).use { update ->
             for ((entryId, oldId) in numbers) {

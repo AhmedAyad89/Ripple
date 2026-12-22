@@ -66,7 +66,7 @@ class MigrationTest {
             mapOf(
                 1L to ("Rice bowl" to "Rice bowl"),
                 2L to ("Pasta with pesto" to "Pasta with pesto"),
-                3L to (null to null),
+                3L to ("Late toast" to "Toast"),
                 5L to ("Toast" to null)
             ),
             day.mapValues { (_, entry) -> entry.reading?.title to entry.reading?.meal?.name }
@@ -84,7 +84,7 @@ class MigrationTest {
                 }
             }
         )
-        assertEquals("only the AI's own", 2, database.count("reading"))
+        assertEquals("only the AI's own", 3, database.count("reading"))
         database.close()
     }
 }

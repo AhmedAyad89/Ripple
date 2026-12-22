@@ -229,6 +229,24 @@ class OldRippleTest {
     }
 
     @Test
+    fun `each entry keeps its number and name, and whether it was a meal`() = runBlocking {
+        val cat = """{"summary":"A cat","notFood":true}"""
+        bringOver(
+            oldExport(
+                context,
+                "DELETE FROM events WHERE id > 4",
+                oldEvent(9, "2026-12-12T12:00+01:00", "MEAL", "A cat", BY_AI, cat)
+            )
+        )
+        val rows = database.useReaderConnection { connection ->
+            connection.usePrepared(
+                "SELECT old_id || '|' || ifnull(old_name, '-') || '|' || old_is_meal FROM entry ORDER BY old_id"
+            ) { buildList { while (it.step()) add(it.getText(0)) } }
+        }
+        assertEquals(listOf("1|Rice bowl|1", "2|Pasta|1", "3|Yoghurt|1", "4|-|0", "9|A cat|0"), rows)
+    }
+
+    @Test
     fun `only the last two months are read again`() = runBlocking {
         val zip = oldExport(
             context,

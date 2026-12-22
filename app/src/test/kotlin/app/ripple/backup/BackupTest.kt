@@ -165,9 +165,12 @@ class BackupTest {
                 ByteArrayOutputStream()
             }
         }
-        assertNull(withTimeoutOrNull(500) { second.join() })
-        assertEquals(emptyList<String>(), order)
-        goOn.complete(Unit)
+        try {
+            assertNull(withTimeoutOrNull(500) { second.join() })
+            assertEquals(emptyList<String>(), order)
+        } finally {
+            goOn.complete(Unit)
+        }
         joinAll(first, second)
         assertEquals(listOf("first", "second"), order)
     }

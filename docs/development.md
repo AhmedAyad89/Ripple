@@ -42,7 +42,8 @@ a screen. Build screens from the shared parts in `ui/parts` first; `PartsTest` d
 Room writes the schema of the current version to `app/schemas`; commit it. A version that has been merged is on a real
 phone, so it never changes again. To change a table or a view, raise the version and add an `AutoMigration` to
 `RippleDatabase`. Room works it out from the two schema files; only what it can't, such as filling a new column from
-others, needs code. `MigrationTest` opens a made-up version 1 record, so extend it to check what the change should do.
+others, needs code. `MigrationTest` opens made-up records of older versions, so extend it to check what the change should
+do.
 
 ## Pull requests
 

@@ -38,9 +38,12 @@ private val IMPORTED_IN_VERSION_4 = listOf(
     """INSERT INTO reading (entry_id, at, json, model, prompt_version, current, title)
         VALUES (2, 1797861660000, '{}', 'model', 1, 1, 'Pasta with pesto')""",
     "INSERT INTO meal VALUES (2, 'Pasta with pesto', 0, NULL, '[]')",
-    // A note, which had no name there.
-    importedEntry(3, "ready", "slept badly"),
+    // A note, which had no name there, and in which the AI has found a meal since.
+    importedEntry(3, "ready", "slept badly after late toast"),
     importedReading(3, """{"oldId":"it''s \"x\""}""", current = false, ""),
+    """INSERT INTO reading (entry_id, at, json, model, prompt_version, current, title)
+        VALUES (3, 1797861660000, '{}', 'model', 1, 1, 'Late toast')""",
+    "INSERT INTO meal VALUES (3, 'Toast', 0, NULL, '[]')",
     // No food, and deleted here since.
     importedEntry(4, "ready", "", deletedAt = 1797861600001),
     importedReading(4, """{"oldId":"4"}""", current = true, "A cat"),
