@@ -1,5 +1,6 @@
 package app.ripple.ui.today
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,12 +11,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -24,6 +27,7 @@ import app.ripple.R
 import app.ripple.core.Axis
 import app.ripple.core.EntryId
 import app.ripple.core.Level
+import app.ripple.core.RippleDay
 import app.ripple.ui.SayOnce
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
@@ -45,7 +49,7 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
     }
     val day by model.day.collectAsStateWithLifecycle()
     SayOnce(model.problem, model::problemShown)
-    SayOnce(model.wentTo?.savedTo(today = day), model::wentToShown)
+    SayWhereTheyWent(model)
     val entries by model.list.collectAsStateWithLifecycle(null)
     val levels by model.levels.collectAsStateWithLifecycle(emptyMap())
     val unread by entry.unread.collectAsStateWithLifecycle()
@@ -75,6 +79,20 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
     }
     if (addingBowelMovement) BowelSheet(model, onDismiss = { addingBowelMovement = false })
     model.checking?.let { CheckSheet(entry, it, onDismiss = model::doneChecking) }
+}
+
+@Composable
+private fun SayWhereTheyWent(model: TodayViewModel) {
+    val context = LocalContext.current
+    val gone = model.gone
+    LaunchedEffect(gone) {
+        if (gone.isEmpty()) return@LaunchedEffect
+        val today = RippleDay.of(model.now())
+        model.otherDaysOf(gone).forEach {
+            Toast.makeText(context, context.savedTo(it, today), Toast.LENGTH_LONG).show()
+        }
+        model.goneSaid(gone)
+    }
 }
 
 @Composable

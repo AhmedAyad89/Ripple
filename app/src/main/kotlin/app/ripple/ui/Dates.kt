@@ -1,5 +1,6 @@
 package app.ripple.ui
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.ripple.R
@@ -28,10 +29,9 @@ fun RippleDay.spoken(today: RippleDay): String = when (date) {
     else -> full()
 }
 
-/** Where an entry went that is not on [today]. */
-@Composable
-fun RippleDay.savedTo(today: RippleDay): String = if (date == today.date.minusDays(1)) {
-    stringResource(R.string.saved_to_yesterday)
+/** Says that an entry is on [day], and so not on [today]. */
+fun Context.savedTo(day: RippleDay, today: RippleDay): String = if (day.date == today.date.minusDays(1)) {
+    getString(R.string.saved_to_yesterday)
 } else {
-    stringResource(R.string.saved_to, full())
+    getString(R.string.saved_to, day.full())
 }

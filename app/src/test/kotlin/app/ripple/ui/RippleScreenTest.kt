@@ -24,6 +24,7 @@ import app.ripple.claude.ClaudeReply
 import app.ripple.claude.KeyState
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
+import app.ripple.core.Change
 import app.ripple.core.EntryKind
 import app.ripple.core.Level
 import app.ripple.core.RippleDay
@@ -187,11 +188,36 @@ class RippleScreenTest {
     }
 
     @Test
+    fun `entries corrected in Entry detail say where they are once Today is back`() = runBlocking {
+        for (words in listOf("soup", "rice", "tea", "cake")) app.entries.save(EntryKind.Free(words), app.now)
+        app.show(compose)
+        compose.waitFor("soup")
+        val (cake, tea, rice, soup) = app.logged().map { it.id }
+        compose.onNodeWithText("tea").performClick()
+        compose.waitFor("Delete entry")
+        app.entries.correct(soup, Change.Time(app.now.minusDays(1)))
+        app.entries.correct(rice, Change.Time(app.now.minusDays(2)))
+        app.entries.correct(tea, Change.Time(app.now.minusDays(1)))
+        app.entries.correct(cake, Change.Time(app.now.minusDays(3)))
+        compose.waitForTruth { app.today.gone.size == 4 }
+        app.entries.correct(tea, Change.Time(app.now))
+        app.entries.delete(cake)
+        assertEquals(0, ShadowToast.shownToastCount())
+
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitForTruth { app.today.gone.isEmpty() }
+        assertEquals("not for the one that is back, nor the deleted one", 2, ShadowToast.shownToastCount())
+        assertTrue(ShadowToast.showedToast("Saved to yesterday"))
+        assertTrue(ShadowToast.showedToast("Saved to Saturday 19 Dec"))
+    }
+
+    @Test
     fun `an entry that is deleted goes without a word`() = runBlocking {
         app.show(compose)
         app.today.saveBowelMovement(BristolForm(4), urgent = false, time = null, onSaved = {})
         compose.waitFor("Bristol 4")
         app.entries.delete(app.logged().single().id)
+        compose.waitForTruth { app.today.gone.isEmpty() }
         compose.waitFor("Nothing logged yet today.")
         assertEquals(0, ShadowToast.shownToastCount())
     }

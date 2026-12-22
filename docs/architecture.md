@@ -40,8 +40,8 @@ flowchart TB
     data --> core
 ```
 
-An arrow means "may use". `ui` and `work` may also use `claude`, `data` and `core` directly, and every part may
-use `core`; those arrows are left out to keep the picture readable.
+An arrow means "may use". `ui` and `work` may also use `data` and `core` directly, `ui` also `claude`, and every
+part may use `core`; those arrows are left out to keep the picture readable.
 
 | Part | Holds | Milestone |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ use `core`; those arrows are left out to keep the picture readable.
 
 A habit, not a check. A part may use the parts below it, never one above it.
 
-1. `ui` and `work` may use everything below. `ui` may ask `work` to run a job now; `work` never uses `ui`.
+1. `ui` and `work` may use everything below, except as in 3. `ui` may ask `work` to run a job now; `work` never uses `ui`.
 2. `reading`, `imports`, `days`, `coach` and `backup` never use each other. When one must follow another
    (read, then build the day, then the daily look), `work` runs them in that order.
 3. Only `reading`, `coach` and `ui` use `claude`: `ui` only to set and check the key. Nothing but `claude` opens a

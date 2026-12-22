@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -54,17 +53,13 @@ fun Screen(
     }
 }
 
-/** The same for a fixed text. */
+/** Tells the user about a [problem] in a passing message. */
 @Composable
-fun SayOnce(@StringRes message: Int?, onSaid: () -> Unit) = SayOnce(message?.let { stringResource(it) }, onSaid)
-
-/** Tells the user something in a passing message. */
-@Composable
-fun SayOnce(message: String?, onSaid: () -> Unit) {
+fun SayOnce(@StringRes problem: Int?, onSaid: () -> Unit) {
     val context = LocalContext.current
-    LaunchedEffect(message) {
-        if (message != null) {
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    LaunchedEffect(problem) {
+        if (problem != null) {
+            Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
             onSaid()
         }
     }

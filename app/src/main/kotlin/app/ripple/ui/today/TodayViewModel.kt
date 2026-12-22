@@ -68,24 +68,28 @@ class TodayViewModel @Inject constructor(
         all.orEmpty().map { it.kind }.filterIsInstance<EntryKind.DayTap>().associate { it.axis to it.level }
     }
 
-    /** The day an entry went to instead of today, to be said once, or it would look lost. */
-    var wentTo by mutableStateOf<RippleDay?>(null)
+    /**
+     * Entries that were saved to another day, or have left the list since. The screen says where they went, or they
+     * would look lost.
+     */
+    var gone by mutableStateOf<List<EntryId>>(emptyList())
         private set
     private var lastOn: Pair<RippleDay, List<EntryId>>? = null
 
-    /** An entry leaves the list when it is deleted, or when a reading or a correction moves it to another day. */
-    private suspend fun noticeGone(day: RippleDay, ids: List<EntryId>) {
+    private fun noticeGone(day: RippleDay, ids: List<EntryId>) {
         val before = lastOn?.takeIf { it.first == day }?.second.orEmpty()
         lastOn = day to ids
-        (before - ids.toSet()).forEach { id -> entries.watch(id).first()?.let { noticeDay(it.day) } }
+        gone = gone + (before - ids.toSet())
     }
 
-    private fun noticeDay(day: RippleDay) {
-        if (day != _day.value) wentTo = day
+    /** The other days [ids] are on by now. One that was deleted is on none, and one may have come back to today. */
+    suspend fun otherDaysOf(ids: List<EntryId>): List<RippleDay> {
+        val today = RippleDay.of(now())
+        return ids.mapNotNull { entries.watch(it).first()?.day }.filter { it != today }.distinct()
     }
 
-    fun wentToShown() {
-        wentTo = null
+    fun goneSaid(ids: List<EntryId>) {
+        gone = gone - ids.toSet()
     }
 
     /** A meal that was just saved and read, to be looked over while it is fresh. */
@@ -176,14 +180,15 @@ class TodayViewModel @Inject constructor(
             id.cancel()
         }) {
             val occurredAt = at ?: now()
-            id.complete(entries.save(EntryKind.Free(words.trim(), names), occurredAt, timeTapped = at != null))
+            val saved = entries.save(EntryKind.Free(words.trim(), names), occurredAt, timeTapped = at != null)
+            id.complete(saved)
             val more = text.text.toString().removePrefix(words).trimStart()
             text.clearText()
             text.addWords(more)
             setPhotos(photoNames - names.toSet())
             if (time == at) pickTime(null)
             refresh()
-            noticeDay(RippleDay.of(occurredAt))
+            if (RippleDay.of(occurredAt) != _day.value) gone = gone + saved
         }
     }
 
@@ -213,9 +218,9 @@ class TodayViewModel @Inject constructor(
     /** [onSaved] is not called when it could not be saved, so that nothing has to be entered again. */
     fun saveBowelMovement(form: BristolForm, urgent: Boolean, time: OffsetDateTime?, onSaved: () -> Unit) = whileBusy {
         val occurredAt = time ?: now()
-        entries.save(EntryKind.BowelMovement(form, urgent), occurredAt, timeTapped = time != null)
+        val saved = entries.save(EntryKind.BowelMovement(form, urgent), occurredAt, timeTapped = time != null)
         refresh()
-        noticeDay(RippleDay.of(occurredAt))
+        if (RippleDay.of(occurredAt) != _day.value) gone = gone + saved
         onSaved()
     }
 
