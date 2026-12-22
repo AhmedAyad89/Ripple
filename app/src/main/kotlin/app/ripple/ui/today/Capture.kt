@@ -20,7 +20,7 @@ import java.io.InputStream
 /** A photo that is still elsewhere. Once a copy is kept, [onKept] may clear it away. */
 class PhotoSource(val open: () -> InputStream?, val onKept: () -> Unit = {})
 
-/** The ways in besides typing. Each opens another app, which hands back what it got. */
+/** The ways in besides typing. */
 class Capture(val takePhoto: () -> Unit, val pickPhotos: () -> Unit, val speak: () -> Unit)
 
 @Composable

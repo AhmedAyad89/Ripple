@@ -5,6 +5,9 @@
     <!-- Only for the Claude API. Nothing outside the claude package opens a connection. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- To dictate. The phone's own speech service does the listening; Ripple keeps no recording. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- What Garmin Connect puts into Health Connect. Read only: Ripple writes nothing there. -->
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
@@ -17,6 +20,9 @@
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <!-- Health Connect, which is an app of its own before Android 14. -->
         <package android:name="com.google.android.apps.healthdata" />
     </queries>

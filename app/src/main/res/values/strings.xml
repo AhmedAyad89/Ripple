@@ -26,6 +26,11 @@
     <string name="no_camera">This phone has no camera app</string>
     <string name="no_gallery">This phone has no app to pick photos</string>
     <string name="no_speech">This phone has no app that takes dictation</string>
+    <string name="no_microphone">To dictate, allow the microphone in the phone’s settings.</string>
+    <string name="listening">Listening</string>
+    <string name="listening_hint">Take your time. Pauses are fine.</string>
+    <string name="done">Done</string>
+    <string name="dictation_failed">Dictation stopped. What was heard is kept.</string>
     <string name="now">Now</string>
     <string name="when_was_it">When was it?</string>
     <string name="set_time">Set</string>
