@@ -70,7 +70,7 @@ class TestApp {
     val today by lazy { TodayViewModel(entries, photos, clock, saved) }
     val health = HealthEvents(database)
     val healthSource = FakeHealth()
-    private val overview by lazy { OverviewViewModel(entries, health, clock) }
+    val overview by lazy { OverviewViewModel(entries, health, clock) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {

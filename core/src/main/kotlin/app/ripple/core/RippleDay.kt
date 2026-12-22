@@ -16,6 +16,10 @@ value class RippleDay(val date: LocalDate) : Comparable<RippleDay> {
 
     override fun toString(): String = date.toString()
 
+    operator fun plus(days: Int): RippleDay = RippleDay(date.plusDays(days.toLong()))
+
+    operator fun minus(days: Int): RippleDay = this + -days
+
     companion object {
         private const val START_HOUR = 2L
 

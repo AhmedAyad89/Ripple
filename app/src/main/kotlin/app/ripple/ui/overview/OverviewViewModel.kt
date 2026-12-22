@@ -9,53 +9,133 @@ import app.ripple.data.Entries
 import app.ripple.data.HealthEvents
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import java.time.DayOfWeek
+import java.time.Duration
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
-/** What the user logged on a day, and the sleep and workouts a watch recorded. */
-data class DayList(val entries: List<Entry>, val recorded: List<HealthEvent>)
+enum class Zoom(val days: Int) { Day(1), Week(7), Month(30) }
 
-/** One day at a time, starting with yesterday, since today has its own screen. */
+/** What Overview shows: the days from [first] to [last]. */
+data class Shown(
+    val zoom: Zoom,
+    val first: RippleDay,
+    val last: RippleDay,
+    val today: RippleDay,
+    val days: List<DaySummary>,
+    /** What the user logged, and what a watch recorded. */
+    val entries: List<Entry>,
+    val recorded: List<HealthEvent>,
+    val usualSleep: ClosedRange<Duration>?,
+    /** The day was picked in a week or month, which back returns to. */
+    val canGoBack: Boolean
+)
+
+/** Starts with the week that yesterday was in, since today has its own screen. */
 @HiltViewModel
 class OverviewViewModel @Inject constructor(
     private val entries: Entries,
     private val health: HealthEvents,
     private val clock: Clock
 ) : ViewModel() {
-    private var openedOn = today()
-    private val _day = MutableStateFlow(openedOn.plus(days = -1))
-    val day: StateFlow<RippleDay> = _day.asStateFlow()
+    /** The [day] is in the week or month that is shown, wherever in it. */
+    private data class Place(val zoom: Zoom, val day: RippleDay, val today: RippleDay, val cameFrom: Place? = null)
 
-    /** Null while a day is loading. */
+    private val place = MutableStateFlow(start())
+
+    /** Null until it has loaded. Always whole: the days, and what is said about them, change together. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val list: StateFlow<DayList?> = _day
-        .flatMapLatest { day -> combine(entries.on(day), health.sessions(day, day), ::DayList) }
+    val shown: StateFlow<Shown?> = place.flatMapLatest(::load)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun today(): RippleDay = RippleDay.of(OffsetDateTime.now(clock))
+    private fun load(place: Place): Flow<Shown> {
+        val (first, last) = place.span()
+        val nightsFrom = minOf(first, last - (NIGHTS - 1))
+        return combine(entries.between(first, last), health.sessions(nightsFrom, last)) { entries, recorded ->
+            val nights = summarize(last - (NIGHTS - 1), last, emptyList(), recorded).mapNotNull { it.slept }
+            Shown(
+                place.zoom,
+                first,
+                last,
+                place.today,
+                summarize(first, last, entries, recorded),
+                entries,
+                recorded.filter { it.day >= first },
+                usualSleep(nights),
+                canGoBack = place.cameFrom != null
+            )
+        }
+    }
 
-    /** Call when the screen comes back. On a new day it starts with yesterday again. */
+    /** A week runs from Monday to Sunday. Months are the last 30 days, the 30 before those, and so on. */
+    private fun Place.span(): Pair<RippleDay, RippleDay> = when (zoom) {
+        Zoom.Day -> day to day
+
+        Zoom.Week -> {
+            val monday = RippleDay(day.date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+            monday to monday + (Zoom.Week.days - 1)
+        }
+
+        Zoom.Month -> {
+            val back = ChronoUnit.DAYS.between(day.date, today.date).toInt()
+            val last = today - back / Zoom.Month.days * Zoom.Month.days
+            last - (Zoom.Month.days - 1) to last
+        }
+    }
+
+    private fun start(): Place {
+        val today = today()
+        return Place(Zoom.Week, today - 1, today)
+    }
+
+    private fun today() = RippleDay.of(OffsetDateTime.now(clock))
+
+    /** Call when the screen comes back. On a new day it starts afresh. */
     fun refresh() {
-        if (openedOn == today()) return
-        openedOn = today()
-        _day.value = openedOn.plus(days = -1)
+        if (place.value.today != today()) place.value = start()
     }
 
-    fun earlier() {
-        _day.value = _day.value.plus(days = -1)
+    fun show(zoom: Zoom) {
+        place.value = place.value.copy(zoom = zoom, cameFrom = null)
     }
 
-    fun later() {
-        if (_day.value < today()) _day.value = _day.value.plus(days = 1)
+    /** Goes to the week, month or day that [day] is in. */
+    fun jumpTo(day: RippleDay) {
+        place.value = place.value.copy(day = day, cameFrom = null)
     }
 
-    private fun RippleDay.plus(days: Long) = RippleDay(date.plusDays(days))
+    /** Opens a [day] that was picked in a week or month. */
+    fun open(day: RippleDay) {
+        place.value = place.value.copy(zoom = Zoom.Day, day = day, cameFrom = place.value)
+    }
+
+    /** From an opened day to where it was picked. */
+    fun back() {
+        place.value = place.value.cameFrom ?: return
+    }
+
+    fun earlier() = move(-1)
+
+    fun later() = move(1)
+
+    private fun move(by: Int) {
+        val now = place.value
+        if (by > 0 && now.span().second >= now.today) return
+        place.value = now.copy(day = minOf(now.day + by * now.zoom.days, now.today))
+    }
+
+    private companion object {
+        /** Your usual is taken from this many nights, up to the last day that is shown. */
+        const val NIGHTS = 28
+    }
 }

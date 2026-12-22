@@ -14,7 +14,12 @@ import java.util.Locale
 
 private val ClockTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 private val Weekday = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
+private val ShortDay = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val ShortWeekday = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 private val FullDay = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.ENGLISH)
+
+/** Follows a date that is not of this year. */
+private fun RippleDay.year(today: RippleDay) = if (date.year == today.date.year) "" else " ${date.year}"
 
 /** "7 h 20", as on Overview's charts. */
 @Composable
@@ -26,12 +31,22 @@ fun RippleDay.weekday(): String = Weekday.format(date)
 
 fun RippleDay.full(): String = FullDay.format(date)
 
+/** "Mon", over a column. */
+fun RippleDay.shortWeekday(): String = ShortWeekday.format(date)
+
+/** "30 Nov – 6 Dec", or "7 – 13 Dec" within a month. In another year than [today]'s, "1 – 7 Jan 2024". */
+fun spanOf(first: RippleDay, last: RippleDay, today: RippleDay): String {
+    val isOneMonth = first.date.month == last.date.month && first.date.year == last.date.year
+    val from = if (isOneMonth) first.date.dayOfMonth.toString() else ShortDay.format(first.date)
+    return "$from – ${ShortDay.format(last.date)}${last.year(today)}"
+}
+
 /** The day as someone would say it on [today]. */
 @Composable
 fun RippleDay.spoken(today: RippleDay): String = when (date) {
     today.date -> stringResource(R.string.tab_today)
     today.date.minusDays(1) -> stringResource(R.string.yesterday)
-    else -> full()
+    else -> full() + year(today)
 }
 
 /** Says that an entry is on [day], and so not on [today]. */
