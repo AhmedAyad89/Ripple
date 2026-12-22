@@ -18,7 +18,7 @@ flowchart TB
         direction LR
         backup["<b>backup</b><br/>export and restore"]
         imports["<b>imports</b><br/>Health Connect, Juggluco,<br/>the old-Ripple zip"]
-        days["<b>days</b><br/>rebuilds the days<br/>that were touched"]
+        days["<b>days</b><br/>builds the levels<br/>of the days"]
         reading["<b>reading</b><br/>has Claude read an entry<br/>and tag foods"]
         coach["<b>coach</b><br/>turns, tools,<br/>notebook, trials"]
     end
@@ -51,7 +51,7 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
 | `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import | 3 |
-| `days` | Loads a day's rows, calls the day build in `core`, stores the result | 4 |
+| `days` | While the app is open, builds the levels of all days anew whenever the record changes: loads the evidence, calls the day build in `core`, stores what is different. So no day can be forgotten, and there is nothing to say which were touched. The coach's daily look will have to run it first, since it comes while the app is closed | 4 |
 | `coach` | The turn loop, the tools, the notebook, trials, the daily look and weekly review, their prompts | 5 |
 | `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The daily look runs in the morning (guess) | 2 |
 | `ui` | Screens and their view models, the theme, the shared parts. Composables hold no logic that a test would want to reach | 1 |

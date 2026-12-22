@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.Change
+import app.ripple.core.DayLevel
 import app.ripple.core.EntryKind
 import app.ripple.core.FoodName
 import app.ripple.core.Ingredient
@@ -16,6 +17,7 @@ import app.ripple.core.Reading
 import app.ripple.core.RippleDay
 import app.ripple.core.Severity
 import app.ripple.core.Symptom
+import app.ripple.core.buildDays
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -53,6 +55,26 @@ class MigrationTest {
         assertEquals("the deleted one is kept too", 4, database.count("entry"))
         assertEquals(5L, AiCalls(database, TestClock(Instant.EPOCH)).costSince(Instant.EPOCH).first())
         database.close()
+    }
+
+    @Test
+    fun `from every earlier version the levels of the days can be built`() = runBlocking {
+        val first = RippleDay(LocalDate.parse("2026-12-20"))
+        for (version in 1 until RippleDatabase.VERSION) {
+            val file = File(context.cacheDir, "version$version.db").also { writeADay(it, version) }
+            val database = RippleDatabase.open(context, file)
+            val days = Days(database)
+            days.keep(buildDays(days.evidence.first()))
+            assertEquals(
+                "from version $version",
+                mapOf(
+                    first to DayLevel(Level.Meh, isTapped = false),
+                    first + 1 to DayLevel(Level.Meh, isTapped = true)
+                ),
+                days.between(first, first + 1).first().mapValues { it.value.getValue(Axis.Gut) }
+            )
+            database.close()
+        }
     }
 
     @Test

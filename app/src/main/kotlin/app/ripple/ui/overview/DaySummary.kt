@@ -44,9 +44,6 @@ val Severity.strength: Int
         Severity.Severe -> 3
     }
 
-/** Forms 3 to 5 are ordinary; harder and looser ones are drawn as a ring. */
-val BristolForm.isOff: Boolean get() = value !in 3..5
-
 fun OffsetDateTime.hourOf(day: RippleDay): Float =
     Duration.between(day.date.atStartOfDay(), toLocalDateTime()).seconds / 3600f
 

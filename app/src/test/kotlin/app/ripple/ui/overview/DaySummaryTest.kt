@@ -131,11 +131,6 @@ class DaySummaryTest {
     }
 
     @Test
-    fun `forms 3 to 5 are ordinary`() {
-        assertEquals(listOf(1, 2, 6, 7), (1..7).filter { BristolForm(it).isOff })
-    }
-
-    @Test
     fun `every movement has a place of its own`() {
         for (count in listOf(1, 3, 4, 8)) {
             for (perRow in listOf(1, 3)) {

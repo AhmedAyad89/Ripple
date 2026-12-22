@@ -11,8 +11,10 @@ import app.ripple.core.GlucoseReading
 import app.ripple.core.Level
 import app.ripple.core.Portion
 import app.ripple.core.RippleDay
+import app.ripple.core.buildDays
 import app.ripple.data.AiCalls
 import app.ripple.data.CallPurpose
+import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
@@ -257,6 +259,8 @@ class BackupTest {
         health.keep(listOf(night("night", "2026-12-20T23:30+01:00", "2026-12-21T06:50+01:00")))
         health.synced(HealthSync("Sleep", "token", clock.now))
         Glucose(database).keep(listOf(GlucoseReading(now, mgdl = 99, sensor = "MADE-UP-1")))
+        val days = Days(database)
+        days.keep(buildDays(days.evidence.first()))
     }
 
     private suspend fun export() = ByteArrayOutputStream().also { out -> backup.export { out } }.toByteArray()
