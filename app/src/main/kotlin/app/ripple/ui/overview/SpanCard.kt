@@ -13,10 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -27,7 +24,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.RippleDay
@@ -41,14 +37,16 @@ import java.time.Duration
 
 /**
  * A week or a month, with a column for each day, so that what happened on a day stands under one another. A tap on a
- * column opens the day. So does sliding across them, which says through [onPick] which day the finger is on.
+ * column opens the day. So does sliding across them, which says through [onPick] which day the finger is on: it is then
+ * [picked].
  */
 @Composable
-fun SpanCard(shown: Shown, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay) -> Unit) {
+fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay) -> Unit) {
     RippleCard(padding = PaddingValues(12.dp)) {
         Box {
             Column {
                 Header(shown)
+                Logged(shown.days)
                 Sleep(shown)
                 Meals(shown.days)
                 Gut(shown)
@@ -58,7 +56,7 @@ fun SpanCard(shown: Shown, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay) -> 
                 }
                 Training(shown)
             }
-            Days(shown, onPick, onOpen, Modifier.matchParentSize().padding(start = LaneNames))
+            Days(shown, picked, onPick, onOpen, Modifier.matchParentSize().padding(start = LaneNames))
         }
     }
 }
@@ -73,13 +71,13 @@ private inline fun DrawScope.eachDay(days: List<DaySummary>, draw: (x: Float, da
 
 @Composable
 private fun Header(shown: Shown) {
-    val measurer = rememberTextMeasurer(cacheSize = 32)
+    val measurer = rememberChartMeasurer(cacheSize = 32)
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
     Lane("", if (shown.isWeek) 32.dp else 16.dp) {
         eachDay(shown.days) { x, (day) ->
             val number = measurer.measure(day.date.dayOfMonth.toString(), small)
-            val color = if (day > shown.today) colors.outline else colors.onSurface
+            val color = if (day > shown.today) colors.onSurfaceVariant else colors.onSurface
             if (shown.isWeek) {
                 words(measurer.measure(day.shortWeekday(), small), x, 0f, colors.onSurfaceVariant)
                 words(number, x, 15.dp.toPx(), color)
@@ -87,6 +85,15 @@ private fun Header(shown: Shown) {
                 words(number, x, 0f, color)
             }
         }
+    }
+}
+
+/** Tells a day with only an unread entry or a note, or without symptoms, from one that nothing is known of. */
+@Composable
+private fun Logged(days: List<DaySummary>) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Lane(stringResource(R.string.logged), 16.dp) {
+        eachDay(days) { x, day -> if (day.logged > 0) drawCircle(color, 2.dp.toPx(), Offset(x, center.y)) }
     }
 }
 
@@ -100,7 +107,7 @@ private fun Sleep(shown: Shown) {
         stringResource(R.string.sleep_average, mean.hoursAndMinutes())
     }
     SectionTitle(stringResource(R.string.sleep), average)
-    val measurer = rememberTextMeasurer(cacheSize = 16)
+    val measurer = rememberChartMeasurer(cacheSize = 16)
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
     val usual = shown.usualSleep
@@ -131,7 +138,7 @@ private fun Sleep(shown: Shown) {
 @Composable
 private fun Meals(days: List<DaySummary>) {
     SectionTitle(stringResource(R.string.meals), stringResource(R.string.meals_note))
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberChartMeasurer()
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
     Lane("", 64.dp) {
@@ -153,22 +160,21 @@ private fun Gut(shown: Shown) {
     SectionTitle(stringResource(R.string.gut), stringResource(R.string.gut_note))
     Ticks(stringResource(R.string.symptoms_short), shown) { it.gut }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Lane(stringResource(R.string.movements), 24.dp) {
+    // One below the other in a month's narrow columns. The lane grows with the fullest day, so that none is left out.
+    val perRow = if (shown.isWeek) 3 else 1
+    val radius = if (shown.isWeek) 3.dp else 2.5.dp
+    val step = radius * 2 + 2.dp
+    val rows = shown.days.maxOf { (it.movements.size + perRow - 1) / perRow }
+    Lane(stringResource(R.string.movements), maxOf(24.dp, step * rows + 2.dp)) {
         eachDay(shown.days) { x, day ->
-            // Side by side in a week, and on top of one another in a month's narrow columns.
-            val radius = if (shown.isWeek) 3.dp else 2.5.dp
-            val step = (radius * 2 + 2.dp).toPx()
-            val all = day.movements.take(if (shown.isWeek) 4 else 3)
-            all.forEachIndexed { index, movement ->
-                val away = (index - (all.size - 1) / 2f) * step
-                val at = if (shown.isWeek) Offset(x + away, center.y) else Offset(x, center.y + away)
-                movement(at, movement.what, radius, color)
+            day.movements.zip(placesAround(day.movements.size, perRow)) { movement, place ->
+                movement(Offset(x, center.y) + place * step.toPx(), movement.what, radius, color)
             }
         }
     }
 }
 
-/** In a month only a day's strongest fits. */
+/** In a week a day's five strongest fit, and in a month only the strongest. The line under the card says so. */
 @Composable
 private fun Ticks(name: String, shown: Shown, of: (DaySummary) -> List<Moment<Severity>>) {
     val color = MaterialTheme.colorScheme.onSurface
@@ -194,7 +200,7 @@ private fun Training(shown: Shown) {
         pluralStringResource(R.plurals.workouts, sessions, sessions) + ", " + stringResource(R.string.training_note)
     }
     SectionTitle(stringResource(R.string.training), note)
-    val measurer = rememberTextMeasurer(cacheSize = 16)
+    val measurer = rememberChartMeasurer(cacheSize = 16)
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
     Lane(stringResource(R.string.workouts), 48.dp) {
@@ -219,13 +225,15 @@ private val DaySummary.trained get() = workouts.sumOf { it.duration.toMinutes() 
 
 /** Lies over the whole card and takes the taps. Days to come can't be opened. */
 @Composable
-private fun Days(shown: Shown, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay) -> Unit, modifier: Modifier) {
-    var picked by remember(shown.first, shown.zoom) { mutableStateOf<RippleDay?>(null) }
+private fun Days(
+    shown: Shown,
+    picked: RippleDay?,
+    onPick: (RippleDay?) -> Unit,
+    onOpen: (RippleDay) -> Unit,
+    modifier: Modifier
+) {
     val open by rememberUpdatedState(onOpen)
-    val pick by rememberUpdatedState { day: RippleDay? ->
-        picked = day
-        onPick(day)
-    }
+    val pick by rememberUpdatedState(onPick)
     val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
     Row(
         modifier.pointerInput(shown.first, shown.last, shown.today) {
@@ -233,23 +241,28 @@ private fun Days(shown: Shown, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay)
                 val index = (x / size.width * shown.days.size).toInt().coerceIn(shown.days.indices)
                 return minOf(shown.days[index].day, shown.today)
             }
+            // Kept here too, since the finger can lift before [picked] has come round.
+            var under = shown.today
+            fun slideTo(x: Float) {
+                under = dayAt(x)
+                pick(under)
+            }
             detectHorizontalDragGestures(
-                onDragStart = { pick(dayAt(it.x)) },
+                onDragStart = { slideTo(it.x) },
                 onDragCancel = { pick(null) },
                 onDragEnd = {
-                    val day = picked
                     pick(null)
-                    if (day != null) open(day)
+                    open(under)
                 },
                 onHorizontalDrag = { change, _ ->
                     change.consume()
-                    pick(dayAt(change.position.x))
+                    slideTo(change.position.x)
                 }
             )
         }
     ) {
         shown.days.forEach { day ->
-            val inWords = day.inWords()
+            val inWords = day.inWords(shown.today)
             Box(
                 Modifier
                     .weight(1f)
@@ -265,11 +278,12 @@ private fun Days(shown: Shown, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay)
 
 /** For a screen reader, which sees nothing of the drawing. */
 @Composable
-private fun DaySummary.inWords(): String {
+private fun DaySummary.inWords(today: RippleDay): String {
     @Composable
     fun count(plural: Int, count: Int) = if (count == 0) null else pluralStringResource(plural, count, count)
     return listOfNotNull(
         day.full(),
+        count(R.plurals.entries, logged) ?: stringResource(R.string.none_logged).takeIf { day <= today },
         slept?.let { stringResource(R.string.slept, it.hoursAndMinutes()) },
         count(R.plurals.meals, meals.size),
         count(R.plurals.symptoms, gut.size + otherSymptoms.size),

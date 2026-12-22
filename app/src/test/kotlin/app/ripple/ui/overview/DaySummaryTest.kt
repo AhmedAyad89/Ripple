@@ -6,6 +6,7 @@ import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
 import app.ripple.core.HealthData
+import app.ripple.core.Level
 import app.ripple.core.Meal
 import app.ripple.core.Reading
 import app.ripple.core.ReadingStatus
@@ -26,8 +27,12 @@ class DaySummaryTest {
     private val sunday = RippleDay(LocalDate.parse("2026-12-20"))
     private val monday = sunday + 1
 
-    private fun entry(at: String, kind: EntryKind = EntryKind.Free("words"), reading: Reading? = null) =
-        Entry(EntryId(1), OffsetDateTime.parse(at), TimeFrom.Saved, Instant.EPOCH, ReadingStatus.Ready, kind, reading)
+    private fun entry(
+        at: String,
+        kind: EntryKind = EntryKind.Free("words"),
+        reading: Reading? = null,
+        status: ReadingStatus = ReadingStatus.Ready
+    ) = Entry(EntryId(1), OffsetDateTime.parse(at), TimeFrom.Saved, Instant.EPOCH, status, kind, reading)
 
     private val soup =
         Reading("Soup", Meal("Soup", eatenOut = false, portion = null, ingredients = emptyList()), listOf())
@@ -39,6 +44,7 @@ class DaySummaryTest {
         val (one, two) = summarize(sunday, monday, emptyList(), emptyList())
         assertEquals(listOf(sunday, monday), listOf(one.day, two.day))
         assertEquals(null, one.slept)
+        assertEquals(0, one.logged)
         assertEquals(emptyList<Any>(), one.meals + one.gut + one.otherSymptoms + one.movements + one.workouts)
     }
 
@@ -89,6 +95,55 @@ class DaySummaryTest {
         ).single()
         assertEquals(listOf(Moment(13.5f, Severity.Mild), Moment(15f, Severity.Severe)), day.gut)
         assertEquals(listOf(Moment(15f, Severity.Moderate)), day.otherSymptoms)
+    }
+
+    @Test
+    fun `whatever was logged counts, read or not, and Garmin's own doesn't`() {
+        val good = Symptom("Fresh", Axis.Energy, Severity.Good, startedAt = null)
+        val (one, two) = summarize(
+            sunday,
+            monday,
+            listOf(
+                entry("2026-12-20T09:00+01:00", status = ReadingStatus.Pending),
+                entry("2026-12-20T10:00+01:00", status = ReadingStatus.Failed),
+                entry("2026-12-20T11:00+01:00", EntryKind.DayTap(Axis.Gut, Level.Fine)),
+                entry("2026-12-20T12:00+01:00", reading = reading(good)),
+                entry("2026-12-20T13:00+01:00", reading = reading())
+            ),
+            listOf(night("night", "2026-12-20T23:00+01:00", "2026-12-21T07:00+01:00"))
+        )
+        assertEquals(5 to 0, one.logged to two.logged)
+    }
+
+    @Test
+    fun `a nap alone is no night, but a short night and a long sleep by day are`() {
+        fun day(from: String, to: String) = summarize(
+            sunday,
+            sunday,
+            emptyList(),
+            listOf(night("sleep", "2026-12-20T$from+01:00", "2026-12-20T$to+01:00"))
+        ).single()
+        assertEquals(null, day("15:00", "15:20").slept)
+        assertEquals("the day still shows it", 1, day("15:00", "15:20").sleep.size)
+        assertEquals(Duration.ofHours(2), day("03:30", "05:30").slept)
+        assertEquals(Duration.ofHours(4), day("09:00", "13:00").slept)
+    }
+
+    @Test
+    fun `forms 3 to 5 are ordinary`() {
+        assertEquals(listOf(1, 2, 6, 7), (1..7).filter { BristolForm(it).isOff })
+    }
+
+    @Test
+    fun `every movement has a place of its own`() {
+        for (count in listOf(1, 3, 4, 8)) {
+            for (perRow in listOf(1, 3)) {
+                val places = placesAround(count, perRow)
+                assertEquals(count, places.toSet().size)
+                assertEquals(minOf(count, perRow), places.groupBy { it.y }.maxOf { it.value.size })
+                assertEquals("around the middle", 0f, places.map { it.y }.let { it.first() + it.last() })
+            }
+        }
     }
 
     @Test

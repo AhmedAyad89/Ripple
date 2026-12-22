@@ -14,7 +14,9 @@ import java.time.OffsetDateTime
 /** What Overview draws of a day. Nothing in it is a judgement: a day without anything is only a gap. */
 data class DaySummary(
     val day: RippleDay,
-    /** All of a day's sleep, naps too. Null when none was recorded, which doesn't mean there was none. */
+    /** How many entries the user logged, read or not. */
+    val logged: Int,
+    /** All of a day's sleep, naps too. Null when no night was recorded, which doesn't mean there was none. */
     val slept: Duration?,
     val meals: List<Moment<Unit>>,
     val gut: List<Moment<Severity>>,
@@ -67,7 +69,8 @@ private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<Healt
     val sleep = recorded.filter { it.data is HealthData.Sleep }
     return DaySummary(
         day = day,
-        slept = sleep.map { it.asleep }.reduceOrNull(Duration::plus),
+        logged = entries.size,
+        slept = sleep.takeIf { all -> all.any { it.isNight(day) } }?.map { it.asleep }?.reduce(Duration::plus),
         meals = byTime.filter { it.reading?.meal != null }.map { Moment(it.occurredAt.hourOf(day), Unit) },
         gut = symptoms.filter { it.first == Axis.Gut }.map { it.second },
         otherSymptoms = symptoms.filter { it.first != Axis.Gut }.map { it.second },
@@ -78,6 +81,10 @@ private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<Healt
         workouts = recorded.filter { it.data is HealthData.Workout }
     )
 }
+
+/** Anything shorter by day is a nap, as when the watch was off at night. */
+private fun HealthEvent.isNight(day: RippleDay) =
+    asleep >= Duration.ofHours(3) || (start.hourOf(day) < 6 && end.hourOf(day) > 0)
 
 /** The middle half of these nights, or null when there are too few to call anything usual. */
 fun usualSleep(nights: List<Duration>): ClosedRange<Duration>? {

@@ -2,6 +2,7 @@ package app.ripple.ui.overview
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +12,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -19,10 +22,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.ripple.core.BristolForm
@@ -33,13 +42,33 @@ import app.ripple.core.Severity
 /** The names of the lanes stand left of the drawing. */
 val LaneNames = 68.dp
 
-/** A part of a card, with a [note] on how to read it. */
+/** Text in the drawings grows only a little with the phone's font size, since the columns can't grow with it. */
+@Composable
+private fun chartDensity() = LocalDensity.current.let { Density(it.density, minOf(it.fontScale, 1.1f)) }
+
+@Composable
+fun rememberChartMeasurer(cacheSize: Int = 8): TextMeasurer {
+    val fonts = LocalFontFamilyResolver.current
+    val locales = LocalLocaleList.current
+    val density = chartDensity()
+    val direction = LocalLayoutDirection.current
+    return remember(fonts, locales, density, direction, cacheSize) {
+        TextMeasurer(fonts, locales, density, direction, cacheSize)
+    }
+}
+
+/** A part of a card, with a [note] on how to read it, which goes to its own line when it doesn't fit. */
 @Composable
 fun SectionTitle(title: String, note: String? = null, isFirst: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     if (!isFirst) HorizontalDivider(Modifier.padding(vertical = 10.dp), color = colors.outlineVariant)
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge)
+    // Read out as one, since the note alone lies under the columns that take the taps.
+    FlowRow(
+        Modifier.fillMaxWidth().padding(bottom = 6.dp).semantics(mergeDescendants = true) { heading() },
+        Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.Bottom
+    ) {
+        Text(title, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelLarge)
         if (note != null) Text(note, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -48,13 +77,15 @@ fun SectionTitle(title: String, note: String? = null, isFirst: Boolean = false) 
 @Composable
 fun Lane(name: String, height: Dp, draw: DrawScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            name,
-            Modifier.width(LaneNames),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            style = MaterialTheme.typography.labelSmall
-        )
+        CompositionLocalProvider(LocalDensity provides chartDensity()) {
+            Text(
+                name,
+                Modifier.width(LaneNames),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
         Canvas(Modifier.weight(1f).height(height), draw)
     }
 }
@@ -79,6 +110,16 @@ fun DrawScope.movement(at: Offset, form: BristolForm, radius: Dp, color: Color) 
     drawCircle(color, radius.toPx() - line / 2, at, style = Stroke(line))
 } else {
     drawCircle(color, radius.toPx(), at)
+}
+
+/**
+ * Where each of [count] dots stands around the middle of its day, in steps: in the order they came, in rows of at most
+ * [perRow].
+ */
+fun placesAround(count: Int, perRow: Int): List<Offset> = (0 until count).chunked(perRow).let { rows ->
+    rows.flatMapIndexed { y, row ->
+        row.indices.map { x -> Offset(x - (row.size - 1) / 2f, y - (rows.size - 1) / 2f) }
+    }
 }
 
 /** Text with its middle at [x]. */

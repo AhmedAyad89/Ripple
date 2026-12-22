@@ -81,6 +81,9 @@
     <string name="jump_go">Go</string>
     <string name="open_day">Tap a day to open it.</string>
     <string name="pick_day">Tap or slide across the chart to open a day.</string>
+    <string name="strongest_drawn">Where a day’s symptoms don’t fit, the strongest are drawn.</string>
+    <string name="logged">Logged</string>
+    <string name="none_logged">nothing logged</string>
     <string name="sleep">Sleep</string>
     <string name="sleep_average">average %1$s</string>
     <string name="sleep_usual">Usual</string>
@@ -98,6 +101,10 @@
     <string name="food">Food</string>
     <string name="other">Other</string>
     <string name="minutes">%1$d min</string>
+    <plurals name="entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
     <plurals name="meals">
         <item quantity="one">%1$d meal</item>
         <item quantity="other">%1$d meals</item>

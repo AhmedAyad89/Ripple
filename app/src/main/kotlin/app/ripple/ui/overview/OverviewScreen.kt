@@ -33,7 +33,6 @@ import app.ripple.core.RippleDay
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
 import app.ripple.ui.entry.EntryViewModel
-import app.ripple.ui.full
 import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.QuietButton
 import app.ripple.ui.parts.RippleCard
@@ -53,8 +52,8 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     val latest by model.shown.collectAsStateWithLifecycle()
     var isJumping by rememberSaveable { mutableStateOf(false) }
 
-    /** The day under the finger, while it slides across the columns. */
-    var picked by remember { mutableStateOf<RippleDay?>(null) }
+    /** The day under the finger, while it slides across the columns. A new span forgets it. */
+    var picked by remember(latest?.first, latest?.last) { mutableStateOf<RippleDay?>(null) }
     BackHandler(enabled = latest?.canGoBack == true, onBack = model::back)
 
     Screen(
@@ -75,7 +74,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.earlier), model::earlier)
                 Text(
-                    picked?.full() ?: shown.title(),
+                    picked?.spoken(shown.today) ?: shown.title(),
                     Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge
@@ -91,9 +90,10 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
         if (shown.zoom == Zoom.Day) {
             OneDay(shown, entry, onOpen)
         } else {
-            SpanCard(shown, onPick = { picked = it }, onOpen = model::open)
+            SpanCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
+            val hint = stringResource(if (shown.zoom == Zoom.Week) R.string.open_day else R.string.pick_day)
             Text(
-                stringResource(if (shown.zoom == Zoom.Week) R.string.open_day else R.string.pick_day),
+                hint + " " + stringResource(R.string.strongest_drawn),
                 Modifier.padding(horizontal = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
@@ -106,7 +106,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
 }
 
 @Composable
-private fun Shown.title() = if (zoom == Zoom.Day) first.spoken(today) else spanOf(first, last)
+private fun Shown.title() = if (zoom == Zoom.Day) first.spoken(today) else spanOf(first, last, today)
 
 private val Zoom.label: Int
     @StringRes get() = when (this) {

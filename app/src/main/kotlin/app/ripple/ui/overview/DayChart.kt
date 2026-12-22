@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.ui.hoursAndMinutes
@@ -19,7 +18,7 @@ import app.ripple.ui.parts.RippleCard
 /** Where in the day everything happened. The list under it says what it was. */
 @Composable
 fun DayChart(day: DaySummary) {
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberChartMeasurer()
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
 

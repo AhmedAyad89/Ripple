@@ -4,11 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -51,6 +53,8 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Duration
+import java.time.OffsetDateTime
+import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,6 +63,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
@@ -406,6 +411,89 @@ class RippleScreenTest {
     }
 
     @Test
+    fun `each day of a week says in words what is drawn of it, and so does each part`() = runBlocking {
+        fun at(time: String) = OffsetDateTime.parse("2026-12-$time+01:00")
+        app.entries.save(EntryKind.Free("soup"), at("15T13:00"), timeTapped = true)
+        app.claude.answers(SOUP_REPLY)
+        app.entries.save(EntryKind.Free("bloated and tired"), at("15T15:00"), timeTapped = true)
+        app.claude.answers(
+            """{"title":"Bloating","occurredAt":null,"meal":null,"symptoms":[
+                {"name":"Bloating","axis":"gut","severity":"mild","startedAt":null},
+                {"name":"Tired","axis":"energy","severity":"mild","startedAt":null}]}"""
+        )
+        app.reader.catchUp()
+        app.entries.save(EntryKind.BowelMovement(BristolForm(4), urgent = false), at("15T09:00"))
+        app.entries.save(EntryKind.Free("rice, not read yet"), at("16T13:00"))
+        app.health.keep(
+            listOf(
+                night("night", "2026-12-14T23:00+01:00", "2026-12-15T06:30+01:00"),
+                workout("run", "2026-12-15T18:00+01:00", 40, "Running")
+            )
+        )
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor(
+            hasContentDescription(
+                "Tuesday 15 Dec, 3 entries, Slept 7 h 30, 1 meal, 2 symptoms, 1 bowel movement, 1 workout"
+            )
+        )
+        compose.onNodeWithContentDescription("Wednesday 16 Dec, 1 entry").assertExists()
+        compose.onNodeWithContentDescription("Thursday 17 Dec, nothing logged").assertExists()
+
+        // Left of the columns, which would hide them from TalkBack.
+        val columns = compose.onNode(hasContentDescription("Monday 14 Dec", substring = true))
+            .getUnclippedBoundsInRoot().left
+        for ((title, note) in listOf("Sleep" to "average 7 h 30", "Training" to "1 workout, minutes")) {
+            val heading = compose.onNode(isHeading() and hasText(title) and hasText(note, substring = true))
+            assertTrue(title, heading.getUnclippedBoundsInRoot().left < columns)
+        }
+    }
+
+    @Test
+    fun `usual sleep needs seven nights, and a nap is none`() = runBlocking {
+        fun night(day: Int) = night("night$day", "2026-12-${day}T00:00+01:00", "2026-12-${day}T07:00+01:00")
+        app.health.keep((10..15).map(::night) + night("nap", "2026-12-16T15:00+01:00", "2026-12-16T15:20+01:00"))
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor("average 7 h 00")
+        assertEquals(null, app.overview.shown.value?.usualSleep)
+
+        app.health.keep(listOf(night(17)))
+        val seven = Duration.ofHours(7)
+        compose.waitForTruth { app.overview.shown.value?.usualSleep == seven..seven }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun `a week in large text on a small phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        fillTheMonth()
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        trainingStandsOverItsNote()
+        compose.draw("overview-week-large-text-light")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    fun `a week on a very narrow phone`() = runBlocking {
+        fillTheMonth()
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        trainingStandsOverItsNote()
+    }
+
+    /** The note doesn't fit beside the title, so it goes below it. */
+    private fun trainingStandsOverItsNote() {
+        val title = compose.onNodeWithText("Training", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val note = compose.onNode(hasText("dot = after 20:00", substring = true), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("$title, $note", title.bottom <= note.top)
+    }
+
+    @Test
     fun `sliding across a month picks a day of it`() = runBlocking {
         fillTheMonth()
         app.show(compose)
@@ -414,12 +502,7 @@ class RippleScreenTest {
         compose.draw("overview-month-light")
 
         val column = compose.onNode(hasContentDescription("Monday 23 Nov", substring = true))
-        column.performTouchInput {
-            down(center)
-            // Two columns past the slop, whatever that is.
-            moveBy(Offset(width * 5f, 0f))
-            moveBy(Offset(width * 5f, 0f))
-        }
+        column.slide(columns = 10)
         compose.waitFor("Thursday 3 Dec")
         captureScreenRoboImage("build/outputs/roborazzi/overview-month-sliding-light.png")
         column.performTouchInput { up() }
@@ -430,6 +513,64 @@ class RippleScreenTest {
         compose.waitFor("22 Nov – 21 Dec")
         compose.onNodeWithContentDescription("Earlier").performClick()
         compose.waitFor("23 Oct – 21 Nov")
+    }
+
+    @Test
+    fun `sliding past today picks today`() = runBlocking {
+        app.show(compose)
+        openOverview("Week")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("21 – 27 Dec")
+        val column = compose.onNode(hasContentDescription("Monday 21 Dec", substring = true))
+        column.slide(columns = 4)
+        compose.waitFor(title("Today"))
+        column.performTouchInput { up() }
+        compose.waitFor("Nothing logged.")
+        compose.onNode(title("Today")).assertExists()
+        Unit
+    }
+
+    @Test
+    fun `a slide that is cut short, or whose month goes away, opens nothing`() = runBlocking {
+        app.show(compose)
+        openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        val column = compose.onNode(hasContentDescription("Monday 23 Nov", substring = true))
+        column.slide(columns = 10)
+        compose.waitFor("Thursday 3 Dec")
+        column.performTouchInput { cancel() }
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.onNodeWithText("Month").assertIsSelected()
+
+        column.slide(columns = 10)
+        compose.waitFor("Thursday 3 Dec")
+        app.overview.earlier()
+        compose.waitFor("23 Oct – 21 Nov")
+        compose.onNode(hasContentDescription("Saturday 24 Oct", substring = true)).performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithText("23 Oct – 21 Nov").assertExists()
+        compose.onNodeWithText("Month").assertIsSelected()
+        Unit
+    }
+
+    @Test
+    fun `back from an opened day still leads to its week after moving on`() = runBlocking {
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        compose.onNode(hasContentDescription("Monday 14 Dec", substring = true)).performClick()
+        compose.waitFor("Monday 14 Dec")
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        compose.waitFor("Sunday 13 Dec")
+        Espresso.pressBack()
+        compose.waitFor("14 – 20 Dec")
+
+        compose.onNode(hasContentDescription("Monday 14 Dec", substring = true)).performClick()
+        compose.waitFor("Monday 14 Dec")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("Tuesday 15 Dec")
+        Espresso.pressBack()
+        compose.waitFor("14 – 20 Dec")
     }
 
     @Test
@@ -454,6 +595,22 @@ class RippleScreenTest {
         captureScreenRoboImage("build/outputs/roborazzi/overview-jump-light.png")
         compose.onNodeWithText("Go").performClick()
         compose.waitFor("30 Nov – 6 Dec")
+    }
+
+    @Test
+    fun `the date that is picked is the day that opens, west of UTC too`() = runBlocking {
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+        try {
+            app.show(compose)
+            openOverview("Day")
+            compose.onNodeWithContentDescription("Jump to a date").performClick()
+            compose.onNode(hasText("Wednesday, December 2, 2026", substring = true)).performClick()
+            compose.onNodeWithText("Go").performClick()
+            compose.waitFor("Wednesday 2 Dec")
+        } finally {
+            TimeZone.setDefault(zone)
+        }
     }
 
     @Test
@@ -620,6 +777,16 @@ class RippleScreenTest {
         }
         compose.waitForTruth { cleared }
         compose.waitFor("One zip with every entry and photo. Not exported yet.")
+    }
+
+    /** The large title between the arrows, not the tab. */
+    private fun title(text: String) = hasText(text) and !hasClickAction()
+
+    /** Puts a finger down and slides it to the right, without lifting it. */
+    private fun SemanticsNodeInteraction.slide(columns: Int) = performTouchInput {
+        down(center)
+        // The first half is past the slop, whatever that is.
+        repeat(2) { moveBy(Offset(width * columns / 2f, 0f)) }
     }
 
     private fun openOverview(zoom: String) {
