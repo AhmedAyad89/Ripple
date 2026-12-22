@@ -136,8 +136,9 @@ class OverviewViewModel @Inject constructor(
         if (place.value.today != today()) place.value = start()
     }
 
-    fun show(zoom: Zoom) {
-        place.value = place.value.copy(zoom = zoom, cameFrom = null)
+    /** Shows the day, week or longer that [marked] is in, or without one the day that was shown last. */
+    fun show(zoom: Zoom, marked: RippleDay?) {
+        place.value = place.value.copy(zoom = zoom, day = marked ?: place.value.day, cameFrom = null)
     }
 
     /** Goes to the week, month or day that [day] is in. */

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -28,9 +29,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
 import app.ripple.core.Axis
@@ -263,8 +268,8 @@ class OverviewScreenTest {
 
     @Test
     fun `only when symptoms are left out does Overview say which are drawn`() = runBlocking {
-        val week = "Tap a day to open it."
-        val month = "Tap or slide across the chart to open a day."
+        val week = "Tap a day to open it. Swipe for other weeks."
+        val month = "Tap a day to mark it, again to open it."
         val note = " Where a day’s symptoms don’t fit, the strongest are drawn."
 
         suspend fun symptoms(vararg axes: String) {
@@ -335,23 +340,42 @@ class OverviewScreenTest {
     }
 
     @Test
-    fun `sliding across a month picks a day of it`() = runBlocking {
+    fun `in a month a tap marks a day, and a second one or Open opens it`() = runBlocking {
         app.fillTheMonth()
         app.show(compose)
         compose.openOverview("Month")
         compose.waitFor("22 Nov – 21 Dec")
         compose.draw("overview-month-light")
 
-        val column = compose.onNode(hasContentDescription("Monday 23 Nov", substring = true))
-        column.slide(columns = 10)
-        compose.waitFor("Thursday 3 Dec")
-        captureScreenRoboImage("build/outputs/roborazzi/overview-month-sliding-light.png")
-        column.performTouchInput { up() }
+        fun column(day: String) = compose.onNode(hasContentDescription(day, substring = true))
+        column("Monday 23 Nov").performClick()
+        compose.waitFor("Monday 23 Nov")
+        // Another tap marks another day.
+        column("Thursday 3 Dec").performClick()
+        compose.waitFor(title("Thursday 3 Dec"))
+        column("Thursday 3 Dec").assertIsSelected()
+        column("Monday 23 Nov").assertIsNotSelected()
+        compose.onNodeWithText("Month").assertIsSelected()
+        compose.draw("overview-month-marked-light")
+        column("Thursday 3 Dec").performClick()
         compose.waitFor("Through the day")
-        compose.onNodeWithText("Thursday 3 Dec").assertExists()
+        compose.onNode(title("Thursday 3 Dec")).assertExists()
+        Espresso.pressBack()
+        compose.waitFor(title("22 Nov – 21 Dec"))
 
+        column("Friday 4 Dec").performClick()
+        compose.onNodeWithText("Open").performClick()
+        compose.waitFor("Through the day")
+        compose.onNode(title("Friday 4 Dec")).assertExists()
+
+        // Without a tap to open it, the zoom above leads to it too.
         compose.openOverview("Month")
-        compose.waitFor("22 Nov – 21 Dec")
+        compose.waitFor(title("22 Nov – 21 Dec"))
+        column("Thursday 3 Dec").performClick()
+        compose.openOverview("Week")
+        compose.waitFor(title("30 Nov – 6 Dec"))
+        compose.openOverview("Month")
+        compose.waitFor(title("22 Nov – 21 Dec"))
         compose.onNodeWithContentDescription("Earlier").performClick()
         compose.waitFor("23 Oct – 21 Nov")
     }
@@ -380,12 +404,12 @@ class OverviewScreenTest {
                 hasContentDescription("on average, 2 workouts", substring = true)
         )
         compose.draw("overview-half-year-light")
-        val column = compose.onNode(hasContentDescription("Week of 9 – 15 Nov", substring = true))
-        column.slide(columns = 5)
-        compose.waitFor(title("14 – 20 Dec"))
-        column.performTouchInput { cancel() }
-
-        compose.onNode(hasContentDescription("Week of 7 – 13 Dec", substring = true)).performClick()
+        val week = compose.onNode(hasContentDescription("Week of 7 – 13 Dec", substring = true))
+        week.performClick()
+        compose.waitFor(title("7 – 13 Dec"))
+        compose.onNodeWithText("6 months").assertIsSelected()
+        week.performClick()
+        compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Week }
         compose.waitFor(title("7 – 13 Dec"))
         compose.onNodeWithText("Week").assertIsSelected()
         compose.onNode(hasContentDescription("Tuesday 8 Dec", substring = true)).performClick()
@@ -403,24 +427,19 @@ class OverviewScreenTest {
     }
 
     @Test
-    fun `each week of six months opens itself, by tap or where the finger lifts`() = runBlocking {
+    fun `each week of six months opens itself`() = runBlocking {
         app.show(compose)
         compose.openOverview("6 months")
         compose.waitFor(title("29 Jun – 27 Dec"))
         // The first and the last.
         for (week in listOf("29 Jun – 5 Jul", "21 – 27 Dec")) {
-            compose.onNodeWithContentDescription("Week of $week, nothing known").performClick()
+            repeat(2) { compose.onNodeWithContentDescription("Week of $week, nothing known").performClick() }
+            compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Week }
             compose.waitFor(title(week))
             compose.onNodeWithText("Week").assertIsSelected()
             Espresso.pressBack()
             compose.waitFor(title("29 Jun – 27 Dec"))
         }
-        val column = compose.onNode(hasContentDescription("Week of 9 – 15 Nov", substring = true))
-        column.slide(columns = 5)
-        compose.waitFor(title("14 – 20 Dec"))
-        column.performTouchInput { up() }
-        compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Week }
-        compose.onNode(title("14 – 20 Dec")).assertExists()
         Unit
     }
 
@@ -476,41 +495,93 @@ class OverviewScreenTest {
     }
 
     @Test
-    fun `sliding past today picks today`() = runBlocking {
+    fun `a swipe leads to the earlier and the later span at every zoom, and never past now`() = runBlocking {
         app.show(compose)
-        compose.openOverview("Week")
-        compose.onNodeWithContentDescription("Later").performClick()
-        compose.waitFor("21 – 27 Dec")
-        val column = compose.onNode(hasContentDescription("Monday 21 Dec", substring = true))
-        column.slide(columns = 4)
-        compose.waitFor(title("Today"))
-        column.performTouchInput { up() }
-        compose.waitFor("Nothing logged.")
-        compose.onNode(title("Today")).assertExists()
-        Unit
+        for ((zoom, now, before) in listOf(
+            Triple("Week", "21 – 27 Dec", "14 – 20 Dec"),
+            Triple("Day", "Today", "Yesterday"),
+            Triple("Month", "22 Nov – 21 Dec", "23 Oct – 21 Nov"),
+            Triple("6 months", "29 Jun – 27 Dec", "29 Dec – 28 Jun")
+        )) {
+            compose.openOverview(zoom)
+            compose.waitForTruth { app.overview.shown.value?.zoom?.days == ZOOM_DAYS[zoom] }
+            val later = compose.onNodeWithContentDescription("Later")
+            while (app.overview.shown.value!!.let { it.last < it.today }) {
+                later.performClick()
+                compose.waitForIdle()
+            }
+            compose.waitFor(title(now))
+            compose.onRoot().performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+            compose.onNode(title(now)).assertExists()
+            compose.onRoot().performTouchInput { swipeRight() }
+            compose.waitFor(title(before))
+            compose.onRoot().performTouchInput { swipeLeft() }
+            compose.waitFor(title(now))
+        }
     }
 
     @Test
-    fun `a slide that is cut short, or whose month goes away, opens nothing`() = runBlocking {
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun `marking a day moves nothing, on a small phone too`() = runBlocking {
         app.show(compose)
         compose.openOverview("Month")
-        compose.waitFor("22 Nov – 21 Dec")
-        val column = compose.onNode(hasContentDescription("Monday 23 Nov", substring = true))
-        column.slide(columns = 10)
-        compose.waitFor("Thursday 3 Dec")
-        column.performTouchInput { cancel() }
-        compose.waitFor("22 Nov – 21 Dec")
-        compose.onNodeWithText("Month").assertIsSelected()
+        compose.waitFor(title("22 Nov – 21 Dec"))
+        val column = compose.onNode(hasContentDescription("Thursday 3 Dec", substring = true))
+        val place = column.getUnclippedBoundsInRoot()
+        column.performClick()
+        compose.waitFor("Open")
+        assertEquals(place, column.getUnclippedBoundsInRoot())
+        compose.draw("overview-month-marked-small-light")
+    }
 
-        column.slide(columns = 10)
-        compose.waitFor("Thursday 3 Dec")
-        app.overview.earlier()
-        compose.waitFor("23 Oct – 21 Nov")
-        compose.onNode(hasContentDescription("Saturday 24 Oct", substring = true)).performTouchInput { up() }
+    @Test
+    fun `what is shown follows the finger, and settles in its place`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor(title("14 – 20 Dec"))
+        fun left() = compose.onNode(hasContentDescription("Monday", substring = true)).getUnclippedBoundsInRoot().left
+        val place = left()
+        compose.onRoot().slide(by = 0.25f)
+        assertTrue(left() > place + 40.dp)
+        captureScreenRoboImage("build/outputs/roborazzi/overview-week-swiping-light.png")
+        compose.onRoot().performTouchInput { up() }
         compose.waitForIdle()
-        compose.onNodeWithText("23 Oct – 21 Nov").assertExists()
-        compose.onNodeWithText("Month").assertIsSelected()
-        Unit
+        assertEquals(place, left())
+        compose.onNode(title("14 – 20 Dec")).assertExists()
+
+        // Slowly too, if it is far enough.
+        compose.onRoot().slide(by = 0.6f)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitFor(title("7 – 13 Dec"))
+        compose.waitForIdle()
+        assertEquals(place, left())
+    }
+
+    @Test
+    fun `a swipe that is taken back or cut short, and a scroll, change nothing`() = runBlocking {
+        app.fillTheMonth()
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor(title("14 – 20 Dec"))
+        val root = compose.onRoot()
+        fun nothingChanged() {
+            compose.waitForIdle()
+            compose.onNode(title("14 – 20 Dec")).assertExists()
+            compose.onNodeWithText("Week").assertIsSelected()
+        }
+        root.slide(by = 0.6f)
+        root.slideOn(by = -0.55f)
+        root.performTouchInput { up() }
+        nothingChanged()
+
+        root.slide(by = 0.6f)
+        root.performTouchInput { cancel() }
+        nothingChanged()
+
+        // A thumb goes aside a little as it scrolls.
+        root.performTouchInput { swipe(center, center + Offset(width * 0.35f, -height * 0.4f)) }
+        nothingChanged()
     }
 
     @Test
@@ -625,7 +696,7 @@ class OverviewScreenTest {
         compose.draw("overview-week-glucose-light")
         compose.openOverview("Month")
         compose.waitFor("22 Nov – 21 Dec")
-        compose.onNode(hasText("Tap or slide across the chart", substring = true)).performScrollTo()
+        compose.onNode(hasText("Tap a day to mark it", substring = true)).performScrollTo()
         compose.draw("overview-month-glucose-light")
         compose.openOverview("Day")
         compose.waitFor("mmol/L")
@@ -669,10 +740,17 @@ class OverviewScreenTest {
     /** The large title between the arrows, not the tab. */
     private fun title(text: String) = hasText(text) and !hasClickAction()
 
-    /** Puts a finger down and slides it to the right, without lifting it. */
-    private fun SemanticsNodeInteraction.slide(columns: Int) = performTouchInput {
-        down(center)
-        // The first half is past the slop, whatever that is.
-        repeat(2) { moveBy(Offset(width * columns / 2f, 0f)) }
+    /** Puts a finger down and slides it slowly to the right, by this share of the width, without lifting it. */
+    private fun SemanticsNodeInteraction.slide(by: Float) {
+        performTouchInput { down(center - Offset(width * 0.3f, 0f)) }
+        slideOn(by)
+    }
+
+    private fun SemanticsNodeInteraction.slideOn(by: Float) = performTouchInput {
+        repeat(20) { moveBy(Offset(width * by / 20, 0f), delayMillis = 100) }
+    }
+
+    private companion object {
+        val ZOOM_DAYS = mapOf("Day" to 1, "Week" to 7, "Month" to 30, "6 months" to 26 * 7)
     }
 }
