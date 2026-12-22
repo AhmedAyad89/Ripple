@@ -38,43 +38,15 @@ renaming a meal earn their place?
 
 - One entry is one meal. Two meals are two entries; the app never splits one.
 - Entry detail shows a food's tags. When there are many, they are collapsed.
+- Unattended backup does not have to come before the imports. Until it exists, his own export is the only copy.
 
 **For Ahmed**
 
-- **Does unattended backup come before the imports?** Until it exists, his own export is the only copy of the record.
-  Assumed: no, he exports about once a week while he tries the app, and we decide after that.
 - **After some weeks of use:** does he often want to tap how a day was on the morning after? Today only takes taps for
   today, and an earlier day's tap can be deleted but not set again. Assumed: rarely, and words will do ("yesterday was
   meh"). If often, the same taps go on Overview's day.
 
-**Phone check**, about ten minutes, in this order. Tests can't cover these: they need a phone and a real key.
-
-*Before:* install the newest APK from [Releases](https://github.com/AhmedAyad89/Ripple/releases). For the key, sign in
-at [platform.claude.com](https://platform.claude.com/), buy a little credit under
-[Billing](https://platform.claude.com/spending/billing) and leave auto-reload off, so that the credit is the most it
-can cost. A Claude subscription pays for this only on Max, Ultra or Team, and only once you link it to the Console and
-claim its monthly API credits. Then make a key under [API keys](https://platform.claude.com/keys/api-keys): linked to
-you, for one workspace and not "Organization", which Ripple can't use. Under *Expires* choose *Never*, or a date you
-will remember: when the key expires, Ripple stops reading entries. The key is shown only once, so copy it straight
-away.
-
-1. Settings, the round button on Today: paste the key. It should say *Set*, and still say so a few seconds later.
-2. Photograph something you eat, add a few words, save, and stay on Today with the screen on. Within about a minute a
-   sheet shows what was understood. Tap its detail field: the keyboard must not cover it. Add a detail in words.
-3. Log a feeling with the mic. Then log a bowel movement and tap how today was.
-4. Turn on flight mode and log a meal with a photo from the gallery. The row says it is saved and not read yet. Turn
-   flight mode off: it fills in by itself.
-5. Start writing an entry, turn the phone, go to another app and come back. The words should still be there. Save it.
-6. Open a meal from the list and tap the field near the bottom, *Such as "had a second bowl"*: the keyboard must not
-   cover it.
-7. Settings, *Export everything*: save to a folder that syncs off the phone. Check there that the zip has arrived.
-8. Log "test after export". Then *Restore from an export*, pick the zip you just made and check that the number of
-   entries looks right (each tap on how today was counts as one) before tapping *Replace*. Ripple should close and
-   open again by itself; if it only closes, open it by hand. Right if the test entry is gone and everything else is
-   there, photos and key too. Little is at risk: only what was logged after the export goes.
-9. Settings shows what the readings cost.
-
-If something fails, don't uninstall Ripple, because that deletes the record. Installing a newer version over it is safe.
+Checked on the phone by Ahmed on 22 December: everything on the phone check works, export and restore included.
 
 ## 3. Imports and Overview
 
