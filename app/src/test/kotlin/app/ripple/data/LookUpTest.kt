@@ -7,6 +7,7 @@ import app.ripple.core.EntryKind
 import app.ripple.core.FoodName
 import app.ripple.core.Ingredient
 import app.ripple.core.KnownTopic
+import app.ripple.core.Level
 import app.ripple.core.Meal
 import app.ripple.core.Occurrence
 import app.ripple.core.Reading
@@ -115,6 +116,29 @@ class LookUpTest {
             listOf("Lentil soup", "bloated since noon"),
             lookUp.occurrences(Topic(Topic.Kind.Symptom, "Bloating")).first().map { it.title }
         )
+    }
+
+    @Test
+    fun `old entries count as unread up to the last one that nobody has read`() = runBlocking {
+        suspend fun old(id: String, daysAgo: Long, toRead: Boolean) = entries.saveOld(
+            EntryKind.Free("soup"),
+            now.minusDays(daysAgo),
+            id,
+            "Soup",
+            isMeal = true,
+            nameByHand = false,
+            toRead
+        )
+        log("soup", 0, meal("Soup", redOnion))
+        // Ready without having been read, but not from old Ripple.
+        entries.save(EntryKind.DayTap(Axis.Gut, Level.Fine), now)
+        assertEquals("none came from old Ripple", null, lookUp.unreadUpTo.first())
+        old("1", 90, toRead = false)
+        old("2", 70, toRead = false)
+        old("3", 50, toRead = true)
+        assertEquals("one still waits for its turn", today - 70, lookUp.unreadUpTo.first())
+        readings.store(readings.pending().single(), meal("Soup", redOnion), null, "{}", "model", promptVersion = 1)
+        assertEquals(today - 70, lookUp.unreadUpTo.first())
     }
 
     @Test

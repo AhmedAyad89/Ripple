@@ -15,6 +15,7 @@ import java.util.Locale
 private val ClockTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 private val Weekday = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 private val ShortDay = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val DayWithYear = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val ShortWeekday = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 private val ShortMonth = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 private val FullDay = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.ENGLISH)
@@ -31,6 +32,9 @@ fun OffsetDateTime.clock(): String = ClockTime.format(this)
 fun RippleDay.weekday(): String = Weekday.format(date)
 
 fun RippleDay.full(): String = FullDay.format(date)
+
+/** "21 Sep 2026", inside a sentence. */
+fun RippleDay.withYear(): String = DayWithYear.format(date)
 
 /** "Mon", over a column. */
 fun RippleDay.shortWeekday(): String = ShortWeekday.format(date)

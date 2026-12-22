@@ -41,6 +41,9 @@ from Garmin through Health Connect, glucose from Juggluco, and the old record fr
 - An HRV line in Overview only if Garmin turns out to write HRV to Health Connect.
 - "Import from old Ripple" leaves Settings, with its code, once Ahmed has moved over and stopped using old Ripple. The old
   names and numbers stay with the entries.
+  Don't import again months from now: the look-up pages would then call everything up to two months before that unread.
+- Meals from more than two months before the move were never read, by Ahmed's own choice. Their words and photos are kept,
+  so they can still be read later if he misses them.
 
 **Phone check, for Ahmed**
 
@@ -92,11 +95,6 @@ morning after would wrongly look short.
 
 - Search stays with foods, tags and symptoms, as in the concept. Meals by name can wait for the coach, which can search the
   words of any entry.
-- Meals from more than two months before the move were never read, by Ahmed's own choice, so a page for a food, tag or
-  symptom misses them, and its timeline looks as if he had not eaten it. The page has to say so. Their words and photos
-  are kept, so they can still be read later if he misses them.
-- A page for a food, tag or symptom gets one row for each day, not for each meal. A common tag comes up several times a
-  day, and the same three marks were repeated each time.
 - Nights that come in pieces are left as they are until one shows up.
 
 **Phone check, for Ahmed**

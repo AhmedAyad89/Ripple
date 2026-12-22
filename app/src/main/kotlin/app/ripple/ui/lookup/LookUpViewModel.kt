@@ -36,8 +36,14 @@ data class TopicPage(
     val related: List<String>,
     val occurrences: List<Occurrence>,
     val levels: Map<RippleDay, Map<Axis, DayLevel>>,
+    /** Old entries up to this day were never read, so they are missing here. Null when there are none. */
+    val unreadUpTo: RippleDay?,
     val today: RippleDay
-)
+) {
+    /** The latest day first. By the day itself, since on a journey a later entry can be of an earlier one. */
+    val days: List<Pair<RippleDay, List<Occurrence>>> =
+        occurrences.groupBy { it.day }.toList().sortedByDescending { (day) -> day }
+}
 
 @HiltViewModel
 class LookUpViewModel @Inject constructor(
@@ -64,9 +70,14 @@ class LookUpViewModel @Inject constructor(
     fun page(topic: Topic): Flow<TopicPage> = today.flatMapLatest { today ->
         // All of them, since it may have come up on any day.
         val levels = days.between(RippleDay.FIRST, today)
-        combine(lookUp.topics, lookUp.occurrences(topic), levels) { topics, occurrences, levels ->
+        combine(
+            lookUp.topics,
+            lookUp.occurrences(topic),
+            levels,
+            lookUp.unreadUpTo
+        ) { topics, occurrences, levels, unreadUpTo ->
             val known = topics.find { it.topic.kind == topic.kind && topic.goesBy(it.topic.name) }
-            TopicPage(topic, known?.related.orEmpty(), occurrences, levels, today)
+            TopicPage(topic, known?.related.orEmpty(), occurrences, levels, unreadUpTo, today)
         }
     }
 
