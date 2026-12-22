@@ -6,7 +6,6 @@ import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
-import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import app.ripple.core.GlucoseDay
 import app.ripple.core.GlucoseReading
@@ -16,14 +15,15 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** The readings of a glucose sensor. */
+/** The readings of glucose sensors. */
 class Glucose(database: RippleDatabase) {
     private val dao = database.glucoseDao()
 
-    /** One that is already there, by its second, stays as it is. */
+    /** One that is already there, by its sensor and second, stays as it is. */
     suspend fun keep(readings: List<GlucoseReading>) = dao.insert(
         readings.map {
             GlucoseRow(
+                sensor = it.sensor,
                 at = it.at.toInstant().epochSecond * 1000,
                 mgdl = it.mgdl,
                 utcOffset = it.at.offset.totalSeconds,
@@ -34,9 +34,12 @@ class Glucose(database: RippleDatabase) {
 
     /** Oldest first. */
     fun on(day: RippleDay): Flow<List<GlucoseReading>> =
-        dao.on(day.stored).map { rows -> rows.map { GlucoseReading(timeOf(it.at, it.utcOffset), it.mgdl) } }
+        dao.on(day.stored).map { rows -> rows.map { GlucoseReading(timeOf(it.at, it.utcOffset), it.mgdl, it.sensor) } }
 
-    /** Only the days that have readings, which may come every minute, so the database does the counting. */
+    /**
+     * Of all sensors together. Only the days that have readings, which may come every minute, so the database does the
+     * counting.
+     */
     fun days(first: RippleDay, last: RippleDay): Flow<Map<RippleDay, GlucoseDay>> =
         dao.days(first.stored, last.stored).map { rows ->
             rows.associate {
@@ -46,10 +49,12 @@ class Glucose(database: RippleDatabase) {
         }
 }
 
-@Entity(tableName = "glucose_reading", indices = [Index("day")])
+@Entity(tableName = "glucose_reading", primaryKeys = ["sensor", "at"], indices = [Index("day")])
 internal data class GlucoseRow(
+    /** Empty when it is not known. Not null, since SQLite would then keep the same reading twice. */
+    val sensor: String,
     /** To the second, so that the same reading from two places is one. */
-    @PrimaryKey val at: Long,
+    val at: Long,
     val mgdl: Int,
     @ColumnInfo(name = "utc_offset") val utcOffset: Int,
     /** The `RippleDay` it belongs to. */

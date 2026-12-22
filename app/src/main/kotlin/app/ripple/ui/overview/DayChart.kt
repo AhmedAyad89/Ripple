@@ -1,8 +1,10 @@
 package app.ripple.ui.overview
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -11,13 +13,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.GlucoseReading
 import app.ripple.ui.hoursAndMinutes
 import app.ripple.ui.parts.RippleCard
-import java.time.Duration
 
 /** Where in the day everything happened. The list under it says what it was. */
 @Composable
@@ -111,22 +114,28 @@ fun DayChart(day: DaySummary, readings: List<GlucoseReading>) {
         if (readings.isNotEmpty()) {
             SectionTitle(stringResource(R.string.glucose), stringResource(R.string.mmol))
             val scale = glucoseScale(readings.map { it.mmol })
-            Lane("", 84.dp) {
-                hours()
-                glucoseTarget(scale, measurer, small, colors.primary.copy(alpha = 0.08f), colors.onSurfaceVariant)
-                val line = Path()
-                var before: GlucoseReading? = null
-                readings.forEach { reading ->
-                    val at = Offset(x(reading.at.hourOf(day.day)), heightOf(reading.mmol, scale))
-                    // Sensors send every 1 to 5 minutes. After a longer silence nobody knows what it did meanwhile.
-                    val isNext = before?.let { Duration.between(it.at, reading.at) < A_SILENCE } == true
-                    if (isNext) line.lineTo(at.x, at.y) else line.moveTo(at.x, at.y)
-                    before = reading
+            val lines = stretches(readings)
+            val inWords = day.glucose?.inWords().orEmpty()
+            Box(Modifier.semantics { contentDescription = inWords }) {
+                Lane("", 84.dp) {
+                    hours()
+                    glucoseTarget(scale, measurer, small, colors.primary.copy(alpha = 0.08f), colors.onSurfaceVariant)
+                    lines.forEach { stretch ->
+                        val points = stretch.map {
+                            Offset(x(it.at.hourOf(day.day)), heightOf(it.mmol, scale))
+                        }
+                        val first = points.first()
+                        if (points.size == 1) {
+                            drawCircle(colors.primary, 1.5.dp.toPx(), first)
+                        } else {
+                            val line = Path()
+                            line.moveTo(first.x, first.y)
+                            points.drop(1).forEach { line.lineTo(it.x, it.y) }
+                            drawPath(line, colors.primary, style = Stroke(1.7.dp.toPx(), join = StrokeJoin.Round))
+                        }
+                    }
                 }
-                drawPath(line, colors.primary, style = Stroke(1.7.dp.toPx(), join = StrokeJoin.Round))
             }
         }
     }
 }
-
-private val A_SILENCE = Duration.ofMinutes(20)

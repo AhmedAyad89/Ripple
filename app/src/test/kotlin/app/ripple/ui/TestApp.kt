@@ -74,7 +74,7 @@ class TestApp {
     val healthSource = FakeHealth()
     val glucose = Glucose(database)
     val glucoseSwitch = GlucoseSwitch(context)
-    val overview by lazy { OverviewViewModel(entries, health, glucose, glucoseSwitch, clock) }
+    val overview by lazy { OverviewViewModel(entries, health, glucose, clock) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {

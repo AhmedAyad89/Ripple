@@ -157,10 +157,11 @@ class TodayViewModel @Inject constructor(
     }
 
     fun removePhoto(name: String) {
-        // While an entry is being saved, and after, its photos are no longer the draft's to delete.
-        if (saving || name !in photoNames) return
+        // While an entry is being saved, its photos are no longer the draft's.
+        if (saving) return
         setPhotos(photoNames - name)
-        photos.delete(name)
+        // Nor are they after it: a tap can come too late, and Android can bring back a draft from before the save.
+        viewModelScope.launch { if (!entries.hasPhoto(name)) photos.delete(name) }
     }
 
     fun photo(name: String): File = photos.file(name)

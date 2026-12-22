@@ -55,13 +55,13 @@ class JugglucoReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != JUGGLUCO_ACTION) return
-        val reading = readingIn(intent.extras, clock) ?: return
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                glucose.keep(listOf(reading))
+                readingIn(intent.extras, clock)?.let { glucose.keep(listOf(it)) }
             } catch (e: Exception) {
-                // One reading of many. It is not worth the app ending over, as when the phone is full.
+                // One reading of many. It is not worth the app ending over, as when the phone is full, or when another
+                // app sent something that can't be read here.
                 Log.w("JugglucoReceiver", "Could not keep a reading", e)
             } finally {
                 pending.finish()
@@ -82,5 +82,6 @@ internal fun readingIn(extras: Bundle?, clock: Clock): GlucoseReading? {
     val at = Instant.ofEpochMilli(extras.getLong("$JUGGLUCO_ACTION.Time"))
     val now = clock.instant()
     if (mgdl !in 20..600 || at < now - Duration.ofDays(1) || at > now + Duration.ofMinutes(2)) return null
-    return GlucoseReading(at.atZone(clock.zone).toOffsetDateTime(), mgdl)
+    val sensor = extras.getString("$JUGGLUCO_ACTION.SerialNumber").orEmpty().trim().take(64)
+    return GlucoseReading(at.atZone(clock.zone).toOffsetDateTime(), mgdl, sensor)
 }

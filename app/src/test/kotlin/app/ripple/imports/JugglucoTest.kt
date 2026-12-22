@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
+import android.os.Parcel
+import android.os.Parcelable
 import androidx.test.core.app.ApplicationProvider
 import app.ripple.core.GlucoseReading
 import app.ripple.core.RippleDay
@@ -24,13 +26,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class JugglucoTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val clock = TestClock(Instant.parse("2026-12-21T14:00:00Z"))
 
-    private fun extras(mgdl: Int, at: Instant) = Bundle().apply {
+    /** What is really sent goes by the phone's own clock. */
+    private val sentAt = Instant.now()
+
+    private fun extras(mgdl: Int, at: Instant, sensor: String? = "MADE-UP-1") = Bundle().apply {
+        putString("glucodata.Minute.SerialNumber", sensor)
         putInt("glucodata.Minute.mgdl", mgdl)
         putLong("glucodata.Minute.Time", at.toEpochMilli())
     }
@@ -42,7 +49,7 @@ class JugglucoTest {
     @Test
     fun `only what a sensor could have measured just now counts`() {
         val now = clock.now
-        val reading = GlucoseReading(OffsetDateTime.parse("2026-12-21T15:00+01:00"), 104)
+        val reading = GlucoseReading(OffsetDateTime.parse("2026-12-21T15:00+01:00"), 104, "MADE-UP-1")
         assertEquals(reading, readingIn(extras(104, now), clock))
         assertEquals(null, readingIn(extras(0, now), clock))
         assertEquals(null, readingIn(extras(900, now), clock))
@@ -50,6 +57,17 @@ class JugglucoTest {
         assertEquals(null, readingIn(extras(104, now.minusSeconds(90_000)), clock))
         assertEquals(null, readingIn(Bundle(), clock))
         assertEquals(null, readingIn(null, clock))
+    }
+
+    @Test
+    fun `a reading counts whatever its sensor is called, also without a name`() {
+        val names = listOf(" MADE-UP-1 ", null, "a".repeat(1000))
+        assertEquals(
+            listOf("MADE-UP-1", "", "a".repeat(64)),
+            names.map { readingIn(extras(104, clock.now, it), clock)?.sensor }
+        )
+        val nameless = extras(104, clock.now).apply { remove("glucodata.Minute.SerialNumber") }
+        assertEquals("", readingIn(nameless, clock)?.sensor)
     }
 
     @Test
@@ -66,12 +84,37 @@ class JugglucoTest {
 
     @Test
     fun `a reading that is sent is kept`() = runBlocking {
+        assertEquals(listOf(104), keptOf(intent().putExtras(extras(104, sentAt))))
+    }
+
+    /** Up to Android 12, looking for one of the extras reads them all. */
+    @Test
+    @Config(sdk = [30])
+    fun `what can't be read is dropped, and the next reading is kept`() = runBlocking {
+        val unreadable = intent().putExtras(extras(90, sentAt)).putExtra("other", Unknown())
+        val parcel = Parcel.obtain()
+        unreadable.writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        val sent = Intent.CREATOR.createFromParcel(parcel)
+        parcel.recycle()
+        sent.setExtrasClassLoader(object : ClassLoader(null) {})
+        assertEquals(listOf(104), keptOf(sent, intent().putExtras(extras(104, sentAt))))
+    }
+
+    /** Stands for a class of another app. */
+    private class Unknown : Parcelable {
+        override fun describeContents() = 0
+
+        override fun writeToParcel(to: Parcel, flags: Int) = Unit
+    }
+
+    /** Sends these to the switched on receiver, and waits for the first that is kept. */
+    private suspend fun keptOf(vararg sent: Intent): List<Int> {
         GlucoseSwitch(context).turn(on = true)
-        val now = Instant.now()
-        context.sendBroadcast(intent().putExtras(extras(104, now)))
+        sent.forEach(context::sendBroadcast)
         shadowOf(Looper.getMainLooper()).idle()
         val database = RippleDatabase.open(context)
-        val day = RippleDay.of(now.atZone(ZoneId.systemDefault()).toOffsetDateTime())
+        val day = RippleDay.of(sentAt.atZone(ZoneId.systemDefault()).toOffsetDateTime())
         val kept = withTimeout(5_000) {
             var found = Glucose(database).on(day).first()
             while (found.isEmpty()) {
@@ -80,7 +123,7 @@ class JugglucoTest {
             }
             found
         }
-        assertEquals(listOf(104), kept.map { it.mgdl })
         database.close()
+        return kept.map { it.mgdl }
     }
 }

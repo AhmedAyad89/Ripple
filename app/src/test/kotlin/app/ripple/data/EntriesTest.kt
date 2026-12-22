@@ -57,6 +57,13 @@ class EntriesTest {
     }
 
     @Test
+    fun `a photo belongs to its entry, also once that is deleted`() = runBlocking {
+        val id = entries.save(EntryKind.Free("soup", listOf("soup.jpg")), at("2026-12-21T13:05:00+01:00"))
+        entries.delete(id)
+        assertEquals(listOf(true, false), listOf("soup.jpg", "other.jpg").map { entries.hasPhoto(it) })
+    }
+
+    @Test
     fun `a day runs from two to two by each entry's own offset`() = runBlocking {
         save("too early", "2026-12-21T01:59:59+01:00")
         save("first", "2026-12-21T02:00:00+01:00")

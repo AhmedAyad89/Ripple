@@ -190,8 +190,8 @@
     <string name="cost_this_month">Claude use this month</string>
     <string name="cost_this_month_detail">Reading entries.</string>
     <string name="glucose_sensor">Glucose sensor</string>
-    <string name="glucose_sensor_off">Optional. Adds glucose to Overview while a sensor is worn.</string>
-    <string name="glucose_sensor_on">In Juggluco, tick Ripple under Settings, Exchange data, Glucodata broadcast.</string>
+    <string name="glucose_sensor_off">Optional. Takes in readings while a sensor is worn. Earlier ones stay in Overview.</string>
+    <string name="glucose_sensor_on">In Juggluco, tick app.ripple under Settings, Exchange data, Glucodata broadcast.</string>
     <string name="garmin">Garmin</string>
     <string name="garmin_detail">Sleep and workouts, through Health Connect.</string>
     <string name="garmin_needs">Sleep and workouts, through Health Connect. Needs sleep, exercise, past data and background access.</string>

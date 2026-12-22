@@ -5,6 +5,7 @@ import app.ripple.core.BristolForm
 import app.ripple.core.Entry
 import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseDay
+import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
 import app.ripple.core.RippleDay
@@ -93,6 +94,23 @@ private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<Healt
 /** Anything shorter by day is a nap, as when the watch was off at night. */
 private fun HealthEvent.isNight(day: RippleDay) =
     asleep >= Duration.ofHours(3) || (start.hourOf(day) < 6 && end.hourOf(day) > 0)
+
+/** Runs of readings that a line may join: from one sensor, without a silence, and by one clock. */
+fun stretches(readings: List<GlucoseReading>): List<List<GlucoseReading>> =
+    readings.groupBy { it.sensor }.values.flatMap { ofOne ->
+        val stretches = mutableListOf<MutableList<GlucoseReading>>()
+        ofOne.forEach { reading ->
+            val before = stretches.lastOrNull()?.last()
+            val goesOn = before != null &&
+                before.at.offset == reading.at.offset &&
+                Duration.between(before.at, reading.at) < A_SILENCE
+            if (goesOn) stretches.last() += reading else stretches += mutableListOf(reading)
+        }
+        stretches
+    }
+
+/** Sensors send every 1 to 5 minutes. After a longer silence nobody knows what it did meanwhile. */
+private val A_SILENCE = Duration.ofMinutes(20)
 
 /** The middle half of these nights, or null when there are too few to call anything usual. */
 fun usualSleep(nights: List<Duration>): ClosedRange<Duration>? {

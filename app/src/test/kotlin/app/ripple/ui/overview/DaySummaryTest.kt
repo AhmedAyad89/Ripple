@@ -5,6 +5,7 @@ import app.ripple.core.BristolForm
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
+import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
 import app.ripple.core.Level
 import app.ripple.core.Meal
@@ -144,6 +145,45 @@ class DaySummaryTest {
                 assertEquals("around the middle", 0f, places.map { it.y }.let { it.first() + it.last() })
             }
         }
+    }
+
+    private fun glucose(time: String, sensor: String = "MADE-UP-1") =
+        GlucoseReading(OffsetDateTime.parse("2026-12-20T$time"), mgdl = 90, sensor)
+
+    @Test
+    fun `a glucose line breaks at a silence of 20 minutes, and a lone reading is kept`() {
+        assertEquals(emptyList<Any>(), stretches(emptyList()))
+        val alone = listOf(glucose("08:00+01:00"))
+        assertEquals(listOf(alone), stretches(alone))
+
+        val joined = listOf(glucose("09:00+01:00"), glucose("09:19+01:00"))
+        val between = listOf(glucose("09:39+01:00"))
+        val after = listOf(glucose("09:59+01:00"), glucose("10:00+01:00"))
+        assertEquals(listOf(joined, between, after), stretches(joined + between + after))
+    }
+
+    @Test
+    fun `a glucose line breaks where the clock changes, either way`() {
+        val before = listOf(glucose("11:55+01:00"), glucose("12:00+01:00"))
+        val east = listOf(glucose("18:05+07:00"), glucose("18:10+07:00"))
+        val west = listOf(glucose("11:05Z"), glucose("11:10Z"))
+        assertEquals(listOf(before, east), stretches(before + east))
+        assertEquals(listOf(before, west), stretches(before + west))
+    }
+
+    @Test
+    fun `each glucose sensor has its own line`() {
+        val old = listOf(glucose("09:00+01:00"), glucose("09:05+01:00"))
+        val new = listOf(glucose("09:01+01:00", "MADE-UP-2"), glucose("09:06+01:00", "MADE-UP-2"))
+        assertEquals(listOf(old, new), stretches(listOf(old[0], new[0], old[1], new[1])))
+    }
+
+    @Test
+    fun `the glucose drawing reaches as far as the values, both ways`() {
+        assertEquals(3f..10f, glucoseScale(emptyList()))
+        assertEquals(3f..10f, glucoseScale(listOf(4.5f, 8f)))
+        assertEquals(2.2f..10f, glucoseScale(listOf(5f, 2.2f)))
+        assertEquals(3f..14f, glucoseScale(listOf(14f, 5f)))
     }
 
     @Test

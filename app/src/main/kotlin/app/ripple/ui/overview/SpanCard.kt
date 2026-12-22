@@ -34,7 +34,6 @@ import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.shortWeekday
 import java.time.DayOfWeek
 import java.time.Duration
-import java.util.Locale
 
 /**
  * A week or a month, with a column for each day, so that what happened on a day stands under one another. A tap on a
@@ -230,7 +229,7 @@ private fun Glucose(shown: Shown) {
     val measurer = rememberChartMeasurer()
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
-    val scale = glucoseScale(shown.days.mapNotNull { it.glucose?.highest })
+    val scale = glucoseScale(shown.days.mapNotNull { it.glucose }.flatMap { listOf(it.lowest, it.highest) })
     Lane("", 60.dp) {
         glucoseTarget(scale, measurer, small, colors.primary.copy(alpha = 0.08f), colors.onSurfaceVariant)
         val width = if (shown.isWeek) 8.dp else 5.dp
@@ -317,7 +316,7 @@ private fun DaySummary.inWords(today: RippleDay): String {
         count(R.plurals.symptoms, gut.size + otherSymptoms.size),
         count(R.plurals.movements, movements.size),
         count(R.plurals.workouts, workouts.size),
-        glucose?.let { stringResource(R.string.glucose_mean, "%.1f".format(Locale.ROOT, it.mean)) }
+        glucose?.inWords()
     ).joinToString()
 }
 

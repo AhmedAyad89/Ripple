@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "7ba0340cce235a81e29807d3254a9fe9",
+    "identityHash": "820d4b24d210ec85a8ace85d91742405",
     "entities": [
       {
         "tableName": "entry",
@@ -771,8 +771,14 @@
       },
       {
         "tableName": "glucose_reading",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`at` INTEGER NOT NULL, `mgdl` INTEGER NOT NULL, `utc_offset` INTEGER NOT NULL, `day` TEXT NOT NULL, PRIMARY KEY(`at`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sensor` TEXT NOT NULL, `at` INTEGER NOT NULL, `mgdl` INTEGER NOT NULL, `utc_offset` INTEGER NOT NULL, `day` TEXT NOT NULL, PRIMARY KEY(`sensor`, `at`))",
         "fields": [
+          {
+            "fieldPath": "sensor",
+            "columnName": "sensor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
           {
             "fieldPath": "at",
             "columnName": "at",
@@ -801,6 +807,7 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
+            "sensor",
             "at"
           ]
         },
@@ -825,7 +832,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7ba0340cce235a81e29807d3254a9fe9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '820d4b24d210ec85a8ace85d91742405')"
     ]
   }
 }

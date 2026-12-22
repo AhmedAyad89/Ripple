@@ -83,6 +83,9 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
 
     suspend fun delete(id: EntryId) = dao.delete(id.value, clock.millis())
 
+    /** Whether the record holds this photo, also in a deleted entry. */
+    suspend fun hasPhoto(name: String): Boolean = dao.countPhoto(name) > 0
+
     /** The entry as it stands, again whenever it changes. Null once it is deleted. */
     fun watch(id: EntryId): Flow<Entry?> = dao.watch(id.value).map { it?.toEntry() }
 

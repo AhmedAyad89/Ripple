@@ -9,7 +9,6 @@ import app.ripple.core.RippleDay
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
-import app.ripple.imports.GlucoseSwitch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.DayOfWeek
@@ -53,7 +52,6 @@ class OverviewViewModel @Inject constructor(
     private val entries: Entries,
     private val health: HealthEvents,
     private val glucose: Glucose,
-    private val glucoseSwitch: GlucoseSwitch,
     private val clock: Clock
 ) : ViewModel() {
     /** The [day] is in the week or month that is shown, wherever in it. */
@@ -69,12 +67,11 @@ class OverviewViewModel @Inject constructor(
     private fun load(place: Place): Flow<Shown> {
         val (first, last) = place.span()
         val nightsFrom = minOf(first, last - (NIGHTS - 1))
-        val glucoseDays = whileOn(emptyMap()) { glucose.days(first, last) }
-        val readings = if (place.zoom == Zoom.Day) whileOn(emptyList()) { glucose.on(first) } else flowOf(emptyList())
+        val readings = if (place.zoom == Zoom.Day) glucose.on(first) else flowOf(emptyList())
         return combine(
             entries.between(first, last),
             health.sessions(nightsFrom, last),
-            glucoseDays,
+            glucose.days(first, last),
             readings
         ) { entries, recorded, glucoseDays, readings ->
             val nights = summarize(last - (NIGHTS - 1), last, emptyList(), recorded).mapNotNull { it.slept }
@@ -92,10 +89,6 @@ class OverviewViewModel @Inject constructor(
             )
         }
     }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun <T> whileOn(off: T, on: () -> Flow<T>): Flow<T> =
-        glucoseSwitch.isOn.flatMapLatest { if (it) on() else flowOf(off) }
 
     /** A week runs from Monday to Sunday. Months are the last 30 days, the 30 before those, and so on. */
     private fun Place.span(): Pair<RippleDay, RippleDay> = when (zoom) {

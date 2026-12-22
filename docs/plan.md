@@ -50,7 +50,7 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 
 ## 3. Imports and Overview
 
-**Done when** the last weeks can be seen on one screen: meals, symptoms, sleep, workouts and, if on, glucose.
+**Done when** the last weeks can be seen on one screen: meals, symptoms, sleep, workouts and any glucose.
 
 - [x] First, a `day` column on `entry_now`, in the first database migration, tested against `RippleDay`
 - [x] A few made-up entries to re-run by hand, before the first change to the reading prompt (`ReadingExamples`)
@@ -70,6 +70,12 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - Overview marks each day on which anything was logged, since an unread entry or a plain note leaves no other mark there.
 - A day with only a nap has no night: Overview counts sleep of 3 hours or more, or a shorter one that is partly between
   00:00 and 06:00 and ends after 02:00, and adds naps to it.
+- Overview shows all glucose in the record. The switch only decides whether new readings are taken in, so switching it
+  off, or restoring on a new phone, hides nothing.
+- Each glucose reading keeps its sensor's name. While two are worn, the day shows a line for each, and a day's range and
+  mean count the readings of both.
+- The band in the glucose drawing, 3.9 to 7.8 mmol/L, is old Ripple's default range and only helps to read the height.
+  It isn't called a target, as on the canvas, since that would make it a score.
 
 **For Ahmed**
 
@@ -87,7 +93,7 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 4. In Health Connect, does Garmin Connect write "Heart rate variability"? Garmin's published list suggests it doesn't,
    and then there is no HRV to show.
 5. How soon after waking does the night appear?
-6. If a sensor is worn: switch on Glucose sensor in Settings and tick Ripple in Juggluco. Do readings arrive in
+6. If a sensor is worn: switch on Glucose sensor in Settings and tick app.ripple in Juggluco. Do readings arrive in
    Overview's day, also while Ripple is closed?
 7. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
 

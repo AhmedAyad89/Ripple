@@ -211,7 +211,7 @@ class BackupTest {
         val health = HealthEvents(database)
         health.keep(listOf(night("night", "2026-12-20T23:30+01:00", "2026-12-21T06:50+01:00")))
         health.synced(HealthSync("Sleep", "token", clock.now))
-        Glucose(database).keep(listOf(GlucoseReading(now, mgdl = 99)))
+        Glucose(database).keep(listOf(GlucoseReading(now, mgdl = 99, sensor = "MADE-UP-1")))
     }
 
     private suspend fun export() = ByteArrayOutputStream().also { out -> backup.export { out } }.toByteArray()
