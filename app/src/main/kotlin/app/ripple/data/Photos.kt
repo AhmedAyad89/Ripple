@@ -3,6 +3,7 @@ package app.ripple.data
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.io.IOException
@@ -19,19 +20,25 @@ import kotlinx.coroutines.withContext
 class Photos(private val folder: File) {
     fun file(name: String) = File(folder, name)
 
-    /** Keeps an upright copy of [source], at most [MAX_EDGE] pixels long, and returns its name. Null if it can't be read or kept. */
-    suspend fun add(source: InputStream): String? = withContext(Dispatchers.IO) {
-        folder.mkdirs()
-        val raw = File.createTempFile("photo", null)
+    /**
+     * Keeps an upright copy of what [open] opens, at most [MAX_EDGE] pixels long, and returns its name. Null if it can't
+     * be read or kept.
+     */
+    suspend fun add(open: () -> InputStream?): String? = withContext(Dispatchers.IO) {
+        var raw: File? = null
         try {
-            source.use { from -> raw.outputStream().use { from.copyTo(it) } }
+            folder.mkdirs()
+            raw = File.createTempFile("photo", null)
+            open()?.use { from -> raw.outputStream().use { from.copyTo(it) } }
             val bitmap = readUpright(raw) ?: return@withContext null
             val name = "${UUID.randomUUID()}.jpg"
             if (write(bitmap, file(name))) name else null
-        } catch (_: IOException) {
+        } catch (e: Exception) {
+            // The photo may come from another app, which can fail in any way it likes.
+            Log.w("Photos", "Could not keep a photo", e)
             null
         } finally {
-            raw.delete()
+            raw?.delete()
         }
     }
 

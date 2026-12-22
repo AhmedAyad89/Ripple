@@ -35,6 +35,11 @@ import kotlinx.coroutines.withContext
 class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private val baseUrl: String? = null) : Claude {
 
     override suspend fun ask(request: ClaudeRequest): ClaudeReply = online { client, key ->
+        // With a refused key every entry would look faulty. It is asked about again, for free, in case that has changed.
+        if (keys.state.value == KeyState.Refused) {
+            if (!accepts(client, key)) return@online ClaudeReply.KeyTrouble
+            keys.report(key, KeyState.Working)
+        }
         val message = client.beta().messages().create(request.toParams())
         keys.report(key, KeyState.Working)
         // The money is spent, so this is written down even if the job has just been stopped.
@@ -52,14 +57,19 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
      */
     suspend fun checkKey() {
         online { client, key ->
-            try {
-                client.models().retrieve(MODEL)
-            } catch (_: BadRequestException) {
-                // Nothing else in this request can be wrong. A key for a whole organization ends up here, for one.
-                keys.report(key, KeyState.Refused)
-            }
+            accepts(client, key)
             ClaudeReply.Unusable
         }
+    }
+
+    private fun accepts(client: AnthropicClient, key: String): Boolean = try {
+        client.models().retrieve(MODEL)
+        true
+    } catch (e: BadRequestException) {
+        if (e.meansNoCredit()) throw e
+        // Nothing else in this request can be wrong. A key for a whole organization may end up here.
+        keys.report(key, KeyState.Refused)
+        false
     }
 
     private suspend fun online(call: suspend (AnthropicClient, String) -> ClaudeReply): ClaudeReply =

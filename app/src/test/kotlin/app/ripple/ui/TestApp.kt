@@ -1,0 +1,92 @@
+package app.ripple.ui
+
+import android.content.Context
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onRoot
+import androidx.lifecycle.SavedStateHandle
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
+import app.ripple.claude.ClaudeApi
+import app.ripple.claude.testKeys
+import app.ripple.core.Entry
+import app.ripple.core.RippleDay
+import app.ripple.data.AiCalls
+import app.ripple.data.Entries
+import app.ripple.data.Photos
+import app.ripple.data.Readings
+import app.ripple.data.TestClock
+import app.ripple.data.inMemoryDatabase
+import app.ripple.reading.FakeClaude
+import app.ripple.reading.Reader
+import app.ripple.ui.entry.Unread
+import app.ripple.ui.overview.OverviewViewModel
+import app.ripple.ui.settings.SettingsViewModel
+import app.ripple.ui.today.TodayViewModel
+import app.ripple.work.CatchUp
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import java.time.Instant
+import java.time.OffsetDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+
+/** The whole app over an empty database, at 15:42 on a Monday, with a Claude that plays made-up replies. */
+class TestApp {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val database = inMemoryDatabase()
+    val clock = TestClock(Instant.parse("2026-12-21T14:42:00Z"))
+    val now: OffsetDateTime get() = OffsetDateTime.now(clock)
+    val entries = Entries(database, clock, wake = {})
+    val photos = Photos(File(context.filesDir, "photos"))
+    val claude = FakeClaude()
+    val reader = Reader(claude, Readings(database, clock), photos)
+    val keys = testKeys()
+    val calls = AiCalls(database, clock)
+    val unread = MutableStateFlow(Unread.Reading)
+
+    /** What Android keeps when it ends the app in the background. */
+    val saved = SavedStateHandle()
+
+    val today by lazy { TodayViewModel(entries, photos, clock, unread, saved) }
+    private val overview by lazy { OverviewViewModel(entries, clock, unread) }
+    private val settings by lazy {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        val catchUp = CatchUp(WorkManager.getInstance(context), CoroutineScope(Dispatchers.Default))
+        // Nobody listens on this port, so it is as good as offline.
+        SettingsViewModel(keys, ClaudeApi(keys, calls, "http://localhost:1"), calls, clock, catchUp)
+    }
+
+    fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
+        RippleTheme(dark) { RippleScreen(today, overview, settings) }
+    }
+
+    suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
+
+    /** As when the phone is full. */
+    suspend fun refuseWrites() = database.useWriterConnection {
+        it.executeSQL("CREATE TRIGGER full BEFORE INSERT ON entry BEGIN SELECT RAISE(ABORT, 'full'); END")
+    }
+
+    fun close() = database.close()
+}
+
+/** Waits for what comes from the database, which answers on another thread. */
+fun ComposeContentTestRule.waitFor(text: String) = waitFor(hasText(text))
+
+fun ComposeContentTestRule.waitFor(matcher: SemanticsMatcher) =
+    waitForTruth { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+
+fun ComposeContentTestRule.waitForTruth(condition: () -> Boolean) = waitUntil(5_000) {
+    // Lets the view models run, which share this thread.
+    waitForIdle()
+    condition()
+}
+
+fun ComposeContentTestRule.draw(name: String) = onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")

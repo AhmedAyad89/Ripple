@@ -8,6 +8,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -28,6 +31,7 @@ import app.ripple.R
 // The design system's colours, under the Material role each one plays:
 //   background = Paper, surface = Card, surfaceVariant = Sunken, outlineVariant = Line,
 //   onSurface = Ink, onSurfaceVariant = Muted, outline = Faint (outlines only, never text),
+//   surfaceContainerHigh = Card and surfaceContainerHighest = Sunken, for Material's own dialogs,
 //   primary = Green ink, primaryContainer = Green wash, scrim = what a sheet dims the screen with.
 // Screens read these roles and never write a colour of their own.
 
@@ -38,6 +42,8 @@ private val LightColors = lightColorScheme(
     onSurface = Color(0xFF22201C),
     surfaceVariant = Color(0xFFEFE9DE),
     onSurfaceVariant = Color(0xFF6E675C),
+    surfaceContainerHigh = Color(0xFFFFFDF9),
+    surfaceContainerHighest = Color(0xFFEFE9DE),
     outline = Color(0xFFA39C8F),
     outlineVariant = Color(0xFFECE5D8),
     primary = Color(0xFF1F4539),
@@ -54,6 +60,8 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFECE7DC),
     surfaceVariant = Color(0xFF262A30),
     onSurfaceVariant = Color(0xFFA39C8F),
+    surfaceContainerHigh = Color(0xFF1E2126),
+    surfaceContainerHighest = Color(0xFF262A30),
     outline = Color(0xFF7D776D),
     outlineVariant = Color(0xFF2A2E35),
     primary = Color(0xFF8FC0A5),
@@ -61,6 +69,15 @@ private val DarkColors = darkColorScheme(
     primaryContainer = Color(0xFF23332C),
     onPrimaryContainer = Color(0xFF8FC0A5)
 )
+
+/** What a day's levels are drawn in. Nothing else uses these colours. */
+@Immutable
+data class LevelColors(val fine: Color, val meh: Color, val bad: Color)
+
+private val LightLevels = LevelColors(fine = Color(0xFF3F8F62), meh = Color(0xFF9A6A14), bad = Color(0xFF6E4A8C))
+private val DarkLevels = LevelColors(fine = Color(0xFF5DBD85), meh = Color(0xFFE0B86A), bad = Color(0xFFB9A6E6))
+
+val LocalLevelColors = staticCompositionLocalOf { LightLevels }
 
 @OptIn(ExperimentalTextApi::class)
 private fun variableFont(resId: Int, weight: FontWeight) =
@@ -132,10 +149,12 @@ fun Modifier.cardShadow(shape: Shape): Modifier = if (MaterialTheme.colorScheme.
 
 @Composable
 fun RippleTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
-        typography = RippleTypography,
-        shapes = RippleShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalLevelColors provides if (dark) DarkLevels else LightLevels) {
+        MaterialTheme(
+            colorScheme = if (dark) DarkColors else LightColors,
+            typography = RippleTypography,
+            shapes = RippleShapes,
+            content = content
+        )
+    }
 }

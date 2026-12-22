@@ -92,6 +92,8 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.work)
+    implementation(libs.hilt.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     ksp(libs.hilt.androidx.compiler)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.exifinterface)

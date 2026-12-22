@@ -2,7 +2,6 @@ package app.ripple.ui.parts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,14 +18,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-/** Picks one of a few [options]. With [selected] null, none is picked yet. */
+/** Picks one of a few [options]. With [selected] null, none is picked yet. A [mark] goes before the label. */
 @Composable
 fun <T> SegmentedControl(
     options: List<T>,
     selected: T?,
     onSelect: (T) -> Unit,
     label: @Composable (T) -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mark: (@Composable (T) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -39,15 +39,17 @@ fun <T> SegmentedControl(
     ) {
         options.forEach { option ->
             val isSelected = option == selected
-            Box(
+            Row(
                 Modifier
                     .weight(1f)
                     .clip(SegmentShape)
                     .then(if (isSelected) Modifier.background(colors.surface) else Modifier)
                     .selectable(isSelected, role = Role.RadioButton) { onSelect(option) }
                     .heightIn(min = 40.dp),
-                Alignment.Center
+                Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                Alignment.CenterVertically
             ) {
+                mark?.invoke(option)
                 Text(
                     label(option),
                     color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,

@@ -35,8 +35,7 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
         val row = kind.toRow(createdAt = clock.millis(), occurredAt, timeTapped)
         val id = database.withWriteTransaction {
             if (kind is EntryKind.DayTap) {
-                val day = RippleDay.of(occurredAt.toInstant(), occurredAt.offset)
-                clearDayTap(kind.axis, day)
+                clearDayTap(kind.axis, RippleDay.of(occurredAt))
             }
             val id = dao.insert(row)
             val photos = (kind as? EntryKind.Free)?.photos.orEmpty()
@@ -50,7 +49,7 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
     /** A day has at most one live tap for each axis, so a new one replaces it, and clearing it leaves none. */
     suspend fun clearDayTap(axis: Axis, day: RippleDay) {
         dao.dayTaps(axis.stored)
-            .filter { timeOf(it.occurredAt, it.utcOffset).let { at -> RippleDay.of(at.toInstant(), at.offset) } == day }
+            .filter { RippleDay.of(timeOf(it.occurredAt, it.utcOffset)) == day }
             .forEach { dao.delete(it.id, clock.millis()) }
     }
 

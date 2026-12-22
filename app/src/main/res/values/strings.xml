@@ -1,7 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ripple</string>
+
     <string name="tab_today">Today</string>
     <string name="tab_overview">Overview</string>
-    <string name="tab_coach">Coach</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="day_and_time">%1$s, %2$s</string>
+    <string name="about_time">~%1$s</string>
+    <string name="since">since %1$s</string>
+
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="try_again">Try again</string>
+    <string name="not_saved">That could not be saved. Is the phone full?</string>
+    <string name="photo_not_added">A photo could not be added</string>
+
+    <!-- Today -->
+    <string name="what_happened">What happened?</string>
+    <string name="what_happened_hint">Food, a feeling, anything</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="pick_photos">Pick photos</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="speak">Speak</string>
+    <string name="no_camera">This phone has no camera app</string>
+    <string name="no_gallery">This phone has no app to pick photos</string>
+    <string name="no_speech">This phone has no app that takes dictation</string>
+    <string name="now">Now</string>
+    <string name="when_was_it">When was it?</string>
+    <string name="set_time">Set</string>
+    <string name="how_was_today">How was today?</string>
+    <string name="gut_sleep_energy">Gut, sleep, energy</string>
+    <string name="show_less">Show less</string>
+    <string name="nothing_today">Nothing logged yet today.</string>
+    <string name="nothing_today_detail">Log when something happens, or not at all. A day without entries simply stays unknown; it never counts as a good day.</string>
+
+    <!-- Overview -->
+    <string name="day_before">Day before</string>
+    <string name="day_after">Day after</string>
+    <string name="nothing_that_day">Nothing logged.</string>
+    <string name="nothing_that_day_detail">The day simply stays unknown; it never counts as a good day.</string>
+
+    <!-- An entry -->
+    <string name="photo">Photo</string>
+    <string name="bowel_movement">Bowel movement</string>
+    <string name="bristol">Bristol %1$d</string>
+    <string name="urgent">Urgent</string>
+    <string name="bristol_hard">Hard</string>
+    <string name="bristol_smooth">Smooth</string>
+    <string name="bristol_loose">Loose</string>
+    <string-array name="bristol_forms">
+        <item>Type 1 · separate hard lumps</item>
+        <item>Type 2 · lumpy and firm</item>
+        <item>Type 3 · firm with cracks</item>
+        <item>Type 4 · smooth and soft</item>
+        <item>Type 5 · soft pieces</item>
+        <item>Type 6 · mushy</item>
+        <item>Type 7 · liquid</item>
+    </string-array>
+    <string name="day_tap">%1$s: %2$s</string>
+    <string name="your_tap">Your tap</string>
+    <string name="axis_overall">Overall</string>
+    <string name="axis_gut">Gut</string>
+    <string name="axis_sleep">Sleep</string>
+    <string name="axis_energy">Energy</string>
+    <string name="level_fine">Fine</string>
+    <string name="level_meh">Meh</string>
+    <string name="level_bad">Bad</string>
+    <string name="eaten_out">Eaten out</string>
+    <string name="portion_detail">%1$s portion</string>
+    <string name="portion_small">Small</string>
+    <string name="portion_medium">Medium</string>
+    <string name="portion_large">Large</string>
+    <string name="severity_good">Good</string>
+    <string name="severity_mild">Mild</string>
+    <string name="severity_moderate">Moderate</string>
+    <string name="severity_severe">Severe</string>
+    <string name="unread_soon">Saved · not read yet</string>
+    <string name="unread_reading">Saved · reading it now</string>
+    <string name="unread_offline">Saved · not read yet, offline</string>
+    <string name="unread_will_retry">Saved · not read yet, will try again soon</string>
+    <string name="unread_no_key">Saved · add a Claude key in Settings to have it read</string>
+    <string name="unread_key_refused">Saved · not read yet, the Claude key was refused</string>
+    <string name="unread_out_of_credit">Saved · not read yet, no Claude credit left</string>
+    <string name="unread_failed">Saved · could not be read</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="api_key">Claude API key</string>
+    <string name="api_key_help">Make one at platform.claude.com and paste it here. It stays on this phone, encrypted, and is not part of an export.</string>
+    <string name="remove_key">Remove the key</string>
+    <string name="key_missing">Not set</string>
+    <string name="key_missing_detail">Needed to have entries read. Logging works without it.</string>
+    <string name="key_set">Set</string>
+    <string name="key_set_detail">Your own key. Kept on this phone, encrypted.</string>
+    <string name="key_refused">Refused</string>
+    <string name="key_refused_detail">Claude did not accept this key. Tap to enter another.</string>
+    <string name="key_out_of_credit">No credit</string>
+    <string name="key_out_of_credit_detail">The key works, but its account is out of credit or at its spending limit. Entries are read once that changes.</string>
+    <string name="cost_this_month">Claude use this month</string>
+    <string name="cost_this_month_detail">Reading entries.</string>
+    <string name="version">Ripple %1$s</string>
 </resources>

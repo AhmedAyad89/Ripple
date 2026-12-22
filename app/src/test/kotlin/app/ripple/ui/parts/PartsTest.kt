@@ -104,17 +104,17 @@ private fun Parts() {
             }
         }
         RippleCard(padding = CardOfRows) {
-            EntryRow(R.drawable.ic_symptom, "Bloated since lunch", "Gut · mild · since about 13:30", "15:20", {})
+            EntryRow(R.drawable.ic_symptom, "Bloated since lunch", "Gut · mild · since about 13:30", "15:20")
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             EntryRow(
                 R.drawable.ic_meal,
                 "Lentil soup, sourdough and a long name that wraps",
                 "Lentils, wheat, onion, carrot, celery, olive oil · eaten out",
                 "13:05",
-                {}
+                onClick = {}
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            EntryRow(R.drawable.ic_bowel, "Bowel movement", null, "10:40", {})
+            EntryRow(R.drawable.ic_bowel, "Bowel movement", null, "10:40")
         }
     }
 }
