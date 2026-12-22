@@ -19,7 +19,9 @@ import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.HealthSync
+import app.ripple.data.Message
 import app.ripple.data.Messages
+import app.ripple.data.Notebook
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RecordSummary
@@ -264,6 +266,7 @@ class BackupTest {
         val messages = Messages(database, clock, wake = {})
         messages.say("How was it?")
         messages.answer(messages.last(1), "Fine.", Work(searches = listOf("soup"), logged = listOf(1)))
+        Notebook(database, clock).start("Onions", "Fine so far.", Message.By.Coach)
         val days = Days(database)
         days.keep(buildDays(days.evidence.first()))
     }

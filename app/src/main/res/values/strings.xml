@@ -11,6 +11,7 @@
     <string name="since">since %1$s</string>
 
     <string name="save">Save</string>
+    <string name="edit">Edit</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="try_again">Try again</string>
@@ -243,6 +244,24 @@
     <string name="coach_out_of_credit">No answer yet, no Claude credit left</string>
     <string name="coach_failed">The coach could not answer this.</string>
     <string name="coach_logged">Saved as an entry</string>
+    <string name="coach_note">In the notebook · %1$s</string>
+    <string name="conversation">Conversation</string>
+    <string name="notebook">Notebook</string>
+    <string name="notes_pinned">Pinned</string>
+    <string name="notes_pinned_detail">always read by the coach</string>
+    <string name="notes_other">Notes</string>
+    <string name="notes_none">Nothing yet. The coach starts a note when something comes up that is worth following.</string>
+    <string name="about_me_empty">What you take, what you leave out, allergies and goals. Tell the coach, or write it here.</string>
+    <string name="note_edited_by_you">edited by you</string>
+    <string name="note_by_coach">Written by the coach · %1$s</string>
+    <string name="note_by_you">Written by you · %1$s</string>
+    <string name="note_text">What the note says</string>
+    <string name="note_talk">Talk about this note</string>
+    <string name="note_talk_start">About your note “%1$s”: </string>
+    <string name="note_history">History</string>
+    <string name="note_history_detail">Tap a version to read it as it was, or bring it back.</string>
+    <string name="note_bring_back">Bring this back</string>
+    <string name="note_now">Now</string>
     <string name="coach_work">What this rests on</string>
     <string name="coach_looked_at_days">Days %1$s to %2$s</string>
     <string name="coach_looked_at_failed">did not work</string>

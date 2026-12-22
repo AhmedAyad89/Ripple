@@ -17,6 +17,7 @@ import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.LookUp
 import app.ripple.data.Messages
+import app.ripple.data.Notebook
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.Records
@@ -197,9 +198,17 @@ object Wiring {
         days: Days,
         health: HealthEvents,
         glucose: Glucose,
+        notebook: Notebook,
         sharing: GlucoseSharing,
         clock: Clock
-    ): Coach = Coach(claude, messages, Records(database, entries, days, health, glucose), entries, sharing, clock)
+    ): Coach {
+        val records = Records(database, entries, days, health, glucose)
+        return Coach(claude, messages, records, entries, notebook, sharing, clock)
+    }
+
+    @Provides
+    @Singleton
+    fun notebook(database: RippleDatabase, clock: Clock): Notebook = Notebook(database, clock)
 
     @Provides
     @Singleton

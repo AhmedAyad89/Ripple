@@ -29,11 +29,11 @@ import androidx.compose.ui.unit.dp
 fun Markdown(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium) {
     val blocks = remember(text) { blocksOf(text) }
     Column(modifier, Arrangement.spacedBy(8.dp)) {
-        blocks.forEach { block ->
+        blocks.forEachIndexed { index, block ->
             when (block) {
                 is Block.Heading -> Text(
                     block.text.styled(),
-                    Modifier.semantics { heading() },
+                    Modifier.padding(top = if (index > 0) 8.dp else 0.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge
                 )
 

@@ -29,6 +29,7 @@ import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.LookUp
 import app.ripple.data.Messages
+import app.ripple.data.Notebook
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.Records
@@ -43,6 +44,7 @@ import app.ripple.imports.oldExport
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.coach.CoachViewModel
+import app.ripple.ui.coach.NotebookViewModel
 import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.lookup.LookUpViewModel
@@ -93,10 +95,12 @@ class TestApp {
     private val days = Days(database)
     val messages = Messages(database, clock, wake = {})
     val sharing = GlucoseSharing(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
+    val notes = Notebook(database, clock)
     val coach =
-        Coach(claude, messages, Records(database, entries, days, health, glucose), entries, sharing, clock)
+        Coach(claude, messages, Records(database, entries, days, health, glucose), entries, notes, sharing, clock)
     val unanswered = MutableStateFlow(Unread.Reading)
     val coachModel by lazy { CoachViewModel(messages, coach, clock, unanswered, saved) }
+    private val notebook by lazy { NotebookViewModel(notes, clock) }
     val overview by lazy { OverviewViewModel(entries, health, glucose, days, clock) }
     private val lookUp by lazy { LookUpViewModel(LookUp(database), days, clock, saved) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
@@ -126,7 +130,7 @@ class TestApp {
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false, buildsDays: Boolean = true) = compose.setContent {
         if (buildsDays) LaunchedEffect(Unit) { DayBuild(days, health).keepUp() }
-        RippleTheme(dark) { RippleScreen(today, overview, coachModel, lookUp, entry, settings) }
+        RippleTheme(dark) { RippleScreen(today, overview, coachModel, notebook, lookUp, entry, settings) }
     }
 
     /** Whether the job that has the AI read was asked for. */
@@ -167,7 +171,7 @@ class TestApp {
 
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {
-        for (table in listOf("entry", "entry_edit", "coach_message")) {
+        for (table in listOf("entry", "entry_edit", "coach_message", "note_version")) {
             for (write in listOf("INSERT", "UPDATE")) {
                 it.executeSQL(
                     "CREATE TRIGGER full_${table}_$write BEFORE $write ON $table BEGIN SELECT RAISE(ABORT, 'full'); END"

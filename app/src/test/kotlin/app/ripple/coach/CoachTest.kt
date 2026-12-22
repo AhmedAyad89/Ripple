@@ -27,6 +27,9 @@ import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.Message
 import app.ripple.data.Messages
+import app.ripple.data.Note
+import app.ripple.data.Notebook
+import app.ripple.data.Pinned
 import app.ripple.data.Readings
 import app.ripple.data.Records
 import app.ripple.data.TestClock
@@ -62,7 +65,8 @@ class CoachTest {
     private val messages = Messages(database, clock, wake = {})
     private val sharing = GlucoseSharing(preferences())
     private val records = Records(database, entries, Days(database), health, glucose)
-    private val coach = Coach(claude, messages, records, entries, sharing, clock)
+    private val notebook = Notebook(database, clock)
+    private val coach = Coach(claude, messages, records, entries, notebook, sharing, clock)
 
     @After
     fun close() = database.close()
@@ -135,7 +139,7 @@ class CoachTest {
             It is Mon 21 Dec 2026, 15:45. The day in the record is 2026-12-21.
             The first entry is from 2026-12-20. In the last 2 days something was logged on 2, and 2 have a level on at least one axis.
             """.trimIndent(),
-            asked.note
+            asked.note.substringBefore("\n\n")
         )
         assertEquals(listOf("Hi", "Hello.", "How was today?", "It was fine."), talk().map { it.text })
         assertTrue(talk().all { it.state == Message.State.Said })
@@ -232,6 +236,75 @@ class CoachTest {
         coach.answer()
         val entry = entries.on(RippleDay.of(now)).first().single()
         assertEquals(listOf(entry.id), talk().last().work.entries)
+    }
+
+    private fun read(title: String) = ToolCall("read_note", mapOf("title" to title))
+
+    private fun write(title: String, body: String) = ToolCall("write_note", mapOf("title" to title, "body" to body))
+
+    private fun add(title: String, line: String) = ToolCall("add_to_note", mapOf("title" to title, "line" to line))
+
+    private suspend fun note(title: String): Note = notebook.all.first().first { it.title == title }
+
+    @Test
+    fun `it has the pinned notes in full before it, and how the others begin`() = runBlocking {
+        notebook.write(Pinned.AboutMe.id, "Magnesium at night.\nHives from hazelnuts.", Message.By.User)
+        notebook.start("Onions", "## How it looks now\nFine so far.\nMore below.", Message.By.Coach)
+        val (onions, none) = results("Hi", read("onions"), read("Garlic"))
+
+        val told = claude.talks.single().note
+        assertTrue("Magnesium at night.\nHives from hazelnuts." in told)
+        assertTrue("Compare periods of the same length" in told)
+        assertTrue("- Onions: Fine so far." in told)
+        assertFalse("More below." in told)
+        assertTrue(onions.text.endsWith("More below."))
+        assertTrue(none.isError)
+    }
+
+    @Test
+    fun `it writes notes, keeps what they said before, and says which`() = runBlocking {
+        val before = Pinned.Conventions.atFirst
+        results(
+            "I take magnesium at night",
+            write("About me", "Magnesium at night."),
+            add("Sleep", "First night with\nmagnesium."),
+            add("Sleep", "First night with magnesium."),
+            write("sleep", "## How it looks now\nToo early to say."),
+            add("Sleep", "Slept well."),
+            write("Empty", " ")
+        )
+        assertEquals("Magnesium at night.", note("About me").body)
+        assertEquals("the same line again is not added", 3, note("Sleep").versions)
+        assertEquals(
+            "## How it looks now\nToo early to say.\n\n## Day by day\n- 2026-12-21: Slept well.",
+            note("Sleep").body
+        )
+        val history = notebook.history(note("Sleep").id).first()
+        assertEquals("## Day by day\n- 2026-12-21: First night with magnesium.", history.last().body)
+        assertEquals("untouched", before, note("How I count and judge").body)
+        assertEquals(listOf("About me", "Sleep"), talk().last().work.notes.map { it.title })
+        assertEquals(3, notebook.all.first().size)
+    }
+
+    @Test
+    fun `it can't write over what the user changed meanwhile`() = runBlocking {
+        val onions = notebook.start("Onions", "Fine so far.", Message.By.Coach)
+        val results = mutableListOf<ToolResult>()
+        claude.says { use ->
+            notebook.write(onions, "Not fine at all.", Message.By.User)
+            results += use(add("Onions", "A quiet day."))
+            results += use(write("Onions", "Fine."))
+            results += use(write("Onions", "Not fine, they say."))
+            ok("Noted.")
+        }
+        messages.say("Hi")
+        coach.answer()
+        assertEquals(listOf(false, true, false), results.map { it.isError })
+        assertTrue("Not fine at all." in results[1].text)
+        assertEquals(
+            listOf("Not fine, they say.", "Not fine at all.", "Fine so far."),
+            notebook.history(onions).first().map { it.body }.filterNot { "Day by day" in it }
+        )
     }
 
     @Test

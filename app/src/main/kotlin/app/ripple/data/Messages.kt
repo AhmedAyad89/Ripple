@@ -39,7 +39,8 @@ data class Work(
     val searches: List<String> = emptyList(),
     val sources: List<Source> = emptyList(),
     /** Entries it saved with the user's words. */
-    val logged: List<Long> = emptyList()
+    val logged: List<Long> = emptyList(),
+    val notes: List<WrittenNote> = emptyList()
 ) {
     /** A look into the record: the days from [first] to [last], or else a [query]. [rows] is null when it failed. */
     @Serializable
@@ -52,6 +53,10 @@ data class Work(
 
     @Serializable
     data class Source(val title: String, val url: String)
+
+    /** A note it wrote in. */
+    @Serializable
+    data class WrittenNote(val id: Long, val title: String)
 
     val entries: List<EntryId> get() = logged.map(::EntryId)
 }

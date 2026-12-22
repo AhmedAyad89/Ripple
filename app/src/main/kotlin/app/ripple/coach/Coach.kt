@@ -8,6 +8,7 @@ import app.ripple.data.CallPurpose
 import app.ripple.data.Entries
 import app.ripple.data.Message
 import app.ripple.data.Messages
+import app.ripple.data.Notebook
 import app.ripple.data.RecordCopy
 import app.ripple.data.Records
 import app.ripple.data.Work
@@ -16,6 +17,7 @@ import java.time.OffsetDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 
 /** Whether every message was dealt with, and if not, what stood in the way. */
 enum class AnswerOutcome { Done, Offline, Busy, KeyTrouble }
@@ -29,6 +31,7 @@ class Coach(
     private val messages: Messages,
     private val records: Records,
     private val entries: Entries,
+    private val notebook: Notebook,
     private val sharing: GlucoseSharing,
     private val clock: Clock
 ) {
@@ -61,16 +64,18 @@ class Coach(
         val turns = before.dropWhile { it.by == Message.By.Coach } + waiting
         val now = OffsetDateTime.now(clock)
         val record = records.take(RippleDay.of(now), withGlucose = sharing.isOn.value)
+        val notes = notebook.all.first()
         // Counted before it begins, since Android may stop it at any time.
         messages.countTry(waiting)
         var hasBegun = false
         val reply = RecordCopy.of(record).use { copy ->
-            val tools = Tools(record, copy, entries, said = (before + waiting).filter { it.by == Message.By.User })
+            val said = (before + waiting).filter { it.by == Message.By.User }
+            val tools = Tools(record, copy, entries, said, NoteTools(notebook, notes, record.today))
             val request = TalkRequest(
                 purpose = CallPurpose.Conversation,
                 instructions = listOf(INSTRUCTIONS),
                 turns = turns.map { TalkRequest.Turn(it.by == Message.By.User, it.asSent()) },
-                note = stateOf(record, now),
+                note = stateOf(record, now) + "\n\n" + notebookInWords(notes),
                 tools = tools.all,
                 searches = SEARCHES,
                 steps = STEPS
