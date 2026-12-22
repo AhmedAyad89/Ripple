@@ -19,7 +19,12 @@ import java.io.File
     views = [EntryNow::class],
     version = RippleDatabase.VERSION,
     // Room works these out from the schema files, and makes the views again each time.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)]
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5, spec = OldRippleToEntry::class)
+    ]
 )
 abstract class RippleDatabase : RoomDatabase() {
     internal abstract fun entryDao(): EntryDao
@@ -33,7 +38,7 @@ abstract class RippleDatabase : RoomDatabase() {
     internal abstract fun glucoseDao(): GlucoseDao
 
     companion object {
-        internal const val VERSION = 4
+        internal const val VERSION = 5
 
         /** Where the app keeps its database. */
         fun file(context: Context): File = context.getDatabasePath("ripple.db")

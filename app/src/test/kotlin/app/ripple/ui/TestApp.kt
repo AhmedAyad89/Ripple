@@ -115,9 +115,10 @@ class TestApp {
     suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
 
     /** What another phone with one entry would have exported. */
-    suspend fun someExport(): ByteArray {
-        val other = RippleDatabase.open(context, File(context.cacheDir, "other.db"))
-        Entries(other, clock, wake = {}).save(EntryKind.Free("flat white"), now)
+    suspend fun someExport(entry: String = "flat white"): ByteArray {
+        val file = File(context.cacheDir, "other.db").also { it.delete() }
+        val other = RippleDatabase.open(context, file)
+        Entries(other, clock, wake = {}).save(EntryKind.Free(entry), now)
         val preferences = context.getSharedPreferences("other", Context.MODE_PRIVATE)
         val zip = ByteArrayOutputStream()
         Backup(context, other, photos, clock, preferences, restart = {}).export { zip }

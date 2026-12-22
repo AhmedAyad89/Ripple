@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** What was found in a file the user wants to restore from. */
@@ -42,6 +44,9 @@ sealed interface Found {
  * A restore has three steps, so that what is on the phone stays whole until the new record is. [look] unpacks the zip
  * beside it and checks it. [replace] marks it as the one to use and [restart]s the app. [finishRestore] puts it in
  * place, before anything has opened the database.
+ *
+ * There must be only one of these in the app. A job may go on when the screen that asked for it is gone, so another
+ * screen may ask for something meanwhile. That then waits its turn, as they share their files.
  */
 class Backup(
     private val context: Context,
@@ -53,9 +58,13 @@ class Backup(
 ) {
     private val _lastExport = MutableStateFlow(preferences.getString(LAST_EXPORT, null)?.let(LocalDate::parse))
     val lastExport: StateFlow<LocalDate?> = _lastExport.asStateFlow()
+    private val oneByOne = Mutex()
+
+    /** What the last [look] found, as long as it is unpacked. */
+    private var unpackedRecord: RecordSummary? = null
 
     /** Writes the zip to what [open] opens. Throws when that fails, and then there is no whole export. */
-    suspend fun export(open: () -> OutputStream?) = withContext(Dispatchers.IO) {
+    suspend fun export(open: () -> OutputStream?) = alone {
         val copy = File(context.cacheDir, "export.db")
         try {
             val names = database.copyTo(copy)
@@ -76,33 +85,43 @@ class Backup(
     }
 
     /** Unpacks and checks what [open] opens. Nothing on the phone changes yet. */
-    suspend fun look(open: () -> InputStream?): Found = withContext(Dispatchers.IO) {
+    suspend fun look(open: () -> InputStream?): Found = alone {
         val folder = unpacked(context)
         try {
-            folder.deleteRecursively()
+            drop()
             (open() ?: throw IOException("Could not open the file")).use { unpack(it, folder) }
-            Found.Export(summarize(context, File(folder, DATABASE)))
+            Found.Export(summarize(context, File(folder, DATABASE)).also { unpackedRecord = it })
         } catch (_: MadeByNewerApp) {
-            forget()
+            drop()
             Found.TooNew
         } catch (e: Exception) {
             // The file may come from another app and hold anything at all.
             Log.w("Backup", "Could not use a file to restore from", e)
-            forget()
+            drop()
             Found.Unusable
         }
     }
 
-    /** Drops what [look] unpacked. */
-    fun forget() {
-        unpacked(context).deleteRecursively()
-    }
+    /** Drops what [look] unpacked and found to be [shown], if it is still there. */
+    suspend fun forget(shown: RecordSummary) = alone { if (shown === unpackedRecord) drop() }
 
-    /** Has what [look] unpacked take the place of everything on the phone. The app starts again. */
-    fun replace() {
+    /**
+     * Has what [look] unpacked and found to be [shown] take the place of everything on the phone. The app starts again.
+     * Throws when another one was looked into since, which nobody has agreed to here.
+     */
+    suspend fun replace(shown: RecordSummary) = alone {
+        if (shown !== unpackedRecord) throw IOException("No longer unpacked")
         // Renaming happens at once or not at all, so there is never half a record to restore.
         if (!unpacked(context).renameTo(checked(context))) throw IOException("Could not keep what was unpacked")
+        unpackedRecord = null
         restart()
+    }
+
+    private suspend fun <T> alone(job: suspend () -> T): T = oneByOne.withLock { withContext(Dispatchers.IO) { job() } }
+
+    private fun drop() {
+        unpackedRecord = null
+        unpacked(context).deleteRecursively()
     }
 
     private fun unpack(from: InputStream, folder: File) {

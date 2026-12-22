@@ -180,15 +180,17 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun restore() {
+        val shown = found ?: return
         found = null
         move(Moving.In) {
-            if (!finish { withContext(Dispatchers.IO) { backup.replace() } }) message = R.string.not_restored
+            if (!finish { backup.replace(shown) }) message = R.string.not_restored
         }
     }
 
     fun dontRestore() {
+        val shown = found ?: return
         found = null
-        move(Moving.In) { withContext(Dispatchers.IO) { backup.forget() } }
+        move(Moving.In) { backup.forget(shown) }
     }
 
     /** An export of old Ripple that was looked into, for the user to say whether to bring it over. */
