@@ -24,6 +24,7 @@ import app.ripple.claude.ClaudeReply
 import app.ripple.claude.KeyState
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
+import app.ripple.core.Change
 import app.ripple.core.EntryKind
 import app.ripple.core.Level
 import app.ripple.core.RippleDay
@@ -51,11 +52,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
-/** Uses the app the way a day goes, and draws the screens to app/build/outputs/roborazzi so they can be looked at. */
 private object FullPhone : OutputStream() {
     override fun write(b: Int) = throw IOException("No space left")
 }
 
+/** Uses the app the way a day goes, and draws the screens to app/build/outputs/roborazzi so they can be looked at. */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -170,6 +171,80 @@ class RippleScreenTest {
         compose.waitForTruth { app.today.isEmpty }
         val yesterday = app.logged(RippleDay.of(app.now.minusDays(1))).single()
         assertEquals(app.now.minusHours(20) to TimeFrom.Tapped, yesterday.occurredAt to yesterday.timeFrom)
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "Saved to yesterday" }
+    }
+
+    @Test
+    fun `an entry that turns out to be of another day says where it went`() = runBlocking {
+        app.show(compose)
+        app.today.addWords("on Saturday I had soup")
+        app.today.save()
+        compose.waitFor("on Saturday I had soup")
+        assertEquals("it is on Today, so there is nothing to say", 0, ShadowToast.shownToastCount())
+
+        app.claude.answers(SOUP_REPLY.replace("2026-12-21T13:05", "2026-12-19T13:05"))
+        app.reader.catchUp()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "Saved to Saturday 19 Dec" }
+    }
+
+    @Test
+    fun `entries corrected in Entry detail say where they are once Today is back`() = runBlocking {
+        for (words in listOf("soup", "rice", "tea", "cake")) app.entries.save(EntryKind.Free(words), app.now)
+        app.show(compose)
+        compose.waitFor("soup")
+        val (cake, tea, rice, soup) = app.logged().map { it.id }
+        compose.onNodeWithText("tea").performClick()
+        compose.waitFor("Delete entry")
+        app.entries.correct(soup, Change.Time(app.now.minusDays(1)))
+        app.entries.correct(rice, Change.Time(app.now.minusDays(2)))
+        app.entries.correct(tea, Change.Time(app.now.minusDays(1)))
+        app.entries.correct(cake, Change.Time(app.now.minusDays(3)))
+        compose.waitForTruth { app.today.gone.size == 4 }
+        app.entries.correct(tea, Change.Time(app.now))
+        app.entries.delete(cake)
+        assertEquals(0, ShadowToast.shownToastCount())
+
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitForTruth { app.today.gone.isEmpty() }
+        assertEquals("not for the one that is back, nor the deleted one", 2, ShadowToast.shownToastCount())
+        assertTrue(ShadowToast.showedToast("Saved to yesterday"))
+        assertTrue(ShadowToast.showedToast("Saved to Saturday 19 Dec"))
+    }
+
+    @Test
+    fun `an entry moved to a day that has just begun is not said to be elsewhere`() = runBlocking {
+        app.entries.save(EntryKind.Free("soup"), app.now)
+        app.show(compose)
+        compose.waitFor("soup")
+        app.clock.now += Duration.ofHours(11)
+        app.entries.correct(app.logged(RippleDay.of(app.now.minusDays(1))).single().id, Change.Time(app.now))
+        compose.waitFor("Nothing logged yet today.")
+        compose.waitForTruth { app.today.gone.isEmpty() }
+        assertEquals(0, ShadowToast.shownToastCount())
+    }
+
+    @Test
+    fun `an entry that is deleted goes without a word`() = runBlocking {
+        app.show(compose)
+        app.today.saveBowelMovement(BristolForm(4), urgent = false, time = null, onSaved = {})
+        compose.waitFor("Bristol 4")
+        app.entries.delete(app.logged().single().id)
+        compose.waitForTruth { app.today.gone.isEmpty() }
+        compose.waitFor("Nothing logged yet today.")
+        assertEquals(0, ShadowToast.shownToastCount())
+    }
+
+    @Test
+    fun `Overview says so when a retry can't be saved`() = runBlocking {
+        app.entries.save(EntryKind.Free("soup"), app.now.minusDays(1))
+        app.claude.answers(ClaudeReply.Unusable)
+        app.reader.catchUp()
+        app.show(compose)
+        compose.onNode(hasText("Overview") and isSelectable()).performClick()
+        compose.waitFor("Try again")
+        app.refuseWrites()
+        compose.onNodeWithText("Try again").performClick()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "That could not be saved. Is the phone full?" }
     }
 
     @Test
@@ -190,7 +265,7 @@ class RippleScreenTest {
         compose.waitForIdle()
         compose.draw("draft-light")
 
-        val back = TodayViewModel(app.entries, app.photos, app.clock, app.unread, app.saved)
+        val back = TodayViewModel(app.entries, app.photos, app.clock, app.saved)
         assertEquals("soup and bread", back.text.text.toString())
         assertEquals(app.now.minusHours(1), back.time)
         assertTrue(back.photo(back.photoNames.single()).exists())

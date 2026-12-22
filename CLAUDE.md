@@ -18,7 +18,7 @@ Read what your task needs:
 - [docs/plan.md](docs/plan.md): the milestones and what is done.
 - [docs/process.md](docs/process.md): how a milestone is built, reviewed and decided on. Before working on one.
 - [docs/development.md](docs/development.md): testing, code habits, stack, pull requests. Before writing code.
-- [docs/architecture.md](docs/architecture.md): the parts, which may use which, and the folders. Before adding a file or package.
+- [docs/architecture.md](docs/architecture.md): the parts and which may use which. Before adding a file or package.
 - [docs/rules.md](docs/rules.md): what must always hold. Before changing data, AI calls, the coach or anything the user sees.
 - [Concept](https://claude.ai/artifact/FtvHvjjh29NmXAyaHcj7Xk) and [technical design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF): what the app is and how it works (Claude Docs).
 - [Design canvas](https://claude.ai/artifact/WwDumMxPwLoeErTs958pYp): the screens, on page "Current design (21 Dec)".

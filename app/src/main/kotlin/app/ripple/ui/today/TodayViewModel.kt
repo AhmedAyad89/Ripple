@@ -22,7 +22,6 @@ import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
 import app.ripple.data.Entries
 import app.ripple.data.Photos
-import app.ripple.ui.entry.Unread
 import app.ripple.ui.finish
 import app.ripple.ui.parts.addWords
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -50,7 +50,6 @@ class TodayViewModel @Inject constructor(
     private val entries: Entries,
     private val photos: Photos,
     private val clock: Clock,
-    unread: Flow<@JvmSuppressWildcards Unread>,
     private val saved: SavedStateHandle
 ) : ViewModel() {
     private val _day = MutableStateFlow(RippleDay.of(now()))
@@ -58,7 +57,8 @@ class TodayViewModel @Inject constructor(
 
     /** Null until the first time they are loaded. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val all: StateFlow<List<Entry>?> = _day.flatMapLatest(entries::on)
+    private val all: StateFlow<List<Entry>?> = _day
+        .flatMapLatest { day -> entries.on(day).onEach { noticeGone(day, it.map(Entry::id)) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The day's entries without the taps, which have their own place on this screen. */
@@ -68,7 +68,29 @@ class TodayViewModel @Inject constructor(
         all.orEmpty().map { it.kind }.filterIsInstance<EntryKind.DayTap>().associate { it.axis to it.level }
     }
 
-    val unread: StateFlow<Unread> = unread.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Unread.Soon)
+    /**
+     * Entries that were saved to another day, or have left the list since. The screen says where they went, or they
+     * would look lost.
+     */
+    var gone by mutableStateOf<List<EntryId>>(emptyList())
+        private set
+    private var lastOn: Pair<RippleDay, List<EntryId>>? = null
+
+    private fun noticeGone(day: RippleDay, ids: List<EntryId>) {
+        val before = lastOn?.takeIf { it.first == day }?.second.orEmpty()
+        lastOn = day to ids
+        gone = gone + (before - ids.toSet())
+    }
+
+    /** The other days [ids] are on by now. One that was deleted is on none, and one may have come back to today. */
+    suspend fun otherDaysOf(ids: List<EntryId>): List<RippleDay> {
+        val today = RippleDay.of(now())
+        return ids.mapNotNull { entries.watch(it).first()?.day }.filter { it != today }.distinct()
+    }
+
+    fun goneSaid(ids: List<EntryId>) {
+        gone = gone - ids.toSet()
+    }
 
     /** A meal that was just saved and read, to be looked over while it is fresh. */
     var checking by mutableStateOf<EntryId?>(null)
@@ -157,13 +179,16 @@ class TodayViewModel @Inject constructor(
             // Nothing to wait for if it was not saved.
             id.cancel()
         }) {
-            id.complete(entries.save(EntryKind.Free(words.trim(), names), at ?: now(), timeTapped = at != null))
+            val occurredAt = at ?: now()
+            val saved = entries.save(EntryKind.Free(words.trim(), names), occurredAt, timeTapped = at != null)
+            id.complete(saved)
             val more = text.text.toString().removePrefix(words).trimStart()
             text.clearText()
             text.addWords(more)
             setPhotos(photoNames - names.toSet())
             if (time == at) pickTime(null)
             refresh()
+            if (RippleDay.of(occurredAt) != _day.value) gone = gone + saved
         }
     }
 
@@ -192,8 +217,10 @@ class TodayViewModel @Inject constructor(
 
     /** [onSaved] is not called when it could not be saved, so that nothing has to be entered again. */
     fun saveBowelMovement(form: BristolForm, urgent: Boolean, time: OffsetDateTime?, onSaved: () -> Unit) = whileBusy {
-        entries.save(EntryKind.BowelMovement(form, urgent), time ?: now(), timeTapped = time != null)
+        val occurredAt = time ?: now()
+        val saved = entries.save(EntryKind.BowelMovement(form, urgent), occurredAt, timeTapped = time != null)
         refresh()
+        if (RippleDay.of(occurredAt) != _day.value) gone = gone + saved
         onSaved()
     }
 
@@ -208,8 +235,6 @@ class TodayViewModel @Inject constructor(
             entries.save(EntryKind.DayTap(axis, level), now(), timeTapped = true)
         }
     }
-
-    fun retry(id: EntryId) = whileBusy { entries.retry(id) }
 
     fun problemShown() {
         problem = null

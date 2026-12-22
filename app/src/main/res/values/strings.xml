@@ -32,6 +32,8 @@
     <string name="how_was_today">How was today?</string>
     <string name="gut_sleep_energy">Gut, sleep, energy</string>
     <string name="show_less">Show less</string>
+    <string name="saved_to_yesterday">Saved to yesterday</string>
+    <string name="saved_to">Saved to %1$s</string>
     <string name="nothing_today">Nothing logged yet today.</string>
     <string name="nothing_today_detail">Log when something happens, or not at all. A day without entries simply stays unknown; it never counts as a good day.</string>
 

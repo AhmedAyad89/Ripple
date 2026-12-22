@@ -64,8 +64,8 @@ class TestApp {
     /** What Android keeps when it ends the app in the background. */
     val saved = SavedStateHandle()
 
-    val today by lazy { TodayViewModel(entries, photos, clock, unread, saved) }
-    private val overview by lazy { OverviewViewModel(entries, clock, unread) }
+    val today by lazy { TodayViewModel(entries, photos, clock, saved) }
+    private val overview by lazy { OverviewViewModel(entries, clock) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {
@@ -101,7 +101,11 @@ class TestApp {
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {
         for (table in listOf("entry", "entry_edit")) {
-            it.executeSQL("CREATE TRIGGER full_$table BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'full'); END")
+            for (write in listOf("INSERT", "UPDATE")) {
+                it.executeSQL(
+                    "CREATE TRIGGER full_${table}_$write BEFORE $write ON $table BEGIN SELECT RAISE(ABORT, 'full'); END"
+                )
+            }
         }
     }
 }

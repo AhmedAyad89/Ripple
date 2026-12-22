@@ -25,7 +25,6 @@ import app.ripple.ui.entry.Ingredients
 import app.ripple.ui.entry.PortionControl
 import app.ripple.ui.entry.RenameAction
 import app.ripple.ui.entry.TimeAndPlace
-import app.ripple.ui.entry.Unread
 import app.ripple.ui.entry.title
 import app.ripple.ui.parts.PrimaryButton
 import app.ripple.ui.parts.RippleSheet
@@ -34,7 +33,7 @@ import app.ripple.ui.parts.RippleSheet
 @Composable
 fun CheckSheet(model: EntryViewModel, id: EntryId, onDismiss: () -> Unit) {
     val entry by remember(id) { model.watch(id) }.collectAsStateWithLifecycle(null)
-    val unread by model.unread.collectAsStateWithLifecycle(Unread.Soon)
+    val unread by model.unread.collectAsStateWithLifecycle()
     val detail = model.detail(id)
     val shown = entry ?: return
     val meal = shown.reading?.meal

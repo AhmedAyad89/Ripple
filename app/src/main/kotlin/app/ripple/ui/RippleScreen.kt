@@ -85,7 +85,7 @@ fun RippleScreen(
                             onOpenSettings = { inSettings = true }
                         )
 
-                        Tab.Overview -> OverviewScreen(overview, onOpen = { openEntry = it.value })
+                        Tab.Overview -> OverviewScreen(overview, entry, onOpen = { openEntry = it.value })
                     }
                 }
             }

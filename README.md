@@ -8,7 +8,7 @@ It replaces the first Ripple (`glucolens`) and installs beside it.
 
 - [The build plan](docs/plan.md): five milestones and where we are.
 - [Development](docs/development.md): testing, code habits and stack.
-- [Architecture](docs/architecture.md): the parts and the folders.
+- [Architecture](docs/architecture.md): the parts and which may use which.
 - [Rules](docs/rules.md): what must always hold.
 
 ## Build
