@@ -123,6 +123,10 @@ private fun List<FeltRow>.toSymptomEntries() = groupBy { it.id }.map { (id, rows
 
 private val LineBreaks = Regex("\\s*\\R\\s*")
 
+/** Entries from old Ripple that were too old to be read. */
+private const val NEVER_READ = """FROM entry e WHERE e.old_id IS NOT NULL AND e.status = 'ready' AND e.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM reading r WHERE r.entry_id = e.id)"""
+
 @Dao
 internal interface LookUpDao {
     @Query(
@@ -149,11 +153,12 @@ internal interface LookUpDao {
     fun eaten(foods: List<String>): Flow<List<EatenRow>>
 
     @Query(
-        """SELECT MAX(n.day) FROM entry_now n JOIN entry e ON e.id = n.id
-        WHERE e.old_id IS NOT NULL AND n.status = 'ready'
-        AND NOT EXISTS (SELECT 1 FROM reading r WHERE r.entry_id = e.id)"""
+        "SELECT MAX(day) FROM entry_now WHERE id IN (SELECT e.id $NEVER_READ)"
     )
     fun unreadUpTo(): Flow<String?>
+
+    @Query("SELECT e.id $NEVER_READ")
+    suspend fun neverRead(): List<Long>
 
     /** All of them, since SQLite tells only plain letters from their capitals. */
     @Query(

@@ -23,7 +23,7 @@ flowchart TB
         coach["<b>coach</b><br/>turns, tools,<br/>notebook, trials"]
     end
     claude["<b>claude</b><br/>the one Claude client:<br/>key, requests, cost log"]
-    data["<b>data</b><br/>the database, its views, photo files,<br/>the read-only query runner"]
+    data["<b>data</b><br/>the database, photo files,<br/>the copy that the coach queries"]
     core["<b>core</b> (module)<br/>RippleDay, levels, the kinds of entry,<br/>the day build"]
     api(("Claude API"))
 
@@ -46,12 +46,12 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | Part | Holds | Milestone |
 | --- | --- | --- |
 | `core` | `RippleDay`, levels and axes, one type per kind of entry, what the AI read and how a tap corrects it, the day build. No Android, no database | 1 |
-| `data` | The Room database: tables, queries, looking up a food, tag or symptom, the views Overview and the coach read, photo files, the read-only query runner | 1 |
+| `data` | The Room database: tables, queries, looking up a food, tag or symptom, photo files, the record as the coach is given it, and the copy of it that runs its queries | 1 |
 | `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
 | `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import | 3 |
-| `days` | While the app is open, builds the levels of all days anew whenever the record changes: loads the evidence and the nights, calls the day build in `core`, stores what is different. So no day can be forgotten, and there is nothing to say which were touched. The coach's daily look will have to run it first, since it comes while the app is closed | 4 |
+| `days` | While the app is open, builds the levels of all days anew whenever the record changes: loads the evidence and the nights, calls the day build in `core`, stores what is different. So no day can be forgotten, and there is nothing to say which were touched. The coach doesn't depend on it, since it may run while the app is closed: `Records` builds the levels it is given | 4 |
 | `coach` | The turn loop, the tools, the notebook, trials, the daily look and weekly review, their prompts | 5 |
 | `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The daily look runs in the morning (guess) | 2 |
 | `ui` | Screens and their view models, the theme, the shared parts. Composables hold no logic that a test would want to reach | 1 |
@@ -62,7 +62,7 @@ A habit, not a check. A part may use the parts below it, never one above it.
 
 1. `ui` and `work` may use everything below, except as in 3. `ui` may ask `work` to run a job now; `work` never uses `ui`.
 2. `reading`, `imports`, `days`, `coach` and `backup` never use each other. When one must follow another
-   (read, then build the days, then the daily look), `work` runs them in that order. While the app is open, `days` needs
+   (read, then the daily look), `work` runs them in that order. While the app is open, `days` needs
    no order: it follows the record by itself.
 3. Only `reading`, `coach` and `ui` use `claude`: `ui` only to set and check the key. Nothing but `claude` opens a
    network connection.
@@ -78,8 +78,10 @@ Three things follow from these.
   knows nothing about WorkManager. Only the old-Ripple import has its own, `Entries.saveOld`, because those entries
   bring their own time, name and number, and most needn't be read. Name and number are kept with the entry, as part of the
   raw record; a second import knows it by the number.
-- **The coach cannot write the record because it has no code that does.** Its queries go through the read-only
-  runner in `data`. Its only writers are the notebook, trials, messages and that one save function.
+- **The coach cannot write the record because it has no code that does.** `Records` in
+  `data` takes the whole record out of the database, and `RecordCopy` puts it in a second one in memory, with tables made
+  for the coach. Its queries run there, so there is nothing they could harm, and what is kept from the coach (glucose, if
+  the user says so) is simply not in it. Its only writers are the notebook, trials, messages and that one save function.
 
 The wiring (Hilt modules), `RippleApp` and `MainActivity` sit in the root package and may name anything.
 
