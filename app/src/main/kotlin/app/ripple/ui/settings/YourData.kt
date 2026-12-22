@@ -75,12 +75,12 @@ fun YourData(model: SettingsViewModel) {
                 .takeUnless { busy }
         )
     }
-    model.found?.let { RestoreDialog(it, onConfirm = model::restore, onDismiss = model::dontRestore) }
+    model.found?.let { RestoreDialog(it, model.zone, onConfirm = model::restore, onDismiss = model::dontRestore) }
 }
 
 @Composable
-private fun RestoreDialog(found: RecordSummary, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val latest = found.latest?.atZone(ZoneId.systemDefault())?.let { RippleDay.of(it.toOffsetDateTime()).full() }
+private fun RestoreDialog(found: RecordSummary, zone: ZoneId, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val latest = found.latest?.atZone(zone)?.let { RippleDay.of(it.toOffsetDateTime()).full() }
     val holds = if (latest == null) {
         stringResource(R.string.restore_empty)
     } else {

@@ -26,16 +26,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocaleList
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.ripple.R
 import app.ripple.core.BristolForm
+import app.ripple.core.GlucoseDay
 import app.ripple.core.Severity
+import java.util.Locale
 
 // What the week, the month and the day are drawn with.
 
@@ -129,3 +134,29 @@ fun DrawScope.words(text: TextLayoutResult, x: Float, top: Float, color: Color) 
 /** Names a [height] in the lane, to the left of it. */
 fun DrawScope.nameBeside(text: TextLayoutResult, height: Float, color: Color) =
     drawText(text, color, Offset(-text.size.width - 6.dp.toPx(), height - text.size.height / 2f))
+
+/** What the glucose drawing reaches from and to, in mmol/L: far enough for all [values], and never less than 3 to 10. */
+fun glucoseScale(values: List<Float>): ClosedFloatingPointRange<Float> =
+    minOf(3f, values.minOrNull() ?: 3f)..maxOf(10f, values.maxOrNull() ?: 10f)
+
+fun DrawScope.heightOf(mmol: Float, scale: ClosedFloatingPointRange<Float>): Float =
+    size.height * (1 - (mmol.coerceIn(scale) - scale.start) / (scale.endInclusive - scale.start))
+
+/** For a screen reader. */
+@Composable
+fun GlucoseDay.inWords(): String = stringResource(R.string.glucose_mean, "%.1f".format(Locale.ROOT, mean))
+
+/** From 3.9 to 7.8 mmol/L, named at both ends. */
+fun DrawScope.glucoseTarget(
+    scale: ClosedFloatingPointRange<Float>,
+    measurer: TextMeasurer,
+    style: TextStyle,
+    band: Color,
+    ink: Color
+) {
+    val top = heightOf(7.8f, scale)
+    val bottom = heightOf(3.9f, scale)
+    drawRect(band, Offset(0f, top), Size(size.width, bottom - top))
+    nameBeside(measurer.measure("7.8", style), top, ink)
+    nameBeside(measurer.measure("3.9", style), bottom, ink)
+}

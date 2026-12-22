@@ -16,6 +16,7 @@ import app.ripple.claude.KeyState
 import app.ripple.data.AiCalls
 import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
+import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthSource
 import app.ripple.ui.finish
 import app.ripple.work.CatchUp
@@ -26,6 +27,7 @@ import java.io.OutputStream
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +66,8 @@ class SettingsViewModel @Inject constructor(
     private val backup: Backup,
     private val health: HealthSource,
     private val imports: ImportJobs,
-    healthEvents: HealthEvents
+    healthEvents: HealthEvents,
+    private val glucose: GlucoseSwitch
 ) : ViewModel() {
     val key: StateFlow<KeyState> = keys.state
 
@@ -83,6 +86,10 @@ class SettingsViewModel @Inject constructor(
 
     fun removeKey() = keys.set("")
 
+    val glucoseIsOn: StateFlow<Boolean> = glucose.isOn
+
+    fun turnGlucose(on: Boolean) = glucose.turn(on)
+
     private val allowed = MutableStateFlow<Garmin?>(null)
 
     /** Null until it is known. */
@@ -95,6 +102,8 @@ class SettingsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun now(): OffsetDateTime = OffsetDateTime.now(clock)
+
+    val zone: ZoneId get() = clock.zone
 
     fun lookForGarmin() {
         viewModelScope.launch { allowed.value = look() }

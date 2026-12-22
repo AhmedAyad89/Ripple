@@ -172,6 +172,10 @@ internal interface EntryDao {
     @Query("SELECT DISTINCT path FROM entry_photo")
     suspend fun photoNames(): List<String>
 
+    /** In deleted entries too. */
+    @Query("SELECT COUNT(*) FROM entry_photo WHERE path = :name")
+    suspend fun countPhoto(name: String): Int
+
     @Query("SELECT COUNT(*) AS entries, MAX(created_at) AS latest FROM entry_now")
     suspend fun summary(): SummaryRow
 }

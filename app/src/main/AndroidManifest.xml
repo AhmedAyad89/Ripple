@@ -58,6 +58,17 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Off until the user switches glucose on. Exported, because the readings come from Juggluco. -->
+        <receiver
+            android:name=".imports.JugglucoReceiver"
+            android:enabled="false"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="glucodata.Minute" />
+            </intent-filter>
+        </receiver>
+
         <!-- Lets the camera app write its photo into our cache, and nowhere else. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -3,9 +3,11 @@ package app.ripple.ui.overview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ripple.core.Entry
+import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthEvent
 import app.ripple.core.RippleDay
 import app.ripple.data.Entries
+import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 enum class Zoom(val days: Int) { Day(1), Week(7), Month(30) }
@@ -37,6 +40,8 @@ data class Shown(
     val entries: List<Entry>,
     val recorded: List<HealthEvent>,
     val usualSleep: ClosedRange<Duration>?,
+    /** Every reading, for a single day. For more, each day's [DaySummary.glucose] has to do. */
+    val readings: List<GlucoseReading>,
     /** The day was picked in a week or month, which back returns to. */
     val canGoBack: Boolean
 )
@@ -46,6 +51,7 @@ data class Shown(
 class OverviewViewModel @Inject constructor(
     private val entries: Entries,
     private val health: HealthEvents,
+    private val glucose: Glucose,
     private val clock: Clock
 ) : ViewModel() {
     /** The [day] is in the week or month that is shown, wherever in it. */
@@ -61,17 +67,24 @@ class OverviewViewModel @Inject constructor(
     private fun load(place: Place): Flow<Shown> {
         val (first, last) = place.span()
         val nightsFrom = minOf(first, last - (NIGHTS - 1))
-        return combine(entries.between(first, last), health.sessions(nightsFrom, last)) { entries, recorded ->
+        val readings = if (place.zoom == Zoom.Day) glucose.on(first) else flowOf(emptyList())
+        return combine(
+            entries.between(first, last),
+            health.sessions(nightsFrom, last),
+            glucose.days(first, last),
+            readings
+        ) { entries, recorded, glucoseDays, readings ->
             val nights = summarize(last - (NIGHTS - 1), last, emptyList(), recorded).mapNotNull { it.slept }
             Shown(
                 place.zoom,
                 first,
                 last,
                 place.today,
-                summarize(first, last, entries, recorded),
+                summarize(first, last, entries, recorded, glucoseDays),
                 entries,
                 recorded.filter { it.day >= first },
                 usualSleep(nights),
+                readings,
                 canGoBack = place.cameFrom != null
             )
         }

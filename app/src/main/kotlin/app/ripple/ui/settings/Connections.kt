@@ -2,10 +2,15 @@ package app.ripple.ui.settings
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -34,6 +39,7 @@ fun Connections(model: SettingsViewModel) {
         onPauseOrDispose {}
     }
     val now = garmin
+    val glucoseIsOn by model.glucoseIsOn.collectAsStateWithLifecycle()
     RippleCard(padding = CardOfRows) {
         SettingRow(
             stringResource(R.string.garmin),
@@ -70,6 +76,13 @@ fun Connections(model: SettingsViewModel) {
                     }
                 }
             }
+        )
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        SwitchRow(
+            stringResource(R.string.glucose_sensor),
+            stringResource(if (glucoseIsOn) R.string.glucose_sensor_on else R.string.glucose_sensor_off),
+            glucoseIsOn,
+            model::turnGlucose
         )
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
@@ -33,6 +34,7 @@ import app.ripple.core.BristolForm
 import app.ripple.core.Change
 import app.ripple.core.EntryKind
 import app.ripple.core.GARMIN
+import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
 import app.ripple.core.Level
@@ -55,6 +57,7 @@ import java.io.OutputStream
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.TimeZone
+import kotlin.math.exp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -289,9 +292,33 @@ class RippleScreenTest {
         assertTrue(back.photo(back.photoNames.single()).exists())
 
         compose.onNodeWithContentDescription("Remove photo").performClick()
-        compose.waitForIdle()
-        assertFalse(app.photos.file(back.photoNames.single()).exists())
+        compose.waitForTruth { isGone(back.photoNames.single()) }
     }
+
+    @Test
+    fun `a draft from before the save can't delete the photo of the saved entry`() = runBlocking {
+        val photo = app.photos.add { testPhoto() }!!
+        app.entries.save(EntryKind.Free("soup", listOf(photo)), app.now)
+        app.saved["photos"] = arrayListOf(photo)
+        app.show(compose)
+        assertEquals(listOf(photo), app.today.photoNames)
+        app.today.removePhoto(photo)
+        assertTrue(app.today.isEmpty)
+        waitForRemovals()
+        assertFalse(isGone(photo))
+    }
+
+    /** Files go in the background, one after the other, so once a new one has gone, those before it would have too. */
+    private fun waitForRemovals() {
+        app.today.addPhotos(listOf(PhotoSource({ testPhoto() })))
+        compose.waitForTruth { app.today.photoNames.isNotEmpty() && !app.today.isBusy }
+        val photo = app.today.photoNames.single()
+        app.today.removePhoto(photo)
+        compose.waitForTruth { isGone(photo) }
+    }
+
+    /** Here, unlike on a phone, a thumbnail that is loaded too late leaves an empty file where the photo was. */
+    private fun isGone(photo: String) = app.photos.file(photo).length() == 0L
 
     @Test
     fun `what is added while an entry is being saved is kept for the next`() = runBlocking {
@@ -306,7 +333,11 @@ class RippleScreenTest {
         compose.waitForTruth { !app.today.isBusy }
         assertEquals("coffee", app.today.text.text.toString())
         assertEquals(EntryKind.Free("soup", listOf(photo)), app.logged().single().kind)
-        assertTrue(app.photos.file(photo).exists())
+        assertFalse(isGone(photo))
+
+        app.today.removePhoto(photo)
+        waitForRemovals()
+        assertFalse("a tap that came too late", isGone(photo))
     }
 
     @Test
@@ -650,6 +681,73 @@ class RippleScreenTest {
     }
 
     @Test
+    fun `Overview shows any glucose there is, also while the switch is off`() = runBlocking {
+        fillTheMonth()
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        compose.onNodeWithText("Glucose").assertDoesNotExist()
+
+        wearSensors()
+        assertFalse(app.glucoseSwitch.isOn.value)
+        compose.waitFor("Glucose")
+        compose.waitFor(hasContentDescription("mean glucose", substring = true))
+        compose.onNode(hasText("Tap a day to open it.", substring = true)).performScrollTo()
+        compose.draw("overview-week-glucose-light")
+        openOverview("Month")
+        compose.waitFor("22 Nov – 21 Dec")
+        compose.onNode(hasText("Tap or slide across the chart", substring = true)).performScrollTo()
+        compose.draw("overview-month-glucose-light")
+        openOverview("Day")
+        compose.waitFor("mmol/L")
+        compose.onNode(hasContentDescription("mean glucose", substring = true)).assertExists()
+        compose.draw("overview-day-glucose-light")
+    }
+
+    @Test
+    fun `a day with glucose in the dark`() = runBlocking {
+        fillTheMonth()
+        wearSensors()
+        app.show(compose, dark = true)
+        openOverview("Day")
+        compose.waitFor("mmol/L")
+        compose.draw("overview-day-glucose-dark")
+    }
+
+    @Test
+    fun `the glucose switch says what to do in Juggluco`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Glucose sensor")
+        compose.onNodeWithText("Glucose sensor").performClick()
+        compose.waitFor(hasText("In Juggluco, tick app.ripple", substring = true))
+        compose.draw("settings-glucose-light")
+    }
+
+    /**
+     * Four days and a bit, with a hump after each meal, and one low reading in the silence from four to seven in the
+     * morning. Yesterday a second sensor took over, and both were worn from eleven to four.
+     */
+    private suspend fun wearSensors() {
+        val midnight = app.now.minusDays(4).withHour(0).withMinute(0)
+        val change = midnight.plusDays(3)
+        val readings = (0 until 5 * 24 * 12).map { midnight.plusMinutes(it * 5L) }
+            .filter { it.hour !in 4..6 && it < app.now }
+            .map {
+                val sinceMeal = listOf(8, 13, 20).map { meal ->
+                    it.hour + it.minute / 60.0 - meal
+                }.filter { h -> h > 0 }
+                val hump = sinceMeal.minOrNull()?.let { h -> 60 * h * exp(1 - h) } ?: 0.0
+                GlucoseReading(it, (90 + hump + it.dayOfMonth % 3 * 5).toInt(), "MADE-UP-1")
+            }
+        app.glucose.keep(readings.filter { it.at < change.withHour(16) })
+        app.glucose.keep(
+            readings.filter { it.at >= change.withHour(11) }.map { it.copy(mgdl = it.mgdl - 15, sensor = "MADE-UP-2") }
+        )
+        app.glucose.keep(listOf(GlucoseReading(change.withHour(5).withMinute(30), mgdl = 48, "MADE-UP-1")))
+    }
+
+    @Test
     fun `Settings says where the import from Garmin stands`() = runBlocking {
         app.healthSource.isThere = false
         app.show(compose)
@@ -836,9 +934,12 @@ class RippleScreenTest {
                         {"name":"Tired","axis":"energy","severity":"mild","startedAt":null}]}"""
                 )
             }
-            repeat(1 + ago % 2) {
+            // One day has more than fit in a row, or in a lane of the usual height.
+            val movements = if (ago == 2) 8 else 1 + ago % 2
+            repeat(movements) {
                 val form = BristolForm(if (ago % 5 == 1) 6 else 4)
-                app.entries.save(EntryKind.BowelMovement(form, urgent = false), day.plusHours(9L + it * 8))
+                val hour = 9L + it * (if (movements > 2) 1 else 8)
+                app.entries.save(EntryKind.BowelMovement(form, urgent = false), day.plusHours(hour))
             }
         }
         app.health.keep(watch)
