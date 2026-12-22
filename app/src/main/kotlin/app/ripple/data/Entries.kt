@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * The entries: what was logged and what was corrected since. [save] is the only way in, whoever an entry comes from.
+ * The entries: what was logged and what was corrected since. [save] is the only way in, whoever an entry comes from,
+ * but for [saveOld], which the import from old Ripple uses.
  * [wake] is called when there is something new for the AI to read.
  */
 class Entries(private val database: RippleDatabase, private val clock: Clock, private val wake: () -> Unit) {
@@ -44,6 +45,44 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
         if (kind is EntryKind.Free) wake()
         return EntryId(id)
     }
+
+    /**
+     * Saves an entry the user logged long ago in old Ripple, at a time that is known. [meal] is what that called it,
+     * and stands until the AI reads the entry, which it does only when [toRead]. This wakes nothing, as many may come.
+     */
+    suspend fun saveOld(
+        kind: EntryKind.Free,
+        occurredAt: OffsetDateTime,
+        loggedAt: Instant,
+        meal: String?,
+        toRead: Boolean
+    ) = database.withWriteTransaction {
+        val status = if (toRead) ReadingStatus.Pending else ReadingStatus.Ready
+        val id = dao.insert(
+            kind.toRow(loggedAt.toEpochMilli(), occurredAt, timeTapped = true).copy(status = status.stored)
+        )
+        dao.insert(kind.photos.map { EntryPhotoRow(entryId = id, path = it) })
+        if (meal != null) {
+            val readings = database.readingDao()
+            readings.insert(
+                ReadingRow(
+                    entryId = id,
+                    at = loggedAt.toEpochMilli(),
+                    json = "{}",
+                    model = "old-ripple",
+                    promptVersion = 0,
+                    current = true,
+                    title = meal,
+                    occurredAt = null,
+                    utcOffset = null
+                )
+            )
+            readings.replaceMeal(id, Meal(meal, eatenOut = false, portion = null, ingredients = emptyList()))
+        }
+    }
+
+    /** Whether an entry logged at exactly [loggedAt] is here, or was and has been deleted. */
+    suspend fun hasOld(loggedAt: Instant): Boolean = dao.countLoggedAt(loggedAt.toEpochMilli()) > 0
 
     /** A day has at most one live tap for each axis, so a new one replaces it, and clearing it leaves none. */
     suspend fun clearDayTap(axis: Axis, day: RippleDay) {

@@ -55,6 +55,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Duration
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.TimeZone
 import kotlin.math.exp
@@ -847,6 +848,25 @@ class RippleScreenTest {
         compose.waitFor("Replace")
         compose.onNodeWithText("Replace").performClick()
         compose.waitForTruth { app.restarts == 1 }
+    }
+
+    @Test
+    fun `the record of old Ripple is brought over once the user says so`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Import from old Ripple")
+        app.settings.lookIntoOld { "no zip".byteInputStream() }
+        compose.waitForTruth {
+            ShadowToast.getTextOfLatestToast() == "That could not be used. Is it a whole export from old Ripple?"
+        }
+
+        val zip = app.oldExport()
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitFor(hasText("Meals and notes: 6", substring = true))
+        captureScreenRoboImage("build/outputs/roborazzi/old-import-light.png")
+        compose.onNodeWithText("Bring over").performClick()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "Everything has come over" }
+        assertEquals(1, app.logged(RippleDay(LocalDate.parse("2026-12-10"))).size)
     }
 
     @Test

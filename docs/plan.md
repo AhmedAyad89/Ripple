@@ -59,9 +59,10 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - [x] Overview by day, week and month. No HRV line yet: it is worth adding only if Garmin turns out to write HRV
 - [x] Juggluco glucose, behind its switch. Only what Juggluco sends as it is measured: asking its web server for what
       was missed would be a second network connection, which the rules don't allow
-- [ ] A small old-Ripple release that exports a zip, and the one-time import here. `Entries.save` marks every entry
-      with words or photos as pending, so the import needs a way to save older ones unread: only the last 2 months are
-      re-read
+- [x] The one-time import from old Ripple. Meals and notes of the last 2 months are read again. An older meal keeps its
+      name, words and photos, but has no ingredients. Walks that old Ripple found in the steps, calories and nutrition
+      figures are left behind
+- [ ] The old-Ripple release that exports the zip (in `AhmedAyad89/glucolens`)
 
 **Decided**
 
@@ -95,7 +96,9 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 5. How soon after waking does the night appear?
 6. If a sensor is worn: switch on Glucose sensor in Settings and tick app.ripple in Juggluco. Do readings arrive in
    Overview's day, also while Ripple is closed?
-7. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
+7. Update old Ripple, export from its settings, and import that zip in this app's Settings. Are the old meals and nights
+   in Overview, with their photos?
+8. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
 
 ## 4. Days and the long view
 

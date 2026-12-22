@@ -30,6 +30,8 @@ import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
 import app.ripple.imports.FakeHealth
 import app.ripple.imports.GlucoseSwitch
+import app.ripple.imports.OldRipple
+import app.ripple.imports.oldExport
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.EntryViewModel
@@ -90,7 +92,8 @@ class TestApp {
         val claude = ClaudeApi(keys, calls, "http://localhost:1")
         // Nobody listens on this port, so it is as good as offline.
         SettingsViewModel(
-            keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health, glucoseSwitch
+            keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health,
+            glucoseSwitch, OldRipple(context, entries, photos, health, glucose, clock)
         )
     }
 
@@ -110,6 +113,8 @@ class TestApp {
         other.close()
         return zip.toByteArray()
     }
+
+    fun oldExport(): ByteArray = oldExport(context)
 
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {

@@ -95,19 +95,30 @@ private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<Healt
 private fun HealthEvent.isNight(day: RippleDay) =
     asleep >= Duration.ofHours(3) || (start.hourOf(day) < 6 && end.hourOf(day) > 0)
 
-/** Runs of readings that a line may join: from one sensor, without a silence, and by one clock. */
-fun stretches(readings: List<GlucoseReading>): List<List<GlucoseReading>> =
-    readings.groupBy { it.sensor }.values.flatMap { ofOne ->
-        val stretches = mutableListOf<MutableList<GlucoseReading>>()
-        ofOne.forEach { reading ->
-            val before = stretches.lastOrNull()?.last()
-            val goesOn = before != null &&
-                before.at.offset == reading.at.offset &&
-                Duration.between(before.at, reading.at) < A_SILENCE
-            if (goesOn) stretches.last() += reading else stretches += mutableListOf(reading)
-        }
-        stretches
+/**
+ * Runs of readings that a line may join: from one sensor, without a silence, and by one clock. A run of another name
+ * goes on where one ends, since old Ripple filled gaps with readings that don't say which sensor they are from.
+ */
+fun stretches(readings: List<GlucoseReading>): List<List<GlucoseReading>> {
+    val ofOneSensor = readings.groupBy { it.sensor }.values.flatMap { ofOne ->
+        ofOne.map { listOf(it) }.joinedWhereOneGoesOn()
     }
+    return ofOneSensor.sortedBy { it.first().at.toInstant() }.joinedWhereOneGoesOn()
+}
+
+/** Each run is put behind the one that ended last before it, if that is not too long ago. */
+private fun List<List<GlucoseReading>>.joinedWhereOneGoesOn(): List<List<GlucoseReading>> {
+    val joined = mutableListOf<MutableList<GlucoseReading>>()
+    for (run in this) {
+        val next = run.first().at
+        val before = joined
+            .filter { it.last().at.offset == next.offset && it.last().at < next }
+            .maxByOrNull { it.last().at }
+            ?.takeIf { Duration.between(it.last().at, next) < A_SILENCE }
+        if (before != null) before += run else joined += run.toMutableList()
+    }
+    return joined
+}
 
 /** Sensors send every 1 to 5 minutes. After a longer silence nobody knows what it did meanwhile. */
 private val A_SILENCE = Duration.ofMinutes(20)

@@ -18,6 +18,8 @@ import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
 import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthSource
+import app.ripple.imports.OldRecord
+import app.ripple.imports.OldRipple
 import app.ripple.ui.finish
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
@@ -42,7 +44,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-enum class Moving { Out, In }
+enum class Moving { Out, In, FromOldRipple }
 
 /** Where the import from Garmin stands, which goes through Health Connect. */
 sealed interface Garmin {
@@ -67,7 +69,8 @@ class SettingsViewModel @Inject constructor(
     private val health: HealthSource,
     private val imports: ImportJobs,
     healthEvents: HealthEvents,
-    private val glucose: GlucoseSwitch
+    private val glucose: GlucoseSwitch,
+    private val oldRipple: OldRipple
 ) : ViewModel() {
     val key: StateFlow<KeyState> = keys.state
 
@@ -186,6 +189,32 @@ class SettingsViewModel @Inject constructor(
     fun dontRestore() {
         found = null
         move(Moving.In) { withContext(Dispatchers.IO) { backup.forget() } }
+    }
+
+    /** An export of old Ripple that was looked into, for the user to say whether to bring it over. */
+    var oldRecord by mutableStateOf<OldRecord?>(null)
+        private set
+
+    fun lookIntoOld(open: () -> InputStream?) {
+        oldRecord = null
+        move(Moving.FromOldRipple) {
+            oldRecord = oldRipple.look(open)
+            if (oldRecord == null) message = R.string.old_unusable
+        }
+    }
+
+    fun bringOldOver() {
+        oldRecord = null
+        move(Moving.FromOldRipple) {
+            message = if (oldRipple.bringOver()) R.string.old_imported else R.string.old_not_imported
+            // Also when it broke off, for what did come over.
+            catchUp.wake()
+        }
+    }
+
+    fun leaveOld() {
+        oldRecord = null
+        move(Moving.FromOldRipple) { withContext(Dispatchers.IO) { oldRipple.forget() } }
     }
 
     private val oneByOne = Mutex()

@@ -19,6 +19,7 @@ import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthConnect
 import app.ripple.imports.HealthImport
 import app.ripple.imports.HealthSource
+import app.ripple.imports.OldRipple
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.entry.whyUnread
@@ -139,6 +140,17 @@ object Wiring {
     @Provides
     @Singleton
     fun glucoseSwitch(@ApplicationContext context: Context): GlucoseSwitch = GlucoseSwitch(context)
+
+    @Provides
+    @Singleton
+    fun oldRipple(
+        @ApplicationContext context: Context,
+        entries: Entries,
+        photos: Photos,
+        health: HealthEvents,
+        glucose: Glucose,
+        clock: Clock
+    ): OldRipple = OldRipple(context, entries, photos, health, glucose, clock)
 
     @Provides
     @Singleton

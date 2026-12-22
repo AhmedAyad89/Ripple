@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.RippleDay
 import app.ripple.data.RecordSummary
+import app.ripple.imports.OldRecord
 import app.ripple.ui.SayOnce
 import app.ripple.ui.full
 import app.ripple.ui.orSay
@@ -51,6 +52,9 @@ fun YourData(model: SettingsViewModel) {
     val restoreFrom = rememberLauncherForActivityResult(OpenDocument()) { from: Uri? ->
         if (from != null) model.lookInto { files.openInputStream(from) }
     }
+    val importFrom = rememberLauncherForActivityResult(OpenDocument()) { from: Uri? ->
+        if (from != null) model.lookIntoOld { files.openInputStream(from) }
+    }
     val busy = model.moving != null
     SayOnce(model.message, model::messageShown)
 
@@ -74,7 +78,17 @@ fun YourData(model: SettingsViewModel) {
             onClick = { context.orSay(R.string.no_files) { restoreFrom.launch(arrayOf("*/*")) } }
                 .takeUnless { busy }
         )
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        SettingRow(
+            stringResource(R.string.old_import),
+            stringResource(
+                if (model.moving == Moving.FromOldRipple) R.string.old_importing else R.string.old_import_detail
+            ),
+            onClick = { context.orSay(R.string.no_files) { importFrom.launch(arrayOf("*/*")) } }
+                .takeUnless { busy }
+        )
     }
+    model.oldRecord?.let { OldRecordDialog(it, onConfirm = model::bringOldOver, onDismiss = model::leaveOld) }
     model.found?.let { RestoreDialog(it, model.zone, onConfirm = model::restore, onDismiss = model::dontRestore) }
 }
 
@@ -93,6 +107,22 @@ private fun RestoreDialog(found: RecordSummary, zone: ZoneId, onConfirm: () -> U
         title = { Text(stringResource(R.string.restore_question), style = MaterialTheme.typography.titleLarge) },
         text = {
             Text("$holds ${stringResource(R.string.restore_warning)}", style = MaterialTheme.typography.bodyMedium)
+        }
+    )
+}
+
+@Composable
+private fun OldRecordDialog(old: OldRecord, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { QuietButton(stringResource(R.string.old_confirm), onConfirm) },
+        dismissButton = { QuietButton(stringResource(R.string.cancel), onDismiss) },
+        title = { Text(stringResource(R.string.old_question), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Text(
+                stringResource(R.string.old_holds, old.entries, old.sessions, old.readings, old.toRead),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     )
 }
