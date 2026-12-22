@@ -236,6 +236,32 @@ class OverviewScreenTest {
     }
 
     @Test
+    fun `a day that is only tapped is a logged one`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor("How was this day?")
+        compose.onNodeWithText("Nothing logged.").assertExists()
+        compose.onNode(hasText("Bad") and isSelectable()).performClick()
+        compose.waitFor(hasContentDescription("overall bad"))
+        compose.onNodeWithText("Nothing logged.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tap goes to the day on the screen, also when that has ended meanwhile`() = runBlocking {
+        app.clock.now = Instant.parse("2026-12-22T00:30:00Z")
+        val shown = RippleDay.of(app.now)
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("How was today?")
+        app.clock.now += Duration.ofMinutes(40)
+        compose.onNode(hasText("Bad") and isSelectable()).performClick()
+        compose.waitFor(hasContentDescription("overall bad"))
+        assertEquals(mapOf(Axis.Overall to Level.Bad), app.logged(shown).tappedLevels())
+        assertEquals(emptyList<Any>(), app.logged(shown + 1))
+    }
+
+    @Test
     fun `a day known only from a note after midnight is not called unknown`() = runBlocking {
         aNoteOnSleep(app.now.withHour(1).withMinute(0))
         app.show(compose)

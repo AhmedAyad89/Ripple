@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What can be done to an entry once it is saved, and to a day that is over: the same wherever it is shown. */
+/** What can be done to an entry once it is saved, and how a day was: the same wherever it is shown. */
 @HiltViewModel
 class EntryViewModel @Inject constructor(
     private val entries: Entries,

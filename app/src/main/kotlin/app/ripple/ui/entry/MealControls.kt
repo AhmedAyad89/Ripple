@@ -34,7 +34,7 @@ fun TimeAndPlace(entry: Entry, model: EntryViewModel) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val meal = entry.reading?.meal
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // A day tap belongs to its day. It is cleared or set again on Today instead.
+        // A day tap belongs to its day. It is cleared or set again on Today or on Overview's day instead.
         if (entry.kind !is EntryKind.DayTap) {
             ActionChip(
                 stringResource(R.string.day_and_time, entry.occurredAt.dayFor(model.now()), entry.time()),
