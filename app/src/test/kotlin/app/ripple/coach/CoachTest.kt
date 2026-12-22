@@ -33,6 +33,8 @@ import app.ripple.data.Pinned
 import app.ripple.data.Readings
 import app.ripple.data.Records
 import app.ripple.data.TestClock
+import app.ripple.data.Trial
+import app.ripple.data.Trials
 import app.ripple.data.Work
 import app.ripple.data.inMemoryDatabase
 import app.ripple.reading.FakeClaude
@@ -66,7 +68,8 @@ class CoachTest {
     private val sharing = GlucoseSharing(preferences())
     private val records = Records(database, entries, Days(database), health, glucose)
     private val notebook = Notebook(database, clock)
-    private val coach = Coach(claude, messages, records, entries, notebook, sharing, clock)
+    private val trials = Trials(database)
+    private val coach = Coach(claude, messages, records, entries, notebook, trials, sharing, clock)
 
     @After
     fun close() = database.close()
@@ -285,6 +288,85 @@ class CoachTest {
         assertEquals("untouched", before, note("How I count and judge").body)
         assertEquals(listOf("About me", "Sleep"), talk().last().work.notes.map { it.title })
         assertEquals(3, notebook.all.first().size)
+    }
+
+    private fun start(what: String, first: String, vararg more: Pair<String, String>) =
+        ToolCall("start_trial", mapOf("what" to what, "first" to first, "note" to "Onions", *more))
+
+    private fun change(trial: Long, vararg what: Pair<String, String>) =
+        ToolCall("change_trial", mapOf("trial" to "$trial", *what))
+
+    @Test
+    fun `it starts a trial, is told of it later, and ends it`() = runBlocking {
+        val started = results(
+            "Yes, let's bring onions back from tomorrow",
+            start("Onions back", "tomorrow"),
+            start("Onions back", "2026-12-22", "until" to "2026-12-01"),
+            start("Onions back", "2026-12-22", "until" to "2027-01-05"),
+            start("onions back", "2026-12-23")
+        )
+        assertEquals(listOf(true, true, false, true), started.map { it.isError })
+        val trial = trials.all.first().single()
+        val note = note("Onions")
+        assertEquals(note.id, trial.note)
+        assertTrue("Trial “Onions back” from 2026-12-22, until about 2027-01-05." in note.body)
+        assertEquals(listOf(Work.ChangedTrial("Onions back", note.id.value, isNew = true)), talk().last().work.trials)
+
+        clock.now += Duration.ofDays(3)
+        val ended = results(
+            "I stopped yesterday",
+            change(9, "last" to "2026-12-23"),
+            change(trial.id, "last" to "2026-12-30"),
+            change(trial.id, "last" to "2026-12-23")
+        )
+        assertEquals(listOf(true, true, false), ended.map { it.isError })
+        assertTrue(
+            "- number ${trial.id}, “Onions back”: running since 2026-12-22, today is day 3, look how it went around " +
+                "2027-01-05; its note is “Onions”" in claude.talks.last().note
+        )
+        assertEquals("2026-12-23", trials.all.first().single().last.toString())
+
+        val wrong = results(
+            "Change it",
+            change(trial.id, "last" to "2025-12-23"),
+            change(trial.id, "first" to "2026-12-24"),
+            change(trial.id, "first" to "2020-01-01"),
+            change(trial.id, "until" to "2026-12-01"),
+            change(trial.id, "what" to "Bringing onions back in small and then larger amounts")
+        )
+        assertTrue(wrong.all { it.isError })
+        assertEquals("2026-12-22 to 2026-12-23", trials.all.first().single().let { "${it.first} to ${it.last}" })
+
+        val never = ToolCall("change_trial", mapOf("trial" to "${trial.id}", "never_began" to true))
+        assertTrue("Taken out" in results("In fact I never began", never).single().text)
+        assertEquals(emptyList<Trial>(), trials.all.first())
+    }
+
+    @Test
+    fun `a trial that can't be noted is not started`() = runBlocking {
+        notebook.start("Onions", "x".repeat(9_990), Message.By.User)
+        val (refused) = results("Yes", start("Onions back", "2026-12-22"))
+        assertTrue(refused.isError)
+        assertEquals(emptyList<Trial>(), trials.all.first())
+    }
+
+    @Test
+    fun `an answer that starts over names the trial it had started`() = runBlocking {
+        claude.says { use ->
+            use(start("Onions back", "2026-12-22"))
+            ClaudeReply.Busy
+        }
+        messages.say("Yes")
+        coach.answer()
+        claude.says { use ->
+            assertFalse(use(start("Onions back", "2026-12-22")).isError)
+            ok("Started.")
+        }
+        coach.answer()
+        val work = talk().last().work
+        assertEquals(listOf("Onions back" to true), work.trials.map { it.what to it.isNew })
+        assertEquals(listOf("Onions"), work.notes.map { it.title })
+        assertEquals(1, trials.all.first().size)
     }
 
     @Test

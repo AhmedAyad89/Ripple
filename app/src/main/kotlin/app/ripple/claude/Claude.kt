@@ -67,9 +67,10 @@ sealed interface ClaudeReply<out T> {
     /** Claude declined, or the request or its reply was no good. Asking the same again is unlikely to help. */
     data object Unusable : ClaudeReply<Nothing>
 
+    /** There was no connection, and nothing was paid for. */
     data object Offline : ClaudeReply<Nothing>
 
-    /** Claude can't answer now: too many requests, or trouble at its end. */
+    /** Claude can't answer now: too many requests, or trouble at its end, or midway through a conversation. */
     data object Busy : ClaudeReply<Nothing>
 
     /** No key, or one that does not work. [ApiKeys.state] says which. */

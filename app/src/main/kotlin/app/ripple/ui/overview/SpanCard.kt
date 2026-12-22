@@ -19,6 +19,7 @@ import app.ripple.core.Axis
 import app.ripple.core.RippleDay
 import app.ripple.core.SHORT_OF_USUAL
 import app.ripple.core.Severity
+import app.ripple.data.Trial
 import app.ripple.ui.LocalLevelColors
 import app.ripple.ui.full
 import app.ripple.ui.hoursAndMinutes
@@ -50,6 +51,7 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
             Column {
                 Header(shown)
                 Logged(shown.days)
+                TrialLanes(shown)
                 HowDaysWent(shown)
                 Sleep(shown)
                 Meals(shown.days)
@@ -69,7 +71,7 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
                 picked,
                 canMark = !shown.isWeek,
                 onPick,
-                inWords = { shown.days[it].inWords(shown.today) },
+                inWords = { shown.days[it].inWords(shown.today, shown.trials) },
                 Modifier.matchParentSize().padding(start = LaneNames)
             )
         }
@@ -293,7 +295,7 @@ private fun Glucose(shown: Shown) {
 
 /** For a screen reader, which sees nothing of the drawing. */
 @Composable
-private fun DaySummary.inWords(today: RippleDay): String {
+private fun DaySummary.inWords(today: RippleDay, trials: List<Trial>): String {
     @Composable
     fun count(plural: Int, count: Int) = if (count == 0) null else pluralStringResource(plural, count, count)
     return listOfNotNull(
@@ -306,7 +308,8 @@ private fun DaySummary.inWords(today: RippleDay): String {
         count(R.plurals.symptoms, gut.size + otherSymptoms.size),
         count(R.plurals.movements, movements.size),
         count(R.plurals.workouts, workouts.size),
-        glucose?.inWords()
+        glucose?.inWords(),
+        *trials.namesOn(day, day, today)
     ).joinToString()
 }
 

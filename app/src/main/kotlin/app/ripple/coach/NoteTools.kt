@@ -62,7 +62,14 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
         return ToolResult(note.body.ifEmpty { "(Nothing yet.)" })
     }
 
-    private suspend fun add(title: String, line: String): ToolResult {
+    /** Names a note in the answer that an earlier try at it wrote in. */
+    suspend fun named(id: Note.Id) {
+        notebook.all.first().find { it.id == id }?.let { written(id, it.title) }
+    }
+
+    suspend fun idOf(title: String): Note.Id? = find(title)?.id
+
+    suspend fun add(title: String, line: String): ToolResult {
         if (line.isEmpty()) return problem("There is nothing to add.")
         val note = find(title)
         val body = note?.body.orEmpty()

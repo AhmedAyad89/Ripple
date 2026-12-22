@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,6 +168,11 @@ class TalkTest {
                 .setBody("""{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""")
         )
         assertEquals(ClaudeReply.Busy, talk())
+        answer(use("1", "days"), stop = "tool_use")
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        assertEquals("offline, but a part was paid for", ClaudeReply.Busy, talk())
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        assertEquals(ClaudeReply.Offline, talk())
         assertTrue("the first request is still written down", calls.costSince(Instant.EPOCH).first() > 0)
     }
 

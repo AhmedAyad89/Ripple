@@ -5,6 +5,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +16,7 @@ import app.ripple.claude.ClaudeReply
 import app.ripple.claude.Said
 import app.ripple.claude.ToolCall
 import app.ripple.core.EntryKind
+import app.ripple.core.RippleDay
 import app.ripple.data.Message
 import app.ripple.data.Pinned
 import app.ripple.ui.TestApp
@@ -182,6 +185,34 @@ class CoachScreenTest {
         compose.onNodeWithText("Discard").performClick()
         compose.waitFor("Vitamin D")
         assertEquals(2, app.notes.history(Pinned.AboutMe.id).first().size)
+    }
+
+    @Test
+    fun `a trial is seen where it matters, and can be ended and gone on with`() = runBlocking {
+        val today = RippleDay.of(app.now)
+        val onions = app.notes.start("Onions", "## How it looks now\nFine so far.", Message.By.Coach)!!
+        app.trials.start("Onions back", today - 14, until = today + 2, onions)
+        app.trials.start("No coffee after noon", today + 1, until = null, onions)
+        app.messages.say("Hi")
+        openCoach()
+        compose.waitFor("Onions back · Day 15")
+        compose.onNodeWithText("Notebook").performClick()
+        compose.waitFor("No coffee after noon")
+        compose.draw("notebook-trials-light")
+
+        compose.onNodeWithText("Onions back").performClick()
+        compose.waitFor("Call off")
+        compose.draw("note-trials-light")
+        compose.onNodeWithText("Call off").performClick()
+        compose.waitFor("Call off “No coffee after noon”?")
+        compose.onAllNodesWithText("Call off").onLast().performClick()
+        compose.waitForTruth { compose.onAllNodesWithText("Call off").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("End").performClick()
+        compose.waitFor("Go on")
+        assertEquals(today, app.trials.all.first().single().last)
+        compose.onNodeWithText("Go on").performClick()
+        compose.waitFor("End")
+        assertEquals(null, app.trials.all.first().single().last)
     }
 
     @Test

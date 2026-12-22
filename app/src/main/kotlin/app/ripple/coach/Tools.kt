@@ -17,17 +17,18 @@ import java.time.LocalDate
 
 /**
  * What the coach can do while it answers. It looks at a copy of the record, and the one thing it can add there is an
- * entry in the user's own words, found in what they [said]. The [notes] are its own.
+ * entry in the user's own words, found in what they [said]. The [notes] and [trials] are its own.
  */
 internal class Tools(
     private val record: Record,
     private val copy: RecordCopy,
     private val entries: Entries,
     private val said: List<Message>,
-    private val notes: NoteTools
+    private val notes: NoteTools,
+    private val trials: TrialTools
 ) {
     /** What was done so far. */
-    val work: Work get() = done.copy(notes = notes.written)
+    val work: Work get() = done.copy(notes = notes.written, trials = trials.changed)
 
     private var done = Work()
 
@@ -61,7 +62,7 @@ internal class Tools(
                 )
             )
         )
-    ) + notes.all
+    ) + notes.all + trials.all
 
     /** The table of glucose is only named when it is there. */
     private fun tables() = RecordCopy.tablesFor(record).joinToString("\n\n") { "$it;" }
@@ -70,7 +71,7 @@ internal class Tools(
         "get_days" -> days(call.text("first"), call.text("last"))
         "run_query" -> query(call.text("sql"))
         "log_entry" -> log(call.text("words"))
-        else -> notes.use(call) ?: problem("There is no tool called ${call.name}.")
+        else -> notes.use(call) ?: trials.use(call) ?: problem("There is no tool called ${call.name}.")
     }
 
     private fun days(first: String, last: String): ToolResult {

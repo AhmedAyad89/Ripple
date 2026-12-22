@@ -25,20 +25,13 @@ class AnsweringTest {
     private val app = TestApp()
 
     @Test
-    fun `it goes on trying without a connection, but only a few times once an answer had begun`() = runBlocking {
+    fun `it goes on trying without a connection, but only a few times when Claude is busy`() = runBlocking {
         app.messages.say("Hello?")
         repeat(9) { assertEquals(Result.retry(), attempt { ClaudeReply.Offline }) }
         assertEquals("a key is not mended by trying", Result.success(), attempt { ClaudeReply.KeyTrouble })
         assertEquals(0, message().tries)
 
-        assertEquals(Result.retry(), attempt { ClaudeReply.Busy })
-        repeat(3) {
-            val result = attempt { use ->
-                use(ToolCall("run_query", mapOf("sql" to "SELECT 1")))
-                ClaudeReply.Offline
-            }
-            assertEquals(Result.retry(), result)
-        }
+        repeat(4) { assertEquals(Result.retry(), attempt { ClaudeReply.Busy }) }
         assertEquals(Message.State.Waiting, message().state)
         assertEquals("not asked again", Result.success(), attempt(null))
         assertEquals(Message.State.Failed, message().state)

@@ -49,6 +49,7 @@ import app.ripple.core.HealthEvent
 import app.ripple.core.Level
 import app.ripple.core.RippleDay
 import app.ripple.core.tappedLevels
+import app.ripple.data.Message
 import app.ripple.imports.night
 import app.ripple.imports.workout
 import app.ripple.ui.LevelColors
@@ -69,6 +70,7 @@ import java.time.OffsetDateTime
 import java.util.TimeZone
 import kotlin.math.exp
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -443,6 +445,31 @@ class OverviewScreenTest {
         val note = compose.onNode(hasText("dot = after 20:00", substring = true), useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         assertTrue("$title, $note", title.bottom <= note.top)
+    }
+
+    @Test
+    fun `trials are drawn over the days they ran`() = runBlocking {
+        app.fillHalfAYear()
+        val today = RippleDay.of(app.now)
+        val note = app.notes.start("Onions", "Fine so far.", Message.By.Coach)!!
+        app.trials.start("Onions back", today - 12, until = null, note)
+        app.trials.start("No coffee after noon", today - 3, until = null, note)
+        app.trials.start("Dairy off", today - 50, until = null, note)
+        app.trials.change(app.trials.all.first().last().copy(last = today - 20))
+        app.trials.start("Bed by eleven", today + 1, until = null, note)
+        app.show(compose)
+        compose.openOverview("Week")
+        compose.waitFor(hasContentDescription("trial Onions back, trial No coffee after noon", substring = true))
+        compose.draw("overview-week-trials-light")
+        compose.openOverview("Month")
+        compose.waitFor(hasContentDescription("trial Dairy off", substring = true))
+        compose.draw("overview-month-trials-light")
+        compose.openOverview("6 months")
+        compose.waitFor(hasContentDescription("Week of", substring = true))
+        assertTrue(compose.onAllNodes(hasContentDescription("Bed by", true)).fetchSemanticsNodes().isEmpty())
+        compose.draw("overview-half-year-trials-light")
+        compose.openOverview("Day")
+        compose.waitFor(hasText("Onions back · Day", substring = true))
     }
 
     @Test

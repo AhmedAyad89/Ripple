@@ -15,7 +15,7 @@ import java.io.File
         ReadingRow::class, MealRow::class, IngredientRow::class, FoodRow::class, SymptomRow::class,
         AiCallRow::class, HealthEventRow::class, HealthSyncRow::class,
         GlucoseRow::class, DayLevelRow::class, MessageRow::class,
-        NoteRow::class, NoteVersionRow::class
+        NoteRow::class, NoteVersionRow::class, TrialRow::class
     ],
     views = [EntryNow::class],
     version = RippleDatabase.VERSION,
@@ -27,7 +27,8 @@ import java.io.File
         AutoMigration(from = 4, to = 5, spec = OldRippleToEntry::class),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
-        AutoMigration(from = 7, to = 8)
+        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9)
     ]
 )
 abstract class RippleDatabase : RoomDatabase() {
@@ -49,8 +50,10 @@ abstract class RippleDatabase : RoomDatabase() {
 
     internal abstract fun noteDao(): NoteDao
 
+    internal abstract fun trialDao(): TrialDao
+
     companion object {
-        internal const val VERSION = 8
+        internal const val VERSION = 9
 
         /** Where the app keeps its database. */
         fun file(context: Context): File = context.getDatabasePath("ripple.db")

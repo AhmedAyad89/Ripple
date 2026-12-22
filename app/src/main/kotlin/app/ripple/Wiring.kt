@@ -22,6 +22,7 @@ import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.Records
 import app.ripple.data.RippleDatabase
+import app.ripple.data.Trials
 import app.ripple.days.DayBuild
 import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthConnect
@@ -199,16 +200,21 @@ object Wiring {
         health: HealthEvents,
         glucose: Glucose,
         notebook: Notebook,
+        trials: Trials,
         sharing: GlucoseSharing,
         clock: Clock
     ): Coach {
         val records = Records(database, entries, days, health, glucose)
-        return Coach(claude, messages, records, entries, notebook, sharing, clock)
+        return Coach(claude, messages, records, entries, notebook, trials, sharing, clock)
     }
 
     @Provides
     @Singleton
     fun notebook(database: RippleDatabase, clock: Clock): Notebook = Notebook(database, clock)
+
+    @Provides
+    @Singleton
+    fun trials(database: RippleDatabase): Trials = Trials(database)
 
     @Provides
     @Singleton

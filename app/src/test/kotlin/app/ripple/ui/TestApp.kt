@@ -35,6 +35,7 @@ import app.ripple.data.Readings
 import app.ripple.data.Records
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
+import app.ripple.data.Trials
 import app.ripple.data.inMemoryDatabase
 import app.ripple.days.DayBuild
 import app.ripple.imports.FakeHealth
@@ -96,12 +97,22 @@ class TestApp {
     val messages = Messages(database, clock, wake = {})
     val sharing = GlucoseSharing(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
     val notes = Notebook(database, clock)
+    val trials = Trials(database)
     val coach =
-        Coach(claude, messages, Records(database, entries, days, health, glucose), entries, notes, sharing, clock)
+        Coach(
+            claude,
+            messages,
+            Records(database, entries, days, health, glucose),
+            entries,
+            notes,
+            trials,
+            sharing,
+            clock
+        )
     val unanswered = MutableStateFlow(Unread.Reading)
     val coachModel by lazy { CoachViewModel(messages, coach, clock, unanswered, saved) }
-    private val notebook by lazy { NotebookViewModel(notes, clock) }
-    val overview by lazy { OverviewViewModel(entries, health, glucose, days, clock) }
+    private val notebook by lazy { NotebookViewModel(notes, trials, clock) }
+    val overview by lazy { OverviewViewModel(entries, health, glucose, days, trials, clock) }
     private val lookUp by lazy { LookUpViewModel(LookUp(database), days, clock, saved) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
