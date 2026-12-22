@@ -39,7 +39,7 @@ internal suspend fun converse(
     var searches = 0L
     for (step in 0..request.steps) {
         // Its searches are only limited within one request, so that it could make as many again in the next one.
-        val mayUseTools = step < request.steps && searches < 2 * request.searches
+        val mayUseTools = step < request.steps && (request.searches == 0 || searches < 2 * request.searches)
         val message = send(request.toParams(messages, mayUseTools))
         val content = message.content().withoutDeclined()
         said += content
@@ -84,18 +84,18 @@ private fun TalkRequest.toParams(messages: List<BetaMessageParam>, mayUseTools: 
         // The conversation too, so that the next step doesn't pay for all of it again.
         .cacheControl(BetaCacheControlEphemeral.builder().build())
         .apply { tools.forEach { addTool(it.toParam()) } }
-        .addTool(
-            BetaWebSearchTool20260318.builder()
-                .maxUses(searches.toLong())
-                // Otherwise it would sift the results with code, in a container that every later step has to name.
-                .allowedCallers(listOf(BetaWebSearchTool20260318.AllowedCaller.DIRECT))
-                .build()
-        )
+        .apply { if (searches > 0) addTool(webSearch(searches)) }
         .apply { if (!mayUseTools) toolChoice(BetaToolChoiceNone.builder().build()) }
         .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.MEDIUM).build())
         .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
         .fallbacksDefault()
         .build()
+
+private fun webSearch(most: Int) = BetaWebSearchTool20260318.builder()
+    .maxUses(most.toLong())
+    // Otherwise it would sift the results with code, in a container that every later step has to name.
+    .allowedCallers(listOf(BetaWebSearchTool20260318.AllowedCaller.DIRECT))
+    .build()
 
 private fun TalkRequest.Tool.toParam(): BetaTool = BetaTool.builder()
     .name(name)

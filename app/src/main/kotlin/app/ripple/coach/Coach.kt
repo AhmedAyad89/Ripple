@@ -12,7 +12,6 @@ import app.ripple.data.Notebook
 import app.ripple.data.RecordCopy
 import app.ripple.data.Records
 import app.ripple.data.Trials
-import app.ripple.data.Work
 import java.time.Clock
 import java.time.OffsetDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,8 +61,10 @@ class Coach(
     }
 
     private suspend fun answer(before: List<Message>, waiting: List<Message>): AnswerOutcome {
-        // The first has to be the user's. The ones to answer go last, also when the coach said something in between.
-        val turns = before.dropWhile { it.by == Message.By.Coach } + waiting
+        // The ones to answer go last, also when the coach said something in between.
+        val turns = (before + waiting).map { TalkRequest.Turn(it.by == Message.By.User, it.asSent()) }
+        // The first has to be the user's, but the coach may have begun, with a question or the weekly note.
+        val opening = listOfNotNull(TalkRequest.Turn(byUser = true, OPENING).takeUnless { turns.first().byUser })
         val now = OffsetDateTime.now(clock)
         val record = records.take(RippleDay.of(now), withGlucose = sharing.isOn.value)
         val notes = notebook.all.first()
@@ -72,17 +73,17 @@ class Coach(
         val reply = RecordCopy.of(record).use { copy ->
             val said = (before + waiting).filter { it.by == Message.By.User }
             val noteTools = NoteTools(notebook, notes, record.today)
-            val trialTools = TrialTools(trials, noteTools, record.today)
-            val tools = Tools(record, copy, entries, said, noteTools, trialTools)
+            val tools = Tools(
+                RecordTools(record, copy),
+                LogTool(record, entries, said),
+                noteTools,
+                TrialTools(trials, noteTools, record.today)
+            )
             val request = TalkRequest(
                 purpose = CallPurpose.Conversation,
                 instructions = listOf(INSTRUCTIONS),
-                turns = turns.map { TalkRequest.Turn(it.by == Message.By.User, it.asSent()) },
-                note = listOf(
-                    stateOf(record, now),
-                    trialsInWords(trials.all.first(), notes.associate { it.id.value to it.title }, record.today),
-                    notebookInWords(notes)
-                ).joinToString("\n\n"),
+                turns = opening + turns,
+                note = surroundings(record, now, trials.all.first(), notes),
                 tools = tools.all,
                 searches = SEARCHES,
                 steps = STEPS
@@ -95,12 +96,7 @@ class Coach(
         val (answer, work) = reply
         return when (answer) {
             is ClaudeReply.Ok -> {
-                val sources = answer.answer.sources.map { Work.Source(it.title, it.url) }
-                messages.answer(
-                    waiting,
-                    answer.answer.text,
-                    work.copy(searches = answer.answer.searches, sources = sources)
-                )
+                messages.answer(waiting, answer.answer.text, work.with(answer.answer))
                 AnswerOutcome.Done
             }
 
@@ -128,6 +124,7 @@ class Coach(
         /** How far back the conversation goes that it is given. */
         const val MESSAGES = 30
         const val TRIES = 4
+        const val OPENING = "(From the app, not from the user: you spoke first here.)"
         const val SEARCHES = 5
         const val STEPS = 15
     }

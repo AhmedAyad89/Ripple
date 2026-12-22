@@ -6,6 +6,7 @@ import app.ripple.core.DayLevel
 import app.ripple.core.Entry
 import app.ripple.core.EntryKind
 import app.ripple.core.HealthData
+import app.ripple.core.Level
 import app.ripple.core.Reading
 import app.ripple.core.RippleDay
 import app.ripple.data.Message
@@ -127,3 +128,25 @@ private fun Reading.inWords(): List<String> = listOfNotNull(
         "${it.name} (${it.axis.name.lowercase()}, ${it.severity.name.lowercase()}$since)"
     }
 )
+
+/** A week in numbers: how much was logged, how the days went on each axis, and how long the nights were. */
+internal fun Record.countWeek(monday: RippleDay): String {
+    val week = (0..6).map { monday + it }
+    val logged = entries.map { it.day }.toSet().count { it in week }
+    val axes = Axis.entries.joinToString("; ") { axis ->
+        val known = week.mapNotNull { levels[it]?.get(axis) }
+        val counts = Level.entries.map { level -> "${known.count { it.level == level }} ${level.name.lowercase()}" }
+        "${axis.name.lowercase()} ${counts.joinToString()}, ${7 - known.size} unknown, " +
+            "${known.count { !it.isTapped }} guessed"
+    }
+    val slept = week.mapNotNull { nights[it] }
+    val sleep = if (slept.isEmpty()) {
+        "no nights recorded"
+    } else {
+        "slept ${slept.reduce(
+            Duration::plus
+        ).dividedBy(slept.size.toLong()).inWords()} on average of ${slept.size} nights"
+    }
+    val workouts = sessions.count { it.day in week && it.data is HealthData.Workout }
+    return "- Week of $monday: logged on $logged of 7 days; $axes; $sleep; $workouts workouts"
+}

@@ -14,6 +14,7 @@ import app.ripple.claude.ApiKeys
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeyState
 import app.ripple.coach.GlucoseSharing
+import app.ripple.coach.RoundsState
 import app.ripple.data.AiCalls
 import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
@@ -74,6 +75,7 @@ class SettingsViewModel @Inject constructor(
     healthEvents: HealthEvents,
     private val glucose: GlucoseSwitch,
     private val sharing: GlucoseSharing,
+    private val rounds: RoundsState,
     private val oldRipple: OldRipple
 ) : ViewModel() {
     val key: StateFlow<KeyState> = keys.state
@@ -103,6 +105,10 @@ class SettingsViewModel @Inject constructor(
     val glucoseIsShared: StateFlow<Boolean> = sharing.isOn
 
     fun shareGlucose(on: Boolean) = sharing.turn(on)
+
+    val coachLooks: StateFlow<Boolean> = rounds.isOn
+
+    fun letCoachLook(on: Boolean) = rounds.turn(on)
 
     private val allowed = MutableStateFlow<Garmin?>(null)
 

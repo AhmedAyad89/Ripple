@@ -8,6 +8,9 @@
     <!-- To dictate. The phone's own speech service does the listening; Ripple keeps no recording. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- One a week, when the coach has written the weekly note. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- What Garmin Connect puts into Health Connect. Read only: Ripple writes nothing there. -->
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />

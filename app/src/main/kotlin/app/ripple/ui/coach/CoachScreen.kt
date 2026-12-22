@@ -1,5 +1,10 @@
 package app.ripple.ui.coach
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.EntryId
@@ -56,7 +64,9 @@ import app.ripple.ui.parts.SegmentedControl
 import app.ripple.ui.parts.WordsField
 import app.ripple.ui.parts.addWords
 import app.ripple.ui.rememberSpeech
+import app.ripple.ui.spanOf
 import app.ripple.ui.spoken
+import java.time.LocalDate
 
 @Composable
 fun CoachScreen(
@@ -125,6 +135,7 @@ private fun Conversation(
 ) {
     val list = rememberLazyListState()
     val newest = messages.last().id
+    val lastWeekly = messages.lastOrNull { it.work.week != null }?.id
     // Goes to what is new, but stays where it was when the user only comes back.
     var seen by rememberSaveable { mutableStateOf(newest) }
     LaunchedEffect(newest) {
@@ -148,11 +159,46 @@ private fun Conversation(
                 if (index == 0 || RippleDay.of(messages[index - 1].at) != day) DayMark(day.spoken(today))
                 when (message.by) {
                     Message.By.User -> FromUser(message.text)
-                    Message.By.Coach -> FromCoach(message, onOpen, onOpenNote)
+
+                    Message.By.Coach -> {
+                        val week = message.work.week?.let { RippleDay(LocalDate.parse(it)) }
+                        if (week == null) {
+                            FromCoach(message, onOpen, onOpenNote)
+                        } else {
+                            RippleCard {
+                                Text(
+                                    stringResource(R.string.weekly_note_of, spanOf(week, week + 6, today)),
+                                    Modifier.padding(bottom = 8.dp),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                FromCoach(message, onOpen, onOpenNote)
+                                if (message.id == lastWeekly) OfferNotification()
+                            }
+                        }
+                    }
                 }
                 if (message.state == Message.State.Failed) Failed(onRetry = { onRetry(message) })
             }
         }
+    }
+}
+
+/** Asks for leave to notify where it is plain what for. Android remembers a no, and then this does nothing. */
+@Composable
+private fun OfferNotification() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val permission = Manifest.permission.POST_NOTIFICATIONS
+    var isAnswered by rememberSaveable {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isAnswered = true }
+    if (!isAnswered) {
+        // Its words start where those above do.
+        val lined = Modifier.offset(x = (-12).dp)
+        QuietButton(stringResource(R.string.weekly_note_tell), onClick = { ask.launch(permission) }, lined)
     }
 }
 

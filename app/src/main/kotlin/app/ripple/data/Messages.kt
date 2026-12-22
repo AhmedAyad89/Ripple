@@ -41,7 +41,11 @@ data class Work(
     /** Entries it saved with the user's words. */
     val logged: List<Long> = emptyList(),
     val notes: List<WrittenNote> = emptyList(),
-    val trials: List<ChangedTrial> = emptyList()
+    val trials: List<ChangedTrial> = emptyList(),
+    /** It asked this by itself, and hopes for an answer. */
+    val isQuestion: Boolean = false,
+    /** This is the weekly note on the week from this Monday, as 2026-12-21. */
+    val week: String? = null
 ) {
     /** A look into the record: the days from [first] to [last], or else a [query]. [rows] is null when it failed. */
     @Serializable
@@ -92,6 +96,9 @@ class Messages(private val database: RippleDatabase, private val clock: Clock, p
         dao.insert(row(Message.By.Coach, text, Message.State.Said, work))
         dao.set(to.map { it.id }, Message.State.Said.stored)
     }
+
+    /** Keeps what the coach says by itself. */
+    suspend fun leave(text: String, work: Work) = dao.insert(row(Message.By.Coach, text, Message.State.Said, work))
 
     /** There will be no answer to these, unless the user asks to [retry] one. */
     suspend fun fail(messages: List<Message>) = dao.set(messages.map { it.id }, Message.State.Failed.stored)

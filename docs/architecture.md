@@ -52,8 +52,8 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | `backup` | Export everything to a zip, restore from it | 2 |
 | `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import | 3 |
 | `days` | While the app is open, builds the levels of all days anew whenever the record changes: loads the evidence and the nights, calls the day build in `core`, stores what is different. So no day can be forgotten, and there is nothing to say which were touched. The coach doesn't depend on it, since it may run while the app is closed: `Records` builds the levels it is given | 4 |
-| `coach` | What the coach is told, its tools, and answering what was said to it. Still to come: the daily look and weekly review | 5 |
-| `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The daily look runs in the morning (guess) | 2 |
+| `coach` | What the coach is told, its tools, answering what was said to it, and what it does by itself: the daily look and the weekly review | 5 |
+| `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The coach's job runs every three hours, and `Rounds` in `coach` knows whether anything is due | 2 |
 | `ui` | Screens and their view models, the theme, the shared parts. Composables hold no logic that a test would want to reach | 1 |
 
 ## Which may use which

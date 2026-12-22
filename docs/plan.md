@@ -105,7 +105,7 @@ week or two.
 - [x] The notebook: notes with history, and the two pinned ones
 - [x] Trials, and their spans on Overview
 - [x] The levels of the days when the app was closed: they are built anew whenever the coach is given the record
-- [ ] The daily look, the weekly review and the one weekly notification
+- [x] The daily look, the weekly review and the one weekly notification
 
 **Decided**
 
@@ -113,6 +113,8 @@ week or two.
 - It starts with the model that reads entries. Trying others takes his key and his record, so he does that on his phone.
 - What the coach is given says which levels are guesses, and which entries from old Ripple were never read. Otherwise it
   would take a food as not eaten in those months.
+- One switch in Settings, "Weekly note", turns off both what the coach does by itself: the review and the daily look.
+- The daily look comes after 7:00, when the night is likely to have come in from the watch. That hour is a guess.
 
 **Phone check, for Ahmed**
 
@@ -127,6 +129,11 @@ About 10 minutes, in the Coach tab, with your own record.
 5. **Talk about something you want to try**, and say yes to a trial. Is it above the conversation, in the Notebook and in
    Overview, and does the note say what it is compared with?
 6. How long did an answer take, and what does Settings say Claude has cost? Each message was guessed at 10 to 20 cents.
+7. **After a few mornings,** look in the Notebook. Did the coach add lines, and are they worth keeping? If it left a
+   question in the conversation, was it a good one?
+8. **The weekly note.** The first, about last week, comes a few minutes after you first open this version (after 7:00),
+   and then one every Monday. Is it worth reading? Tap "Notify me when the next one is ready" under it, and see next
+   Monday whether the notification comes and opens the Coach tab.
 
 ## Not in these milestones
 

@@ -121,7 +121,10 @@ class EntriesTest {
         assertEquals(listOf("good", "mild", "moderate", "severe"), Severity.entries.map { it.stored })
         assertEquals(listOf("overall", "gut", "sleep", "energy"), Axis.entries.map { it.stored })
         assertEquals(listOf("pending", "ready", "failed"), ReadingStatus.entries.map { it.stored })
-        assertEquals(listOf("reading", "tagging", "conversation"), CallPurpose.entries.map { it.stored })
+        assertEquals(
+            listOf("reading", "tagging", "conversation", "dailylook", "weeklyreview"),
+            CallPurpose.entries.map { it.stored }
+        )
         assertEquals(listOf("user", "coach"), Message.By.entries.map { it.stored })
         assertEquals(listOf("said", "waiting", "failed"), Message.State.entries.map { it.stored })
     }

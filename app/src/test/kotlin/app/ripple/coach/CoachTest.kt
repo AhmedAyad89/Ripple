@@ -442,14 +442,25 @@ class CoachTest {
     }
 
     @Test
-    fun `it is given the last thirty messages, from the first of them that is the user's`() = runBlocking {
+    fun `it knows what it asked when the user's first words are the answer`() = runBlocking {
+        messages.leave("Was the quiche with onions?", Work(isQuestion = true))
+        messages.say("Yes")
+        claude.says("Noted.")
+        coach.answer()
+        val turns = claude.talks.single().turns
+        assertEquals(listOf(true, false, true), turns.map { it.byUser })
+        assertEquals("Was the quiche with onions?", turns[1].text)
+    }
+
+    @Test
+    fun `it is given the last thirty messages, and the user's comes first`() = runBlocking {
         repeat(20) {
             claude.says("Answer $it")
             messages.say("Question $it")
             coach.answer()
         }
         val turns = claude.talks.last().turns
-        assertEquals(29, turns.size)
+        assertEquals(31, turns.size)
         assertTrue(turns.first().byUser)
         assertTrue(turns.last().text.endsWith("Question 19"))
     }

@@ -10,6 +10,8 @@ import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeystoreKey
 import app.ripple.coach.Coach
 import app.ripple.coach.GlucoseSharing
+import app.ripple.coach.Rounds
+import app.ripple.coach.RoundsState
 import app.ripple.data.AiCalls
 import app.ripple.data.Days
 import app.ripple.data.Entries
@@ -35,6 +37,8 @@ import app.ripple.ui.entry.whyUnread
 import app.ripple.work.Answering
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
+import app.ripple.work.RoundsJob
+import app.ripple.work.WeeklyNotification
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -194,19 +198,48 @@ object Wiring {
     fun coach(
         claude: Claude,
         messages: Messages,
-        database: RippleDatabase,
+        records: Records,
         entries: Entries,
-        days: Days,
-        health: HealthEvents,
-        glucose: Glucose,
         notebook: Notebook,
         trials: Trials,
         sharing: GlucoseSharing,
         clock: Clock
-    ): Coach {
-        val records = Records(database, entries, days, health, glucose)
-        return Coach(claude, messages, records, entries, notebook, trials, sharing, clock)
-    }
+    ): Coach = Coach(claude, messages, records, entries, notebook, trials, sharing, clock)
+
+    @Provides
+    @Singleton
+    fun rounds(
+        claude: Claude,
+        messages: Messages,
+        records: Records,
+        notebook: Notebook,
+        trials: Trials,
+        sharing: GlucoseSharing,
+        state: RoundsState,
+        clock: Clock
+    ): Rounds = Rounds(claude, messages, records, notebook, trials, sharing, state, clock)
+
+    @Provides
+    @Singleton
+    fun roundsState(@ApplicationContext context: Context): RoundsState =
+        RoundsState(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
+    fun roundsJob(@ApplicationContext context: Context): RoundsJob = RoundsJob(WorkManager.getInstance(context))
+
+    @Provides
+    fun weeklyNotification(@ApplicationContext context: Context): WeeklyNotification = WeeklyNotification(context)
+
+    @Provides
+    @Singleton
+    fun records(
+        database: RippleDatabase,
+        entries: Entries,
+        days: Days,
+        health: HealthEvents,
+        glucose: Glucose
+    ): Records = Records(database, entries, days, health, glucose)
 
     @Provides
     @Singleton

@@ -13,12 +13,13 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
 /** What the coach can do about trials. What comes of one is written in its note, through [notes]. */
-internal class TrialTools(private val trials: Trials, private val notes: NoteTools, private val today: RippleDay) {
-    /** The trials it started or changed so far. */
-    var changed = emptyList<Work.ChangedTrial>()
-        private set
+internal class TrialTools(private val trials: Trials, private val notes: NoteTools, private val today: RippleDay) :
+    ToolSet {
+    private var changed = emptyList<Work.ChangedTrial>()
 
-    val all: List<Tool> = listOf(
+    override fun addTo(work: Work) = work.copy(trials = changed)
+
+    override val all: List<Tool> = listOf(
         Tool(
             START,
             "Starts a trial: one change the user makes for a while. Only once they said yes to it, or said " +
@@ -49,8 +50,7 @@ internal class TrialTools(private val trials: Trials, private val notes: NoteToo
         )
     )
 
-    /** Null when [call] is for another tool. */
-    suspend fun use(call: ToolCall): ToolResult? = try {
+    override suspend fun use(call: ToolCall): ToolResult? = try {
         when (call.name) {
             START -> {
                 val first = call.day("first") ?: return problem("Give its first day.")

@@ -60,9 +60,10 @@ fun RippleScreen(
     notebook: NotebookViewModel,
     lookUp: LookUpViewModel,
     entry: EntryViewModel,
-    settings: SettingsViewModel
+    settings: SettingsViewModel,
+    startsAtCoach: Boolean = false
 ) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    var tab by rememberSaveable { mutableStateOf(if (startsAtCoach) Tab.Coach else Tab.Today) }
     val pages = rememberPages()
     SayOnce(entry.problem, entry::problemShown)
     // Remembers how far a tab or a page was scrolled while something is open over it.
