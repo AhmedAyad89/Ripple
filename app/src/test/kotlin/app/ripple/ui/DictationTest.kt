@@ -167,8 +167,8 @@ class DictationTest {
     fun `keeps the words when the service fails for good`() {
         listen()
         hearing("Rice")
-        repeat(4) {
-            if (!service.isDestroyed) service.triggerOnError(SpeechRecognizer.ERROR_NETWORK)
+        repeat(3) {
+            service.triggerOnError(SpeechRecognizer.ERROR_NETWORK)
             pass()
         }
         assertClosed()
@@ -312,7 +312,7 @@ class DictationTest {
         showButton(registry = refuses) {}
         pass()
         assertClosed()
-        assertTrue(ShadowToast.getTextOfLatestToast().startsWith("Dictation needs the microphone."))
+        assertEquals("To dictate, allow the microphone in the phone’s settings.", ShadowToast.getTextOfLatestToast())
     }
 
     @Test
