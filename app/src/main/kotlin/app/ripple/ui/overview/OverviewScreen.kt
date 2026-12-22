@@ -30,10 +30,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.EntryId
+import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
+import app.ripple.core.tappedLevels
 import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
 import app.ripple.ui.entry.EntryViewModel
+import app.ripple.ui.entry.LevelTaps
 import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.QuietButton
 import app.ripple.ui.parts.RippleCard
@@ -146,14 +149,21 @@ private val Zoom.label: Int
 private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Unit) {
     val unread by entry.unread.collectAsStateWithLifecycle()
     val day = shown.days.single()
+    // The taps have their own place here, as on Today.
+    val logged = shown.entries.filterNot { it.kind is EntryKind.DayTap }
     // Garmin alone doesn't make it a logged day.
     if (shown.entries.isEmpty()) NothingLogged(isUnknown = day.levels.isEmpty())
     if (shown.entries.isNotEmpty() || day.levels.isNotEmpty()) LevelsCard(day.levels)
-    if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty() || shown.readings.isNotEmpty()) {
+    LevelTaps(
+        stringResource(if (day.day == shown.today) R.string.how_was_today else R.string.how_was_this_day),
+        shown.entries.tappedLevels(),
+        onTap = { axis, level -> entry.tapLevel(day.day, axis, level) }
+    )
+    if (logged.isNotEmpty() || shown.recorded.isNotEmpty() || shown.readings.isNotEmpty()) {
         DayChart(day, shown.readings)
     }
-    if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty()) {
-        EntryList(shown.entries, unread, onOpen, onRetry = entry::retry, shown.recorded)
+    if (logged.isNotEmpty() || shown.recorded.isNotEmpty()) {
+        EntryList(logged, unread, onOpen, onRetry = entry::retry, shown.recorded)
     }
 }
 

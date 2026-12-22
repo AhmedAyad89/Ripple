@@ -20,6 +20,7 @@ import app.ripple.core.EntryKind
 import app.ripple.core.Level
 import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
+import app.ripple.core.tappedLevels
 import app.ripple.data.Entries
 import app.ripple.data.Photos
 import app.ripple.ui.finish
@@ -64,9 +65,7 @@ class TodayViewModel @Inject constructor(
     /** The day's entries without the taps, which have their own place on this screen. */
     val list: Flow<List<Entry>?> = all.map { all -> all?.filterNot { it.kind is EntryKind.DayTap } }
 
-    val levels: Flow<Map<Axis, Level>> = all.map { all ->
-        all.orEmpty().map { it.kind }.filterIsInstance<EntryKind.DayTap>().associate { it.axis to it.level }
-    }
+    val levels: Flow<Map<Axis, Level>> = all.map { it.orEmpty().tappedLevels() }
 
     /**
      * Entries that were saved to another day, or have left the list since. The screen says where they went, or they
@@ -229,12 +228,7 @@ class TodayViewModel @Inject constructor(
     fun tapLevel(axis: Axis, level: Level) = whileBusy {
         refresh()
         // Asked for the day it is now, since the levels on the screen may still be yesterday's.
-        val today = _day.value
-        if (entries.on(today).first().any { it.kind == EntryKind.DayTap(axis, level) }) {
-            entries.clearDayTap(axis, today)
-        } else {
-            entries.save(EntryKind.DayTap(axis, level), now(), timeTapped = true)
-        }
+        entries.tapLevel(_day.value, axis, level)
     }
 
     fun problemShown() {

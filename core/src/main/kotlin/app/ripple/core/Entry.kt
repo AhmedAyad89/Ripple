@@ -23,6 +23,10 @@ data class Entry(
     val day: RippleDay get() = RippleDay.of(occurredAt)
 }
 
+/** How the user said the day was, from the entries of one day. */
+fun List<Entry>.tappedLevels(): Map<Axis, Level> =
+    map { it.kind }.filterIsInstance<EntryKind.DayTap>().associate { it.axis to it.level }
+
 /**
  * What an entry of the user's own words goes by: the name of its [meal], or else its [words], or else what the AI
  * called it. Null for a photo that nothing is known of.

@@ -18,6 +18,8 @@ import app.ripple.core.TimeFrom
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -187,6 +189,26 @@ class EntriesTest {
 
         entries.clearDayTap(Axis.Gut, day("2026-12-21"))
         assertEquals(listOf(energy), taps("2026-12-21"))
+    }
+
+    @Test
+    fun `a level is set for any day, changed, and cleared by the same tap`() = runBlocking {
+        val clock = TestClock(now, ZoneId.of("Europe/Berlin"))
+        val entries = Entries(database, clock, wake = {})
+        val today = RippleDay.of(OffsetDateTime.now(clock))
+        // In July the clocks were an hour ahead.
+        for ((day, at) in listOf(
+            today to OffsetDateTime.now(clock),
+            today - 1 to (today - 1).date.atTime(12, 0).atOffset(ZoneOffset.ofHours(1)),
+            day("2026-07-01") to at("2026-07-01T12:00:00+02:00")
+        )) {
+            entries.tapLevel(day, Axis.Gut, Level.Bad)
+            entries.tapLevel(day, Axis.Gut, Level.Meh)
+            val tap = entries.on(day).first().single()
+            assertEquals(EntryKind.DayTap(Axis.Gut, Level.Meh) to at, tap.kind to tap.occurredAt)
+            entries.tapLevel(day, Axis.Gut, Level.Meh)
+            assertEquals(emptyList<Entry>(), entries.on(day).first())
+        }
     }
 
     @Test
