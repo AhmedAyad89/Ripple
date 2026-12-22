@@ -13,6 +13,7 @@ import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
+import app.ripple.data.LookUp
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
@@ -142,6 +143,10 @@ object Wiring {
     @Provides
     @Singleton
     fun days(database: RippleDatabase): Days = Days(database)
+
+    @Provides
+    @Singleton
+    fun lookUp(database: RippleDatabase): LookUp = LookUp(database)
 
     @Provides
     @Singleton

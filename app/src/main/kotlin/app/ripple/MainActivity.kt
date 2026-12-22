@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RippleTheme {
-                RippleScreen(hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel())
+                RippleScreen(hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel(), hiltViewModel())
             }
         }
         // What came in while the app was closed is made up for at once, so there is no need to go on without it.

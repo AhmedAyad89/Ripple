@@ -46,7 +46,7 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | Part | Holds | Milestone |
 | --- | --- | --- |
 | `core` | `RippleDay`, levels and axes, one type per kind of entry, what the AI read and how a tap corrects it, the day build. No Android, no database | 1 |
-| `data` | The Room database: tables, queries, the views Overview and the coach read, photo files, the read-only query runner | 1 |
+| `data` | The Room database: tables, queries, looking up a food, tag or symptom, the views Overview and the coach read, photo files, the read-only query runner | 1 |
 | `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |

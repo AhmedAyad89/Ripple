@@ -155,6 +155,25 @@
     <string name="slept_detail">%1$s – %2$s · %3$s</string>
     <string name="workout_detail">%1$d min · %2$s</string>
 
+    <!-- Looking something up -->
+    <string name="look_up">Look something up</string>
+    <string name="look_up_hint">A food, tag or symptom</string>
+    <string name="nothing_to_look_up">Foods, tags and symptoms appear here once entries have been read.</string>
+    <string name="not_found">No food, tag or symptom by that name.</string>
+    <string name="foods">Foods</string>
+    <string name="tag">Tag</string>
+    <string name="symptom">Symptom or feeling</string>
+    <plurals name="days_lately">
+        <item quantity="one">On %1$d day in the last six months.</item>
+        <item quantity="other">On %1$d days in the last six months.</item>
+    </plurals>
+    <string name="days_in_all">%1$d in all.</string>
+    <string name="before">Before</string>
+    <string name="that_day">Day</string>
+    <string name="after">After</string>
+    <string name="show_more">Show %1$d more</string>
+    <string name="and_more">%1$s and %2$d more</string>
+
     <!-- An entry -->
     <string name="photo">Photo</string>
     <string name="bowel_movement">Bowel movement</string>

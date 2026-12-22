@@ -23,6 +23,12 @@ data class Entry(
     val day: RippleDay get() = RippleDay.of(occurredAt)
 }
 
+/**
+ * What an entry of the user's own words goes by: the name of its [meal], or else its [words], or else what the AI
+ * called it. Null for a photo that nothing is known of.
+ */
+fun titleOf(meal: String?, words: String, read: String?): String? = meal ?: words.trim().ifEmpty { null } ?: read
+
 /** Where an entry's time comes from, strongest first: a tap beats words, and words beat the moment it was saved. */
 enum class TimeFrom { Tapped, Words, Saved }
 

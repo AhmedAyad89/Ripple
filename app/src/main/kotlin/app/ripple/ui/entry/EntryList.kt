@@ -25,6 +25,7 @@ import app.ripple.core.RippleDay
 import app.ripple.core.Severity
 import app.ripple.core.Symptom
 import app.ripple.core.TimeFrom
+import app.ripple.core.titleOf
 import app.ripple.ui.clock
 import app.ripple.ui.parts.ActionChip
 import app.ripple.ui.parts.CardOfRows
@@ -119,10 +120,7 @@ fun Entry.title(): String = when (val kind = kind) {
     )
 
     is EntryKind.Free ->
-        reading?.meal?.name
-            ?: kind.text.trim().ifEmpty { null }
-            ?: reading?.title
-            ?: stringResource(R.string.photo)
+        titleOf(reading?.meal?.name, kind.text, reading?.title) ?: stringResource(R.string.photo)
 }
 
 @Composable
@@ -206,7 +204,7 @@ val Portion.label: Int
         Portion.Large -> R.string.portion_large
     }
 
-private val Severity.label: Int
+val Severity.label: Int
     @StringRes get() = when (this) {
         Severity.Good -> R.string.severity_good
         Severity.Mild -> R.string.severity_mild

@@ -25,6 +25,7 @@ import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
+import app.ripple.data.LookUp
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
@@ -39,6 +40,7 @@ import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.entry.Unread
+import app.ripple.ui.lookup.LookUpViewModel
 import app.ripple.ui.overview.OverviewViewModel
 import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.TodayViewModel
@@ -84,6 +86,7 @@ class TestApp {
     val glucoseSwitch = GlucoseSwitch(context)
     private val days = Days(database)
     val overview by lazy { OverviewViewModel(entries, health, glucose, days, clock) }
+    private val lookUp by lazy { LookUpViewModel(LookUp(database), days, clock, saved) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {
@@ -110,7 +113,7 @@ class TestApp {
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
         LaunchedEffect(Unit) { DayBuild(days).keepUp() }
-        RippleTheme(dark) { RippleScreen(today, overview, entry, settings) }
+        RippleTheme(dark) { RippleScreen(today, overview, lookUp, entry, settings) }
     }
 
     /** Whether the job that has the AI read was asked for. */
