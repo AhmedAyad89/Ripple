@@ -1,7 +1,6 @@
 package app.ripple.ui.entry
 
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -11,19 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ripple.R
-import app.ripple.core.Axis
-import app.ripple.core.DayLevel
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
 import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
-import app.ripple.core.Level
 import app.ripple.core.Meal
-import app.ripple.core.Portion
 import app.ripple.core.ReadingStatus
 import app.ripple.core.RippleDay
-import app.ripple.core.Severity
 import app.ripple.core.Symptom
 import app.ripple.core.TimeFrom
 import app.ripple.core.titleOf

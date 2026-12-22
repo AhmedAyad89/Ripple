@@ -62,7 +62,7 @@ fun RippleScreen(
 
     // Once closed it is forgotten, so that it opens afresh.
     fun close(page: Page) {
-        pages.close(page)
+        if (!pages.close(page)) return
         kept.removeState(page.key)
         if (page == Page.LookUp) lookUp.clear()
     }

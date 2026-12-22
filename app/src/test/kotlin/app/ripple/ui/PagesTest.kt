@@ -4,6 +4,9 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.ripple.core.Topic
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,8 +42,16 @@ class PagesTest {
         assertEquals(listOf(Page.Entry(1)), pages.open)
 
         val more = Pages(listOf(Page.LookUp, onions))
-        more.close(onions)
-        more.close(onions)
+        assertTrue(more.close(onions))
+        assertFalse(more.close(onions))
         assertEquals(listOf(Page.LookUp), more.open)
+    }
+
+    @Test
+    fun `pages saved by a version that had others are forgotten`() {
+        assertNull(Pages.Saver.restore("""[{"type":"app.ripple.ui.Page.Gone"}]"""))
+        assertNull(
+            Pages.Saver.restore("""[{"type":"app.ripple.ui.Page.About","kind":"Gone","name":"onion"}]""")
+        )
     }
 }

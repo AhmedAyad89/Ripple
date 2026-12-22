@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.ripple.core.Topic
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /** Something that opens over the tabs. */
@@ -41,15 +42,24 @@ class Pages(open: List<Page> = emptyList()) {
         if (top == from) open = open + page
     }
 
-    /** Closes [page] if it is on top, so that it can only be closed once. */
-    fun close(page: Page) {
-        if (top == page) open = open.dropLast(1)
+    /** Closes [page] if it is on top, so that it can only be closed once. Says whether it did. */
+    fun close(page: Page): Boolean {
+        if (top != page) return false
+        open = open.dropLast(1)
+        return true
     }
 
     companion object {
         val Saver = Saver<Pages, String>(
             save = { Json.encodeToString(it.open) },
-            restore = { Pages(Json.decodeFromString<List<Page>>(it)) }
+            restore = {
+                try {
+                    Pages(Json.decodeFromString<List<Page>>(it))
+                } catch (_: SerializationException) {
+                    // From before an update of the app that changed the pages. None is open then.
+                    null
+                }
+            }
         )
     }
 }
