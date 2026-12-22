@@ -2,8 +2,10 @@ package app.ripple.ui.lookup
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +57,7 @@ import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.parts.SegmentedControl
 import app.ripple.ui.shortMonth
 import app.ripple.ui.spoken
+import app.ripple.ui.withYear
 
 /**
  * When a food, a tag or a symptom came up, and how the days around it went. It only describes: every day is shown
@@ -80,7 +83,7 @@ fun TopicScreen(model: LookUpViewModel, topic: Topic, onOpen: (EntryId) -> Unit,
             Timeline(page)
             page.unreadUpTo?.let {
                 Text(
-                    stringResource(R.string.never_read, it.spoken(page.today)),
+                    stringResource(R.string.never_read, it.withYear()),
                     Modifier.padding(top = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
@@ -202,21 +205,18 @@ private fun DayRows(
 ) {
     val type = MaterialTheme.typography
     Column(Modifier.padding(vertical = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // The marks go below a day that a large font leaves no room beside.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp)
+                .semantics(mergeDescendants = true) {},
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                day.spoken(page.today),
-                Modifier.weight(1f),
-                // A large font has to fit beside the marks.
-                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = type.labelLarge.fontSize),
-                maxLines = 1,
-                style = type.labelLarge
-            )
-            Mark(R.string.before, day - 1, page, axis)
-            Mark(R.string.that_day, day, page, axis)
-            Mark(R.string.after, day + 1, page, axis)
+            Text(day.spoken(page.today), Modifier.padding(end = 8.dp), style = type.labelLarge)
+            Row(Modifier.weight(1f), Arrangement.End) {
+                Mark(R.string.before, day - 1, page, axis)
+                Mark(R.string.that_day, day, page, axis)
+                Mark(R.string.after, day + 1, page, axis)
+            }
         }
         occurrences.forEach { occurrence ->
             Box(

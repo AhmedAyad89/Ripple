@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
 import app.ripple.core.EntryKind
+import app.ripple.ui.SOUP_REPLY
 import app.ripple.ui.TestApp
 import app.ripple.ui.draw
 import app.ripple.ui.fillTheDay
@@ -24,6 +25,7 @@ import app.ripple.ui.fillTheMonth
 import app.ripple.ui.openOverview
 import app.ripple.ui.waitFor
 import java.time.Duration
+import java.time.OffsetDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -139,7 +141,7 @@ class LookUpScreenTest {
         compose.waitFor("Red lentil")
         compose.onNodeWithText("Red lentil").performClick()
         compose.waitFor("On 1 day in the last six months.")
-        compose.onNodeWithText("What came from old Ripple up to", substring = true).assertExists()
+        compose.onNodeWithText("What came from old Ripple up to 21 Sep 2026", substring = true).assertExists()
         compose.draw("topic-never-read-light")
     }
 
@@ -211,12 +213,17 @@ class LookUpScreenTest {
     @Config(qualifiers = "w320dp-h640dp-xxhdpi")
     fun `a page in large text on a small phone`() = runBlocking {
         RuntimeEnvironment.setFontScale(2f)
-        app.fillTheMonth()
+        // The longest a day can be.
+        app.entries.save(EntryKind.Free("soup"), OffsetDateTime.parse("2025-12-24T13:00+01:00"), timeTapped = true)
+        app.claude.answers(SOUP_REPLY)
+        app.reader.catchUp()
+        app.fillTheDay()
         app.show(compose)
         lookUp()
         compose.waitFor("Onion")
         compose.onNode(hasText("Onion")).performClick()
         compose.waitFor(hasText("Food · Onion family"))
+        compose.onNodeWithText("Wednesday 24 Dec 2025").performScrollTo()
         compose.draw("topic-large-text-light")
     }
 }

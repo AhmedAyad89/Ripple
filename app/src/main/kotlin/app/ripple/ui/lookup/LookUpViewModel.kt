@@ -40,8 +40,9 @@ data class TopicPage(
     val unreadUpTo: RippleDay?,
     val today: RippleDay
 ) {
-    /** The latest day first, and so are the entries of each. */
-    val days: List<Pair<RippleDay, List<Occurrence>>> = occurrences.groupBy { it.day }.toList()
+    /** The latest day first. By the day itself, since on a journey a later entry can be of an earlier one. */
+    val days: List<Pair<RippleDay, List<Occurrence>>> =
+        occurrences.groupBy { it.day }.toList().sortedByDescending { (day) -> day }
 }
 
 @HiltViewModel
