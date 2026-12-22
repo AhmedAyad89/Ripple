@@ -49,4 +49,7 @@ value class BristolForm(val value: Int) {
     init {
         require(value in 1..7) { "Bristol forms run from 1 to 7, not $value" }
     }
+
+    /** Harder or looser than the ordinary forms 3 to 5. */
+    val isOff: Boolean get() = value !in 3..5
 }

@@ -4,7 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import org.json.JSONObject
 
-/** A day as version 1 of the app kept it. Made up. */
+/** A day as version 1 of the app kept it. Later ones, until now, would keep it in the same columns. Made up. */
 private val DAY_IN_VERSION_1 = listOf(
     """INSERT INTO entry (id, kind, created_at, occurred_at, utc_offset, time_tapped, status, text)
         VALUES (1, 'free', 1797861600000, 1797861600000, 3600, 0, 'ready', 'lentil soup last night')""",
@@ -61,7 +61,9 @@ private fun importedReading(entryId: Int, json: String, current: Boolean, title:
     """INSERT INTO reading (entry_id, at, json, model, prompt_version, current, title)
         VALUES ($entryId, 1797861600000, '$json', 'old-ripple', 0, ${if (current) 1 else 0}, '$title')"""
 
-fun writeVersion1(file: File) = write(file, 1, DAY_IN_VERSION_1)
+fun writeVersion1(file: File) = writeADay(file, version = 1)
+
+fun writeADay(file: File, version: Int) = write(file, version, DAY_IN_VERSION_1)
 
 fun writeVersion4(file: File) = write(file, 4, IMPORTED_IN_VERSION_4)
 

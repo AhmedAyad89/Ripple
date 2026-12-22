@@ -9,12 +9,14 @@ import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeystoreKey
 import app.ripple.data.AiCalls
+import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
+import app.ripple.days.DayBuild
 import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthConnect
 import app.ripple.imports.HealthImport
@@ -136,6 +138,14 @@ object Wiring {
     @Provides
     @Singleton
     fun glucose(database: RippleDatabase): Glucose = Glucose(database)
+
+    @Provides
+    @Singleton
+    fun days(database: RippleDatabase): Days = Days(database)
+
+    @Provides
+    @Singleton
+    fun dayBuild(days: Days): DayBuild = DayBuild(days)
 
     @Provides
     @Singleton

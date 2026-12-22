@@ -85,12 +85,13 @@ anything that is not as described.
 
 **Done when** every day has levels that match how it felt, and any food can be looked up.
 
-- [ ] The day build in `core`: levels for overall, gut, sleep and energy, rebuilt when something changes.
+- [x] The day build in `core`: levels for overall, gut, sleep and energy, rebuilt when something changes.
       An entry whose time is corrected to another day touches both days
-- [ ] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
+- [x] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
 - [ ] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [ ] The six-month zoom
 - [ ] Search, and a page for any food, tag or symptom
+- [ ] The sleep level from the watch, against his usual. Until then it comes only from taps and words
 
 It can start before milestone 3's phone check is done: the day build is tested on made-up weeks. The rules for sleep are
 settled only once real nights have come in.
