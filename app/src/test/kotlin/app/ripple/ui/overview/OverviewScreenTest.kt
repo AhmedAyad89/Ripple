@@ -45,6 +45,8 @@ import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
 import app.ripple.core.Level
+import app.ripple.core.RippleDay
+import app.ripple.core.tappedLevels
 import app.ripple.imports.night
 import app.ripple.imports.workout
 import app.ripple.ui.LevelColors
@@ -118,7 +120,7 @@ class OverviewScreenTest {
         compose.onNodeWithText("Yesterday").assertExists()
 
         compose.onNodeWithContentDescription("Later").assertIsEnabled().performClick()
-        compose.waitFor("Overall: meh")
+        compose.waitFor(hasContentDescription("overall meh"))
         compose.onNodeWithContentDescription("Later").assertIsNotEnabled()
         compose.draw("overview-day-light")
 
@@ -211,6 +213,57 @@ class OverviewScreenTest {
         app.entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), app.now)
         compose.waitFor(hasContentDescription("gut bad"))
         compose.onNodeWithText("dashed = a guess").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an earlier day is tapped as today is, and tapping again brings the guess back`() = runBlocking {
+        val yesterday = RippleDay.of(app.now) - 1
+        app.entries.save(EntryKind.BowelMovement(BristolForm(6), urgent = false), app.now.minusDays(1))
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor("How was this day?")
+        compose.waitFor(hasContentDescription("gut perhaps meh"))
+        compose.onNodeWithText("Gut, sleep, energy").performClick()
+        val bad = hasText("Bad") and isSelectable()
+        // Overall, gut, sleep, energy.
+        compose.onAllNodes(bad)[1].performScrollTo().performClick()
+        compose.waitFor(hasContentDescription("gut bad"))
+        compose.onAllNodes(bad)[1].assertIsSelected()
+        assertEquals(mapOf(Axis.Gut to Level.Bad), app.logged(yesterday).tappedLevels())
+        assertEquals(emptyList<Any>(), app.logged())
+        // It has its own place, so the list doesn't have it too.
+        compose.onNodeWithText("Gut: bad").assertDoesNotExist()
+        compose.draw("overview-day-taps-light")
+
+        compose.onAllNodes(bad)[1].performClick()
+        compose.waitFor(hasContentDescription("gut perhaps meh"))
+        assertEquals(emptyMap<Axis, Level>(), app.logged(yesterday).tappedLevels())
+    }
+
+    @Test
+    fun `a day that is only tapped is a logged one`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor("How was this day?")
+        compose.onNodeWithText("Nothing logged.").assertExists()
+        compose.onNode(hasText("Bad") and isSelectable()).performClick()
+        compose.waitFor(hasContentDescription("overall bad"))
+        compose.onNodeWithText("Nothing logged.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tap goes to the day on the screen, also when that has ended meanwhile`() = runBlocking {
+        app.clock.now = Instant.parse("2026-12-22T00:30:00Z")
+        val shown = RippleDay.of(app.now)
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("How was today?")
+        app.clock.now += Duration.ofMinutes(40)
+        compose.onNode(hasText("Bad") and isSelectable()).performClick()
+        compose.waitFor(hasContentDescription("overall bad"))
+        assertEquals(mapOf(Axis.Overall to Level.Bad), app.logged(shown).tappedLevels())
+        assertEquals(emptyList<Any>(), app.logged(shown + 1))
     }
 
     @Test

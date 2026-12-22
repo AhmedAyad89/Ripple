@@ -18,8 +18,10 @@ import app.ripple.core.RippleDay
 import app.ripple.core.Symptom
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -80,6 +82,18 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
     /** A day has at most one live tap for each axis, so a new one replaces it, and clearing it leaves none. */
     suspend fun clearDayTap(axis: Axis, day: RippleDay) {
         dao.dayTaps(axis.stored, day.stored).forEach { dao.delete(it, clock.millis()) }
+    }
+
+    /**
+     * Sets how [day] was on [axis], or clears it when [level] is the one already set. Of an earlier day's tap only the
+     * day counts, so it is put at noon.
+     */
+    suspend fun tapLevel(day: RippleDay, axis: Axis, level: Level) {
+        val tap = EntryKind.DayTap(axis, level)
+        if (on(day).first().any { it.kind == tap }) return clearDayTap(axis, day)
+        val now = OffsetDateTime.now(clock)
+        val noon = day.date.atTime(LocalTime.NOON).atZone(clock.zone).toOffsetDateTime()
+        save(tap, if (day == RippleDay.of(now)) now else noon, timeTapped = true)
     }
 
     /** Adds a correction to the record. Words are read by the AI in the background; the rest is in effect at once. */

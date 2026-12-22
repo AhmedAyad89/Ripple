@@ -12,9 +12,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ripple.R
+import app.ripple.core.Axis
 import app.ripple.core.Change
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
+import app.ripple.core.Level
+import app.ripple.core.RippleDay
 import app.ripple.data.Entries
 import app.ripple.data.Photos
 import app.ripple.ui.finish
@@ -29,7 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What can be done to an entry once it is saved: the same wherever it is shown. */
+/** What can be done to an entry once it is saved, and how a day was: the same wherever it is shown. */
 @HiltViewModel
 class EntryViewModel @Inject constructor(
     private val entries: Entries,
@@ -47,6 +50,8 @@ class EntryViewModel @Inject constructor(
     fun photo(name: String): File = photos.file(name)
 
     fun correct(id: EntryId, change: Change) = write { entries.correct(id, change) }
+
+    fun tapLevel(day: RippleDay, axis: Axis, level: Level) = write { entries.tapLevel(day, axis, level) }
 
     /**
      * A detail that is being written. It is kept until it is added, also when the entry is closed meanwhile, and outside
