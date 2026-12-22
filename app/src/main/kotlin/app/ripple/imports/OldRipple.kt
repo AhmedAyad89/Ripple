@@ -21,6 +21,8 @@ import java.time.OffsetDateTime
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,6 +43,9 @@ data class OldRecord(
  * What the user said and photographed becomes entries. Those of the last two months are read again; an older one keeps
  * only the name old Ripple gave the meal. It can be done again, to finish one that broke off or to add what was logged
  * since: what is already here is left alone, so nothing doubles.
+ *
+ * There must be only one of these in the app. An import goes on when the screen that asked for it is gone, so another
+ * screen may ask for something meanwhile. That then waits its turn, as they share the folder.
  */
 class OldRipple(
     private val context: Context,
@@ -52,11 +57,18 @@ class OldRipple(
 ) {
     private val folder = folder(context)
     private val file = File(folder, DATABASE)
+    private val oneByOne = Mutex()
+
+    /** What the last [look] found, as long as it is unpacked. */
+    private var unpacked: OldRecord? = null
+
+    /** The paths of the photos that were in the zip. */
+    private var photosThere = emptySet<String>()
 
     /** Unpacks what [open] opens and counts what is in it. Null when it is no export of old Ripple, or not a whole one. */
-    suspend fun look(open: () -> InputStream?): OldRecord? = withContext(Dispatchers.IO) {
+    suspend fun look(open: () -> InputStream?): OldRecord? = alone {
         try {
-            forget()
+            drop()
             (open() ?: throw IOException("Could not open the file")).use(::unpack)
             read { old ->
                 // An export that failed halfway can still be a proper zip, with an empty or broken database in it.
@@ -69,19 +81,23 @@ class OldRipple(
                     sessions = old.sessions().count(),
                     readings = old.count("SELECT COUNT(*) FROM readings")
                 )
-            }
+            }.also { unpacked = it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // The file may come from another app and hold anything at all.
             Log.w("OldRipple", "Could not use a file to import from", e)
-            forget()
+            drop()
             null
         }
     }
 
-    /** Brings over what [look] unpacked. Throws when that breaks off, and then the same zip can be brought over again. */
-    suspend fun bringOver() = withContext(Dispatchers.IO) {
+    /**
+     * Brings over what [look] unpacked and found to be [shown]. Throws when that breaks off, and then the same zip can be
+     * brought over again. Throws as well when another one was looked into since, which nobody has agreed to here.
+     */
+    suspend fun bringOver(shown: OldRecord) = alone {
+        if (shown !== unpacked) throw IOException("No longer unpacked")
         try {
             read { old ->
                 val here = entries.oldIds()
@@ -91,16 +107,25 @@ class OldRipple(
                 old.glucose().chunked(BATCH).forEach { glucose.keep(it) }
             }
         } finally {
-            forget()
+            drop()
         }
     }
 
-    /** Drops what [look] unpacked. */
-    fun forget() = forget(context)
+    /** Drops what [look] unpacked and found to be [shown], if it is still there. */
+    suspend fun forget(shown: OldRecord) = alone { if (shown === unpacked) drop() }
+
+    private suspend fun <T> alone(job: suspend () -> T): T = oneByOne.withLock { withContext(Dispatchers.IO) { job() } }
+
+    private fun drop() {
+        unpacked = null
+        photosThere = emptySet()
+        forget(context)
+    }
 
     private suspend fun bringOver(old: Logged) {
         val kept = mutableListOf<String>()
         try {
+            // One that was in the zip and can't be found any more is a failure, not an entry without a photo.
             old.photos.forEach { photo -> photos.keep(photo::inputStream)?.let { kept += it } }
             // Without words or a photo, what old Ripple called it is all there is.
             val words = old.words.ifEmpty { if (kept.isEmpty()) old.name.orEmpty() else "" }
@@ -127,15 +152,18 @@ class OldRipple(
 
     private fun unpack(from: InputStream) {
         File(folder, "meals").mkdirs()
+        val names = mutableSetOf<String>()
         ZipInputStream(from.buffered()).use { zip ->
             generateSequence { zip.nextEntry }.forEach {
                 // Nothing may be written outside the folder, whatever the zip says.
                 if (!ExportedName.matches(it.name)) throw IOException("Not from old Ripple: ${it.name}")
                 File(folder, it.name).outputStream().use(zip::copyTo)
+                names += it.name
             }
         }
         // It comes last in the zip, so without it the zip was cut short.
         if (!file.exists()) throw IOException("No database in it")
+        photosThere = names - DATABASE
     }
 
     /** Not read-only, as old Ripple leaves it in write-ahead-log mode, which writes files of its own beside it. */
@@ -188,7 +216,7 @@ class OldRipple(
             // A note on a night goes with its end, as a night belongs to the morning it ends on.
             at = time(if (type == "SLEEP") getLong(1) + getLong(4) * 60_000 else getLong(1)),
             words = words.trim(),
-            photos = shots.map { File(folder, it.path) }.filter { it.isFile },
+            photos = shots.map { it.path }.filter { it in photosThere }.map { File(folder, it) },
             name = name,
             isMeal = name != null && !details.notFood,
             nameByHand = nameByHand

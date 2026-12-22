@@ -46,10 +46,13 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.OffsetDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * The whole app over an empty database, at 15:42 on a Monday, with a Claude that plays made-up replies. The database is
@@ -85,15 +88,19 @@ class TestApp {
         val database = RippleDatabase.open(context)
         Backup(context, database, photos, clock, preferences, restart = { restarts++ })
     }
-    val settings by lazy {
+    private val oldRipple = OldRipple(context, entries, photos, health, glucose, clock)
+    val settings by lazy { anotherSettings() }
+
+    /** As when the app is closed with back and opened again: the screen is new, and what is behind it is not. */
+    fun anotherSettings(): SettingsViewModel {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val workManager = WorkManager.getInstance(context)
         val catchUp = CatchUp(workManager, CoroutineScope(Dispatchers.Default))
         val claude = ClaudeApi(keys, calls, "http://localhost:1")
         // Nobody listens on this port, so it is as good as offline.
-        SettingsViewModel(
+        return SettingsViewModel(
             keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health,
-            glucoseSwitch, OldRipple(context, entries, photos, health, glucose, clock)
+            glucoseSwitch, oldRipple
         )
     }
 
@@ -119,6 +126,22 @@ class TestApp {
     }
 
     fun oldExport(): ByteArray = oldExport(context)
+
+    /** Whatever wants to write meanwhile waits until [job] is done. */
+    suspend fun holdUpWrites(job: suspend () -> Unit) = coroutineScope {
+        val held = CompletableDeferred<Unit>()
+        val done = CompletableDeferred<Unit>()
+        launch(Dispatchers.IO) {
+            database.useWriterConnection {
+                held.complete(Unit)
+                done.await()
+            }
+        }
+        held.await()
+        // Here and not inside, where it would be on another thread than the screens.
+        job()
+        done.complete(Unit)
+    }
 
     /** As when the phone is full. */
     suspend fun refuseWrites() = database.useWriterConnection {

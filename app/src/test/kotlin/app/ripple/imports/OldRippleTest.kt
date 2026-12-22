@@ -23,6 +23,7 @@ import app.ripple.data.inMemoryDatabase
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -33,7 +34,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,9 +61,10 @@ class OldRippleTest {
 
     private val unpacked = File(context.filesDir, "old-ripple")
 
+    private suspend fun look(zip: ByteArray): OldRecord = oldRipple.look { zip.inputStream() }!!
+
     private suspend fun bringOver(zip: ByteArray = oldExport(context)) {
-        assertNotNull(oldRipple.look { zip.inputStream() })
-        oldRipple.bringOver()
+        oldRipple.bringOver(look(zip))
     }
 
     /** False when it threw. */
@@ -236,8 +237,9 @@ class OldRippleTest {
             oldEvent(2, "2026-10-21T15:00+01:00", "NOTE", "just not"),
             oldEvent(3, "2026-10-21T10:00+01:00", "SLEEP", "", FROM_HEALTH, """{"note":"slept in"}""", null, 480, "n")
         )
-        assertEquals(2, oldRipple.look { zip.inputStream() }?.toRead)
-        oldRipple.bringOver()
+        val found = look(zip)
+        assertEquals(2, found.toRead)
+        oldRipple.bringOver(found)
         assertEquals(
             setOf("just not", "slept in"),
             all().filter { it.status == ReadingStatus.Pending }.map { it.words }.toSet()
@@ -284,19 +286,14 @@ class OldRippleTest {
             night("night", "2026-12-10T23:00+01:00", "2026-12-11T07:01+01:00", HealthData.Sleep(25, 300, 80, 76))
         health.keep(listOf(richer))
         val zip = oldExport(context)
-        assertEquals(
-            OldRecord(entries = 6, toRead = 4, sessions = 2, readings = 1),
-            oldRipple.look { zip.inputStream() }
-        )
-        oldRipple.bringOver()
+        val first = look(zip)
+        assertEquals(OldRecord(entries = 6, toRead = 4, sessions = 2, readings = 1), first)
+        oldRipple.bringOver(first)
         entries.delete(all().first { it.words == "Yoghurt" }.id)
         val photos = photoFolder.list()!!.size
-        assertEquals(
-            "nothing is left to read",
-            OldRecord(entries = 6, toRead = 0, sessions = 2, readings = 1),
-            oldRipple.look { zip.inputStream() }
-        )
-        oldRipple.bringOver()
+        val again = look(zip)
+        assertEquals("nothing is left to read", OldRecord(entries = 6, toRead = 0, sessions = 2, readings = 1), again)
+        oldRipple.bringOver(again)
         assertEquals(5, all().size)
         assertEquals("the deleted one stays deleted", 6, database.count("entry"))
         assertEquals(photos, photoFolder.list()!!.size)
@@ -318,8 +315,9 @@ class OldRippleTest {
             "UPDATE events SET timestamp = timestamp + 60000, text = 'Slept fine' WHERE id = 4",
             oldEvent(22, "2026-12-11T10:00+01:00", "NOTE", "new")
         )
-        assertEquals(1, oldRipple.look { later.inputStream() }?.toRead)
-        oldRipple.bringOver()
+        val found = look(later)
+        assertEquals(1, found.toRead)
+        oldRipple.bringOver(found)
         val new = all() - before.toSet()
         assertEquals(listOf("new" to ReadingStatus.Pending), new.map { it.words to it.status })
         assertEquals(before.size + 1, all().size)
@@ -378,8 +376,9 @@ class OldRippleTest {
             oldEvent(20, "2026-12-12T12:00+01:00", "MEAL", "", BY_AI, shot, "meals/gone.jpg"),
             photos = mapOf("meals/1.jpg" to byteArrayOf(1, 2, 3))
         )
-        assertEquals("a photo that is gone is nothing by itself", 6, oldRipple.look { zip.inputStream() }?.entries)
-        oldRipple.bringOver()
+        val found = look(zip)
+        assertEquals("a photo that is gone is nothing by itself", 6, found.entries)
+        oldRipple.bringOver(found)
         assertEquals(6, all().size)
         assertEquals(
             EntryKind.Free("rice bowl for lunch\nno onion\nhalf of it"),
@@ -388,6 +387,32 @@ class OldRippleTest {
             }.kind
         )
         assertEquals("its name is all there is", EntryKind.Free("Pasta"), all().single { it.words == "Pasta" }.kind)
+    }
+
+    @Test
+    fun `it breaks off when a photo that was unpacked is gone by its turn`() = runBlocking {
+        val found = look(oldExport(context))
+        assertTrue(File(unpacked, "meals/1.jpg").delete())
+        assertThrows(IOException::class.java) { runBlocking { oldRipple.bringOver(found) } }
+        assertEquals("not the bowl", setOf("", "Yoghurt"), all().map { it.words }.toSet())
+
+        bringOver()
+        assertEquals(6 to 2, all().size to photoFolder.list()?.size)
+    }
+
+    @Test
+    fun `only what was shown comes over, once, and only its own Cancel drops it`() = runBlocking {
+        val first = look(oldExport(context))
+        val second = look(oldExport(context, "UPDATE events SET text = 'Slept fine' WHERE id = 4"))
+        assertEquals("they look the same", first, second)
+        assertThrows(IOException::class.java) { runBlocking { oldRipple.bringOver(first) } }
+        oldRipple.forget(first)
+        assertEquals(0, database.count("entry"))
+
+        oldRipple.bringOver(second)
+        assertEquals(1, all().count { it.words == "Slept fine" })
+        assertThrows(IOException::class.java) { runBlocking { oldRipple.bringOver(second) } }
+        assertEquals(6, all().size)
     }
 
     @Test
@@ -412,7 +437,6 @@ class OldRippleTest {
         assertEquals(null, oldRipple.look { "no zip".byteInputStream() })
         assertEquals(null, oldRipple.look { zip.copyOf(zip.size / 2).inputStream() })
         assertEquals(null, oldRipple.look { null })
-        assertThrows("nothing was looked into", Exception::class.java) { runBlocking { oldRipple.bringOver() } }
         assertEquals(0, database.count("entry"))
     }
 

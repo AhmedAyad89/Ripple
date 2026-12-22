@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -105,9 +107,7 @@ private fun RestoreDialog(found: RecordSummary, zone: ZoneId, onConfirm: () -> U
         confirmButton = { QuietButton(stringResource(R.string.restore_confirm), onConfirm) },
         dismissButton = { QuietButton(stringResource(R.string.cancel), onDismiss) },
         title = { Text(stringResource(R.string.restore_question), style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Text("$holds ${stringResource(R.string.restore_warning)}", style = MaterialTheme.typography.bodyMedium)
-        }
+        text = { ScrollingText("$holds ${stringResource(R.string.restore_warning)}") }
     )
 }
 
@@ -121,9 +121,14 @@ private fun OldRecordDialog(old: OldRecord, onConfirm: () -> Unit, onDismiss: ()
         text = {
             val holds = stringResource(R.string.old_holds, old.entries, old.sessions, old.readings)
             val toRead = if (old.toRead > 0) "\n\n" + stringResource(R.string.old_to_read, old.toRead) else ""
-            Text(holds + toRead, style = MaterialTheme.typography.bodyMedium)
+            ScrollingText(holds + toRead)
         }
     )
 }
+
+/** In a large font these texts are taller than a small phone. */
+@Composable
+private fun ScrollingText(text: String) =
+    Text(text, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium)
 
 private const val ZIP = "application/zip"

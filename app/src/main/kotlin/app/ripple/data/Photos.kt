@@ -34,7 +34,7 @@ class Photos(private val folder: File) {
 
     /**
      * Keeps an upright copy of what [open] opens, at most [MAX_EDGE] pixels long, and returns its name. Null if it is no
-     * picture that can be read. Throws when it can't be copied, as when the phone is full.
+     * picture that can be read. Throws when it can't be copied, as when the phone is full, or when the copy is gone.
      */
     suspend fun keep(open: () -> InputStream?): String? = withContext(Dispatchers.IO) {
         folder.mkdirs()
@@ -63,14 +63,14 @@ class Photos(private val folder: File) {
 
     private fun readUpright(raw: File): Bitmap? {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(raw.path, size)
+        raw.decode(size)
         val longEdge = max(size.outWidth, size.outHeight)
         if (longEdge <= 0) return null
         // Halving while reading keeps a large photo out of memory. The rest of the way is an exact scale.
         val options = BitmapFactory.Options().apply {
             inSampleSize = generateSequence(1) { it * 2 }.takeWhile { longEdge / it >= MAX_EDGE }.lastOrNull() ?: 1
         }
-        val read = BitmapFactory.decodeFile(raw.path, options) ?: return null
+        val read = raw.decode(options) ?: return null
         val scale = (MAX_EDGE.toFloat() / max(read.width, read.height)).coerceAtMost(1f)
         val exif = ExifInterface(raw)
         val matrix = Matrix().apply {
@@ -79,6 +79,10 @@ class Photos(private val folder: File) {
         }
         return Bitmap.createBitmap(read, 0, 0, read.width, read.height, matrix, true)
     }
+
+    /** Unlike [BitmapFactory.decodeFile], throws when there is no file. Android may have cleared the cache. */
+    private fun File.decode(options: BitmapFactory.Options): Bitmap? =
+        inputStream().use { BitmapFactory.decodeStream(it, null, options) }
 
     private companion object {
         /** Sharp enough to read a menu by, at a few hundred kilobytes a photo in the phone and in every export. */

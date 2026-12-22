@@ -205,12 +205,12 @@ class SettingsViewModel @Inject constructor(
 
     fun bringOldOver() {
         // Confirmed twice, and the first time is enough.
-        if (oldRecord == null) return
+        val shown = oldRecord ?: return
         oldRecord = null
         move(Moving.FromOldRipple) {
             val done = finish {
                 try {
-                    oldRipple.bringOver()
+                    oldRipple.bringOver(shown)
                 } finally {
                     // Also when it broke off, for what did come over.
                     catchUp.wake()
@@ -221,8 +221,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun leaveOld() {
+        val shown = oldRecord ?: return
         oldRecord = null
-        move(Moving.FromOldRipple) { withContext(Dispatchers.IO) { oldRipple.forget() } }
+        move(Moving.FromOldRipple) { oldRipple.forget(shown) }
     }
 
     private val oneByOne = Mutex()
