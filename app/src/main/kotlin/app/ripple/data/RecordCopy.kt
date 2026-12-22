@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 data class QueryResult(
     val columns: List<String>,
     val rows: List<List<String?>>,
+    /** There was more than is given here: rows, or the end of a long text, which then stops with "…". */
     val more: Boolean,
     val problem: String?
 )
@@ -62,10 +63,20 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
     private fun failed(problem: String) = QueryResult(emptyList(), emptyList(), more = false, problem)
 
     private fun Cursor.toResult(): QueryResult {
-        val rows = buildList {
-            while (size <= MOST_ROWS && moveToNext()) add(List(columnCount) { if (isNull(it)) null else textAt(it) })
+        val rows = mutableListOf<List<String?>>()
+        var length = 0
+        var more = false
+        while (moveToNext()) {
+            val row = List(columnCount) { if (isNull(it)) null else textAt(it) }
+            length += row.sumOf { minOf(it.orEmpty().length, MOST_CELL) }
+            if (rows.size == MOST_ROWS || length > MOST_TEXT) {
+                more = true
+                break
+            }
+            if (row.any { it.orEmpty().length > MOST_CELL }) more = true
+            rows += row.map { if (it != null && it.length > MOST_CELL) it.take(MOST_CELL) + "…" else it }
         }
-        return QueryResult(columnNames.toList(), rows.take(MOST_ROWS), more = rows.size > MOST_ROWS, problem = null)
+        return QueryResult(columnNames.toList(), rows, more, problem = null)
     }
 
     private fun Cursor.textAt(column: Int) =
@@ -73,6 +84,10 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
 
     companion object {
         const val MOST_ROWS = 500
+
+        /** In characters, for a whole answer and for one value in it. Four are about a token, and each is paid for. */
+        const val MOST_TEXT = 40_000
+        const val MOST_CELL = 2_000
         private val MOST_TIME = Duration.ofSeconds(2)
 
         suspend fun of(record: Record): RecordCopy = withContext(Dispatchers.Default) {
@@ -96,7 +111,7 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
   overall TEXT, gut TEXT, sleep TEXT, energy TEXT, -- How it went: fine, meh or bad. NULL is unknown, never fine.
   overall_from TEXT, gut_from TEXT, sleep_from TEXT, energy_from TEXT, -- tapped by the user, or guess by the app's rules.
   entries INTEGER, -- How many things were logged. With 0 it is a gap: nothing is known of what was eaten or felt.
-  unread INTEGER, -- How many of those have not been read, so that their foods and symptoms are missing.
+  unread INTEGER, -- How many of those were never read, or not yet, so that their foods and symptoms are missing.
   slept_minutes INTEGER, -- The night that ended this morning, naps included, without the time awake.
   usual_sleep_minutes INTEGER, -- The median of the 28 recorded nights before it.
   workouts INTEGER, workout_minutes INTEGER
@@ -109,7 +124,8 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
   words TEXT, -- As the user wrote them.
   added_later TEXT, -- What the user added or corrected in words afterwards. It holds against the first words.
   photos INTEGER,
-  status TEXT, -- read, waiting, failed, or never read: from the user's old app and too old, so its foods are not known.
+  status TEXT, -- read, waiting, failed, or never read. After a correction it waits again, with its earlier reading.
+  -- Never read means from the user's old app and too old, so what was in it is not known.
   bristol INTEGER, urgent INTEGER -- For a bowel movement. Bristol forms 3 to 5 are ordinary.
 )""",
             """CREATE TABLE meals (
@@ -118,6 +134,7 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
   left_out TEXT -- What the user said was not in it.
 )""",
             """CREATE TABLE ingredients ( -- What the meals were made of.
+  -- A meal that was not read has none here, which doesn't mean that a food was not in it: see entries.status.
   entry_id INTEGER, day TEXT, at TEXT,
   food TEXT, -- The plain food, in lower case. Count by this one.
   name TEXT, -- As the meal words it.
@@ -187,7 +204,7 @@ class RecordCopy private constructor(private val database: SQLiteDatabase) : Clo
                             Axis.entries.map { axis -> levels[axis]?.let { if (it.isTapped) "tapped" else "guess" } } +
                             listOf(
                                 entries[day].orEmpty().size,
-                                entries[day].orEmpty().count { record.statusOf(it) != READ },
+                                entries[day].orEmpty().count(record::isMissing),
                                 record.nights[day]?.toMinutes(),
                                 record.usualNights[day]?.toMinutes(),
                                 trained.size,
@@ -278,4 +295,10 @@ fun Record.statusOf(entry: Entry): String = when {
     entry.status == ReadingStatus.Pending -> "waiting"
     entry.status == ReadingStatus.Failed -> "failed"
     else -> READ
+}
+
+/** Nothing is known of what was in it. One that was corrected still has its earlier reading, though it waits again. */
+private fun Record.isMissing(entry: Entry): Boolean {
+    val isKnown = entry.reading?.let { it.symptoms.isNotEmpty() || !it.meal?.ingredients.isNullOrEmpty() } == true
+    return entry.id in neverRead || (statusOf(entry) != READ && !isKnown)
 }

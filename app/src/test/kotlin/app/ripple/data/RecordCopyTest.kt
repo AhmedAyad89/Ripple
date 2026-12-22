@@ -143,6 +143,28 @@ class RecordCopyTest {
     }
 
     @Test
+    fun `an entry that waits again after a correction still has what was read before`() = runBlocking {
+        entries.correct(fill(), Change.Words("it was a big bowl"))
+        copy()
+        assertEquals(listOf("waiting"), rows("SELECT status FROM entries WHERE title = 'Soup'"))
+        assertEquals(listOf("0"), rows("SELECT SUM(unread) FROM days"))
+    }
+
+    @Test
+    fun `nights from before the app looks back to are left out everywhere`() = runBlocking {
+        val before = OffsetDateTime.parse("2023-12-30T00:00:00+01:00")
+        health.keep(
+            List(4) {
+                val start = before.plusDays(it.toLong())
+                HealthEvent("night$it", GARMIN, start, start.plusHours(7), HealthData.Sleep())
+            }
+        )
+        copy()
+        assertEquals(listOf("2024-01-01|420", "2024-01-02|420"), rows("SELECT day, slept_minutes FROM days LIMIT 2"))
+        assertEquals(listOf("2024-01-01", "2024-01-02"), rows("SELECT day FROM sleep"))
+    }
+
+    @Test
     fun `glucose is there only when it is shared`() = runBlocking {
         fill()
         copy()
@@ -183,6 +205,13 @@ class RecordCopyTest {
         val long = copy.query("$count LIMIT 2000) SELECT i FROM n")
         assertEquals(RecordCopy.MOST_ROWS, long.rows.size)
         assertTrue(long.more)
+
+        val words = copy.query("SELECT group_concat(e.words || printf('%5000s', '')) FROM entries e, days d")
+        assertEquals(RecordCopy.MOST_CELL + 1, words.rows.single().single()!!.length)
+        assertTrue(words.more)
+        val wide = copy.query("$count LIMIT 400) SELECT printf('%1000s', i) FROM n")
+        assertEquals(RecordCopy.MOST_TEXT / 1000, wide.rows.size)
+        assertTrue(wide.more)
 
         // One that breaks out of the limit around it.
         val out = copy.query("SELECT 1) UNION ALL SELECT * FROM ($count LIMIT 2000) SELECT i FROM n); --")

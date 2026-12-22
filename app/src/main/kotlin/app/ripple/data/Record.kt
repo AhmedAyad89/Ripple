@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** The whole record up to [today], as it was at one moment. This is all that the coach is ever given of it. */
+/** The whole record from [RippleDay.FIRST] up to [today]. This is all that the coach is ever given of it. */
 class Record(
     val today: RippleDay,
     /** Oldest first, without those that were deleted. */
@@ -29,11 +29,14 @@ class Record(
     /** Null when the coach is not to see it. */
     val glucose: Map<RippleDay, GlucoseDay>?
 ) {
-    /** From the first day anything is known of up to today, with those in between that nothing is known of. */
+    /**
+     * From the first day anything is known of up to today, with those in between that nothing is known of. Like the rest,
+     * not from before [RippleDay.FIRST], though [levels] and [nights] may be.
+     */
     val days: List<RippleDay> = run {
         val first = (entries.map { it.day } + sessions.map { it.day } + levels.keys + glucose?.keys.orEmpty())
             .minOrNull() ?: today
-        generateSequence(first) { it + 1 }.takeWhile { it <= today }.toList()
+        generateSequence(maxOf(first, RippleDay.FIRST)) { it + 1 }.takeWhile { it <= today }.toList()
     }
 
     /** How long a night usually was at the time. */
