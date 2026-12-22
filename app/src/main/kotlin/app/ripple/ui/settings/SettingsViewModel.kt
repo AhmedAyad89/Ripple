@@ -1,5 +1,6 @@
 package app.ripple.ui.settings
 
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,24 +14,45 @@ import app.ripple.claude.ApiKeys
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeyState
 import app.ripple.data.AiCalls
+import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
+import app.ripple.imports.HealthSource
 import app.ripple.ui.finish
 import app.ripple.work.CatchUp
+import app.ripple.work.ImportJobs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Clock
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class Moving { Out, In }
+
+/** Where the import from Garmin stands, which goes through Health Connect. */
+sealed interface Garmin {
+    /** This phone has no Health Connect, or none that Ripple can use. */
+    data object NotThere : Garmin
+
+    /** Something Ripple needs to read is not allowed. */
+    data object NotConnected : Garmin
+
+    /** [lastRead] is null until everything has been read once. */
+    data class Connected(val lastRead: OffsetDateTime?) : Garmin
+}
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -39,7 +61,10 @@ class SettingsViewModel @Inject constructor(
     private val calls: AiCalls,
     private val clock: Clock,
     private val catchUp: CatchUp,
-    private val backup: Backup
+    private val backup: Backup,
+    private val health: HealthSource,
+    private val imports: ImportJobs,
+    healthEvents: HealthEvents
 ) : ViewModel() {
     val key: StateFlow<KeyState> = keys.state
 
@@ -57,6 +82,46 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun removeKey() = keys.set("")
+
+    private val allowed = MutableStateFlow<Garmin?>(null)
+
+    /** Null until it is known. */
+    val garmin: StateFlow<Garmin?> = combine(allowed, healthEvents.sync) { allowed, sync ->
+        if (allowed is Garmin.Connected) {
+            Garmin.Connected(sync?.at?.atZone(clock.zone)?.toOffsetDateTime())
+        } else {
+            allowed
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun now(): OffsetDateTime = OffsetDateTime.now(clock)
+
+    fun lookForGarmin() {
+        viewModelScope.launch { allowed.value = look() }
+    }
+
+    /** Call when the user has answered what Ripple may read. */
+    fun garminAsked() {
+        viewModelScope.launch {
+            val now = look()
+            allowed.value = now
+            if (now is Garmin.Connected) imports.wake() else message = R.string.garmin_not_allowed
+        }
+    }
+
+    private suspend fun look(): Garmin = try {
+        when {
+            !health.isThere -> Garmin.NotThere
+            health.readable() == null -> Garmin.NotConnected
+            else -> Garmin.Connected(lastRead = null)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Health Connect is another app, which can fail in any way it likes.
+        Log.w("Settings", "Could not ask Health Connect", e)
+        Garmin.NotConnected
+    }
 
     val lastExport: StateFlow<LocalDate?> = backup.lastExport
 

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.ripple.R
 import app.ripple.core.RippleDay
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -14,6 +15,10 @@ import java.util.Locale
 private val ClockTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 private val Weekday = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 private val FullDay = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.ENGLISH)
+
+/** "7 h 20", as on Overview's charts. */
+@Composable
+fun Duration.hoursAndMinutes(): String = stringResource(R.string.hours_and_minutes, toHours(), toMinutes() % 60)
 
 fun OffsetDateTime.clock(): String = ClockTime.format(this)
 

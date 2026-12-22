@@ -21,11 +21,13 @@ import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
 import app.ripple.data.AiCalls
 import app.ripple.data.Entries
+import app.ripple.data.HealthEvents
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
+import app.ripple.imports.FakeHealth
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.EntryViewModel
@@ -34,6 +36,7 @@ import app.ripple.ui.overview.OverviewViewModel
 import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.TodayViewModel
 import app.ripple.work.CatchUp
+import app.ripple.work.ImportJobs
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -65,7 +68,9 @@ class TestApp {
     val saved = SavedStateHandle()
 
     val today by lazy { TodayViewModel(entries, photos, clock, saved) }
-    private val overview by lazy { OverviewViewModel(entries, clock) }
+    val health = HealthEvents(database)
+    val healthSource = FakeHealth()
+    private val overview by lazy { OverviewViewModel(entries, health, clock) }
     private val entry by lazy { EntryViewModel(entries, photos, clock, unread, saved) }
     var restarts = 0
     private val backup by lazy {
@@ -76,9 +81,13 @@ class TestApp {
     }
     val settings by lazy {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
-        val catchUp = CatchUp(WorkManager.getInstance(context), CoroutineScope(Dispatchers.Default))
+        val workManager = WorkManager.getInstance(context)
+        val catchUp = CatchUp(workManager, CoroutineScope(Dispatchers.Default))
+        val claude = ClaudeApi(keys, calls, "http://localhost:1")
         // Nobody listens on this port, so it is as good as offline.
-        SettingsViewModel(keys, ClaudeApi(keys, calls, "http://localhost:1"), calls, clock, catchUp, backup)
+        SettingsViewModel(
+            keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health
+        )
     }
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {

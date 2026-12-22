@@ -26,11 +26,16 @@ import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.Change
 import app.ripple.core.EntryKind
+import app.ripple.core.HealthData
 import app.ripple.core.Level
 import app.ripple.core.RippleDay
 import app.ripple.core.TimeFrom
 import app.ripple.data.CallPurpose
+import app.ripple.data.HealthSync
 import app.ripple.data.TokenUse
+import app.ripple.imports.HealthImport
+import app.ripple.imports.night
+import app.ripple.imports.workout
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.today.PhotoSource
 import app.ripple.ui.today.TodayViewModel
@@ -179,6 +184,8 @@ class RippleScreenTest {
         app.show(compose)
         app.today.addWords("on Saturday I had soup")
         app.today.save()
+        // The same words stand in the input until it is saved.
+        compose.waitForTruth { app.today.isEmpty }
         compose.waitFor("on Saturday I had soup")
         assertEquals("it is on Today, so there is nothing to say", 0, ShadowToast.shownToastCount())
 
@@ -359,6 +366,86 @@ class RippleScreenTest {
         compose.waitFor("Saturday 19 Dec")
         compose.waitFor("Nothing logged.")
         compose.draw("overview-empty-light")
+    }
+
+    @Test
+    fun `Overview lists a night and a workout among what was logged`() = runBlocking {
+        aDayWithAWatch()
+        app.show(compose)
+        compose.onNode(hasText("Overview") and isSelectable()).performClick()
+        compose.waitFor("Slept 7 h 20")
+        compose.onNodeWithText("23:30 – 07:05 · Garmin").assertExists()
+        compose.onNodeWithText("65 min · Garmin").assertExists()
+        compose.draw("overview-watch-light")
+
+        compose.onNodeWithContentDescription("Day before").performClick()
+        compose.waitFor("23:30 – 06:30 · Phone")
+        compose.onNodeWithText("Nothing logged.").assertExists()
+        Unit
+    }
+
+    @Test
+    fun `Overview with a night and a workout in the dark`() = runBlocking {
+        aDayWithAWatch()
+        app.show(compose, dark = true)
+        compose.onNode(hasText("Overview") and isSelectable()).performClick()
+        compose.waitFor("Slept 7 h 20")
+        compose.draw("overview-watch-dark")
+    }
+
+    private suspend fun aDayWithAWatch() {
+        app.entries.save(EntryKind.Free("rice, chicken"), app.now.minusDays(1).withHour(13))
+        app.health.keep(
+            listOf(
+                night("night", "2026-12-19T23:30+01:00", "2026-12-20T07:05+01:00", HealthData.Sleep(awakeMinutes = 15)),
+                workout("lift", "2026-12-20T18:00+01:00", 65, "Strength training"),
+                night("before", "2026-12-18T23:30+01:00", "2026-12-19T06:30+01:00", app = "com.example.phone")
+            )
+        )
+    }
+
+    @Test
+    fun `Settings says where the import from Garmin stands`() = runBlocking {
+        app.healthSource.isThere = false
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Not available")
+        compose.onNodeWithText("Health Connect is missing, switched off or too old on this phone.").assertExists()
+
+        app.healthSource.isThere = true
+        app.settings.garminAsked()
+        compose.waitFor("Connect")
+        compose.onNode(
+            hasText("Needs sleep, exercise, past data and background access.", substring = true)
+        ).assertExists()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast().orEmpty().startsWith("Ripple still can’t read") }
+        compose.draw("settings-garmin-needs-light")
+
+        app.healthSource.allowed = "Sleep"
+        app.settings.garminAsked()
+        val notRead = "Sleep and workouts, through Health Connect. Not read yet. The first time can take a minute."
+        compose.waitFor(notRead)
+        app.healthSource.trouble = IOException("Busy")
+        assertFalse(HealthImport(app.healthSource, app.health, app.clock).sync())
+        app.settings.lookForGarmin()
+        compose.waitForIdle()
+        compose.onNodeWithText(notRead).assertExists()
+
+        app.health.synced(HealthSync("Sleep", "token", app.clock.now.minusSeconds(3600)))
+        compose.waitFor("Sleep and workouts, through Health Connect. Last read: 14:42.")
+        compose.draw("settings-garmin-light")
+        app.health.synced(HealthSync("Sleep", "token", app.clock.now.minusSeconds(86_400)))
+        compose.waitFor(hasText("Yesterday", substring = true))
+    }
+
+    @Test
+    fun `Settings in the dark`() = runBlocking {
+        app.healthSource.allowed = "Sleep"
+        app.health.synced(HealthSync("Sleep", "token", app.clock.now.minusSeconds(3600)))
+        app.show(compose, dark = true)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Connected")
+        compose.draw("settings-garmin-dark")
     }
 
     @Test

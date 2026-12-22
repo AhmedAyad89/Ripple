@@ -54,14 +54,35 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 
 - [x] First, a `day` column on `entry_now`, in the first database migration, tested against `RippleDay`
 - [x] A few made-up entries to re-run by hand, before the first change to the reading prompt (`ReadingExamples`)
-- [ ] Garmin sleep and workouts through Health Connect
+- [x] Garmin sleep and workouts through Health Connect, listed in Overview's day. Steps, heart rate, resting heart
+      rate and HRV are kept too, for later milestones
 - [ ] Overview by day, week and month
 - [ ] Juggluco glucose, behind its switch
 - [ ] A small old-Ripple release that exports a zip, and the one-time import here. `Entries.save` marks every entry
       with words or photos as pending, so the import needs a way to save older ones unread: only the last 2 months are
       re-read
 
-*Find out on the phone:* does Garmin write HRV to Health Connect, and how soon after waking does sleep arrive?
+**Decided**
+
+- Reading Garmin data needs access in the background and to past data, not only to sleep and exercise. Without them
+  Health Connect leaves records out and doesn't say so, and Ripple would take what is missing for good.
+
+**For Ahmed**
+
+- A night or workout that vanishes from Health Connect stays in Ripple, unless Health Connect reports it deleted or
+  another record has taken its place. Assumed that keeping it is right.
+
+**Phone check, for Ahmed**
+
+1. In Garmin Connect, let it write to Health Connect. Then in Ripple's Settings tap Garmin and allow everything asked,
+   past data and background access too. The row should say Connected, and within a minute or so when it last read. If
+   it says "Not available", Health Connect is missing, switched off or too old.
+2. Export just before connecting, and again after the first read. If the zip grew by more than about 10 MB, tell
+   Claude: heart rate then needs a smaller form.
+3. Overview shows last night's sleep and recent workouts, with the times Garmin Connect shows.
+4. In Health Connect, does Garmin Connect write "Heart rate variability"? Garmin's published list suggests it doesn't,
+   and then there is no HRV to show.
+5. How soon after waking does the night appear?
 
 ## 4. Days and the long view
 
