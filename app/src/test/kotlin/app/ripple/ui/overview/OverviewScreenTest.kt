@@ -575,6 +575,19 @@ class OverviewScreenTest {
     }
 
     @Test
+    fun `a swipe that starts on a level changes the day and sets nothing`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor("How was this day?")
+        compose.onNode(hasText("Fine") and isSelectable()).performTouchInput {
+            swipe(center, center + Offset(200.dp.toPx(), 0f))
+        }
+        compose.waitFor(title("Saturday 19 Dec"))
+        compose.waitForIdle()
+        for (daysAgo in 0..2) assertEquals(emptyList<Any>(), app.logged(RippleDay.of(app.now) - daysAgo))
+    }
+
+    @Test
     @Config(qualifiers = "w360dp-h740dp-xxhdpi")
     fun `marking a day moves nothing, on a small phone too`() = runBlocking {
         app.show(compose)
