@@ -53,8 +53,10 @@ private fun Record.event(
 private fun Instant.at(offset: ZoneOffset?) = atOffset(offset ?: ZoneId.systemDefault().rules.getOffset(this))
 
 private fun SleepSessionRecord.sleep(): HealthData.Sleep {
-    // Without these the watch only knew that someone was in bed, so no time awake is not the same as none.
-    if (stages.none { it.stage in SLEEP_STAGES }) return HealthData.Sleep()
+    val kinds = stages.map { it.stage }
+    val hasDepth = kinds.any { it in DEPTHS }
+    // Without any of these the watch only knew that someone was in bed, so no time awake is not the same as none.
+    if (!hasDepth && SleepSessionRecord.STAGE_TYPE_SLEEPING !in kinds) return HealthData.Sleep()
     fun minutes(vararg kinds: Int): Int {
         val time = stages.filter { it.stage in kinds }.map { Duration.between(it.startTime, it.endTime) }
         return time.fold(Duration.ZERO, Duration::plus).plusSeconds(30).toMinutes().toInt()
@@ -65,13 +67,13 @@ private fun SleepSessionRecord.sleep(): HealthData.Sleep {
             SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED,
             SleepSessionRecord.STAGE_TYPE_OUT_OF_BED
         ),
-        lightMinutes = minutes(SleepSessionRecord.STAGE_TYPE_LIGHT),
-        deepMinutes = minutes(SleepSessionRecord.STAGE_TYPE_DEEP),
-        remMinutes = minutes(SleepSessionRecord.STAGE_TYPE_REM)
+        lightMinutes = if (hasDepth) minutes(SleepSessionRecord.STAGE_TYPE_LIGHT) else null,
+        deepMinutes = if (hasDepth) minutes(SleepSessionRecord.STAGE_TYPE_DEEP) else null,
+        remMinutes = if (hasDepth) minutes(SleepSessionRecord.STAGE_TYPE_REM) else null
     )
 }
 
-private val SLEEP_STAGES = setOf(
+private val DEPTHS = setOf(
     SleepSessionRecord.STAGE_TYPE_LIGHT,
     SleepSessionRecord.STAGE_TYPE_DEEP,
     SleepSessionRecord.STAGE_TYPE_REM

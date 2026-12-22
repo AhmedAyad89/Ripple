@@ -39,12 +39,30 @@ class HealthEvents(private val database: RippleDatabase) {
         dao.insert(events.map { it.toRow() })
     }
 
+    /**
+     * Adds what was [read] from [from] until [until]. One we had from that time and that is not among it is dropped only
+     * if others have taken its place: when Health Connect is emptied or new, nothing should be lost here.
+     */
+    suspend fun replace(from: Instant, until: Instant, read: List<HealthEvent>) = database.withWriteTransaction {
+        val rows = read.map { it.toRow() }
+        val ids = rows.mapTo(mutableSetOf()) { it.externalId }
+        dao.within(from.toEpochMilli(), until.toEpochMilli())
+            .filter { it.externalId !in ids && it.isReplacedBy(rows) }
+            .forEach { dao.delete(it.externalId) }
+        dao.insert(rows)
+    }
+
     /** Sleep and workouts from [first] to [last], oldest first, each only once whoever recorded it. */
-    fun sessions(first: RippleDay, last: RippleDay): Flow<List<HealthEvent>> =
-        dao.between(first.stored, last.stored, listOf(SLEEP, WORKOUT)).map { rows ->
+    fun sessions(first: RippleDay, last: RippleDay): Flow<List<HealthEvent>> {
+        // Two apps may put the end of the same night on different days, so doubles are looked for a day further.
+        val before = RippleDay(first.date.minusDays(1))
+        val after = RippleDay(last.date.plusDays(1))
+        return dao.between(before.stored, after.stored, listOf(SLEEP, WORKOUT)).map { rows ->
             rows.groupBy { it.type }.values.flatMap { of -> of.map { it.toEvent() }.withoutDoubles() }
+                .filter { it.day in first..last }
                 .sortedBy { it.start }
         }
+    }
 
     /**
      * Kept with the events, so that going back to an older export also goes back to where the import was then, and what
@@ -64,13 +82,23 @@ internal data class HealthEventRow(
     val type: String,
     val start: Long,
     val end: Long,
-    /** At the end of a night, and at the start of anything else. */
-    @ColumnInfo(name = "utc_offset") val utcOffset: Int,
+    /** They differ when the clocks change in the night, or on a journey. */
+    @ColumnInfo(name = "start_offset") val startOffset: Int,
+    @ColumnInfo(name = "end_offset") val endOffset: Int,
     /** The `RippleDay` it belongs to. */
     val day: String,
     @ColumnInfo(name = "origin_app") val originApp: String,
     /** JSON. */
     val details: String
+)
+
+/** When a row was, without the rest, which is long for heart rate. */
+internal data class HealthSpan(
+    @ColumnInfo(name = "external_id") val externalId: String,
+    val type: String,
+    @ColumnInfo(name = "origin_app") val originApp: String,
+    val start: Long,
+    val end: Long
 )
 
 /** The one row says how far the import has come. */
@@ -88,11 +116,29 @@ internal interface HealthDao {
     @Query("SELECT * FROM health_event WHERE type IN (:types) AND day BETWEEN :first AND :last")
     fun between(first: String, last: String, types: List<String>): Flow<List<HealthEventRow>>
 
+    @Query(
+        "SELECT external_id, type, origin_app, start, `end` FROM health_event WHERE start >= :from AND `end` < :until"
+    )
+    suspend fun within(from: Long, until: Long): List<HealthSpan>
+
     @Query("SELECT * FROM health_sync")
     fun sync(): Flow<HealthSyncRow?>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(sync: HealthSyncRow)
+}
+
+/** Whether [rows] of the same kind and app cover at least half of its time. */
+private fun HealthSpan.isReplacedBy(rows: List<HealthEventRow>): Boolean {
+    val alike = rows.filter { it.type == type && it.originApp == originApp && it.start <= end && it.end >= start }
+    if (start == end) return alike.any { it.start == start }
+    var covered = 0L
+    var upTo = start
+    for (row in alike.sortedBy { it.start }) {
+        covered += maxOf(0, minOf(row.end, end) - maxOf(row.start, upTo))
+        upTo = maxOf(upTo, row.end)
+    }
+    return covered * 2 >= end - start
 }
 
 // These words stay in saved rows for good; `HealthEventsTest` pins them.
@@ -138,7 +184,8 @@ private fun HealthEvent.toRow(): HealthEventRow {
         type = type,
         start = start.toInstant().toEpochMilli(),
         end = end.toInstant().toEpochMilli(),
-        utcOffset = (if (data is HealthData.Sleep) end else start).offset.totalSeconds,
+        startOffset = start.offset.totalSeconds,
+        endOffset = end.offset.totalSeconds,
         day = day.stored,
         originApp = app,
         details = Json.encodeToString(details)
@@ -150,8 +197,8 @@ private fun HealthEventRow.toEvent(): HealthEvent {
     return HealthEvent(
         externalId = externalId,
         app = originApp,
-        start = timeOf(start, utcOffset),
-        end = timeOf(end, utcOffset),
+        start = timeOf(start, startOffset),
+        end = timeOf(end, endOffset),
         data = when (type) {
             SLEEP -> HealthData.Sleep(details.awakeMin, details.lightMin, details.deepMin, details.remMin)
 

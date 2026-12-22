@@ -49,4 +49,31 @@ class HealthEventTest {
         val yoga = event("yoga", "21T18:30", "21T19:00", HealthData.Workout("Yoga"))
         assertEquals(listOf(run, yoga), listOf(yoga, run).withoutDoubles())
     }
+
+    @Test
+    fun `sessions that share only a little are not the same`() {
+        val garminNap = event("nap", "21T06:30", "21T07:00", sleep)
+        val night = event("night", "20T23:00", "21T07:00", sleep, app = "com.example.phone")
+        assertEquals(listOf(night, garminNap), listOf(garminNap, night).withoutDoubles())
+
+        val run = event("run", "21T18:00", "21T18:31", HealthData.Workout("Running"))
+        val yoga = event("yoga", "21T18:30", "21T19:00", HealthData.Workout("Yoga"))
+        assertEquals(listOf(run, yoga), listOf(yoga, run).withoutDoubles())
+    }
+
+    @Test
+    fun `only one that counts can hide another`() {
+        val a = event("a", "21T10:00", "21T12:00", HealthData.Workout("Hiking"))
+        val b = event("b", "21T11:00", "21T12:50", HealthData.Workout("Hiking"))
+        val c = event("c", "21T11:55", "21T13:35", HealthData.Workout("Hiking"))
+        assertEquals("b is a, and c is only b", listOf(a, c), listOf(c, b, a).withoutDoubles())
+    }
+
+    @Test
+    fun `of two alike it is always the same one`() {
+        val one = event("one", "21T10:00", "21T11:00", HealthData.Workout("Hiking"))
+        val two = one.copy(externalId = "two")
+        assertEquals(listOf(one), listOf(one, two).withoutDoubles())
+        assertEquals(listOf(one), listOf(two, one).withoutDoubles())
+    }
 }

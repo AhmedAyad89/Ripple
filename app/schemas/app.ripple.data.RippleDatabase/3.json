@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "bc8fbeba2dfccfd5db78cd3d642575e9",
+    "identityHash": "490669bce4799beaf1980924aaf16f8f",
     "entities": [
       {
         "tableName": "entry",
@@ -657,7 +657,7 @@
       },
       {
         "tableName": "health_event",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`external_id` TEXT NOT NULL, `type` TEXT NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, `utc_offset` INTEGER NOT NULL, `day` TEXT NOT NULL, `origin_app` TEXT NOT NULL, `details` TEXT NOT NULL, PRIMARY KEY(`external_id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`external_id` TEXT NOT NULL, `type` TEXT NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, `start_offset` INTEGER NOT NULL, `end_offset` INTEGER NOT NULL, `day` TEXT NOT NULL, `origin_app` TEXT NOT NULL, `details` TEXT NOT NULL, PRIMARY KEY(`external_id`))",
         "fields": [
           {
             "fieldPath": "externalId",
@@ -684,8 +684,14 @@
             "notNull": true
           },
           {
-            "fieldPath": "utcOffset",
-            "columnName": "utc_offset",
+            "fieldPath": "startOffset",
+            "columnName": "start_offset",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endOffset",
+            "columnName": "end_offset",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -772,7 +778,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bc8fbeba2dfccfd5db78cd3d642575e9')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '490669bce4799beaf1980924aaf16f8f')"
     ]
   }
 }

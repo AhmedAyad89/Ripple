@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -74,6 +75,16 @@ class PartsTest {
         compose.setContent { RippleTheme(dark = true) { PartsWithSheet() } }
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/sheet-dark.png")
+    }
+
+    @Test
+    fun `a row that opens nothing is read out as one`() {
+        compose.setContent {
+            RippleTheme(dark = false) {
+                EntryRow(R.drawable.ic_sleep, "Slept 7 h 20", "Garmin", "07:05", onClick = null)
+            }
+        }
+        compose.onNodeWithText("Slept 7 h 20").assertTextEquals("Slept 7 h 20", "Garmin", "07:05")
     }
 
     @Test

@@ -14,7 +14,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.Duration
 
-/** Brings over what other apps recorded: when Ripple opens, and every few hours if the user allowed that. */
+/** Brings over what other apps recorded: when Ripple opens, and every few hours. */
 class ImportJobs(private val workManager: WorkManager) {
 
     /** Call when the app opens, and when there is something new to read from. */

@@ -44,9 +44,10 @@ enum class Moving { Out, In }
 
 /** Where the import from Garmin stands, which goes through Health Connect. */
 sealed interface Garmin {
-    /** This phone has no Health Connect. */
+    /** This phone has no Health Connect, or none that Ripple can use. */
     data object NotThere : Garmin
 
+    /** Something Ripple needs to read is not allowed. */
     data object NotConnected : Garmin
 
     /** [lastRead] is null until everything has been read once. */

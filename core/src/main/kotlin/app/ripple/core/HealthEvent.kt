@@ -21,7 +21,11 @@ data class HealthEvent(
     /** Time asleep, so without the time awake. For anything but sleep, all of it. */
     val asleep: Duration get() = duration - Duration.ofMinutes((data as? HealthData.Sleep)?.awakeMinutes?.toLong() ?: 0)
 
-    internal fun overlaps(other: HealthEvent) = start < other.end && other.start < end
+    /** Whether both are the same night or workout: they share at least half of the longer one. */
+    internal fun isSameAs(other: HealthEvent): Boolean {
+        val shared = Duration.between(maxOf(start, other.start, BY_INSTANT), minOf(end, other.end, BY_INSTANT))
+        return shared > Duration.ZERO && shared.multipliedBy(2) >= maxOf(duration, other.duration)
+    }
 }
 
 sealed interface HealthData {
@@ -50,11 +54,15 @@ sealed interface HealthData {
 
 const val GARMIN = "com.garmin.android.apps.connectmobile"
 
-/**
- * These events, all of one kind, with each night or workout only once. Two that overlap are the same one, recorded by
- * two apps or twice by one: Garmin's counts, or else the longest.
- */
-fun List<HealthEvent>.withoutDoubles(): List<HealthEvent> =
-    sortedWith(compareByDescending<HealthEvent> { it.app == GARMIN }.thenByDescending { it.duration })
-        .fold(emptyList<HealthEvent>()) { kept, next -> if (kept.any(next::overlaps)) kept else kept + next }
-        .sortedBy { it.start }
+private val BY_INSTANT = OffsetDateTime.timeLineOrder()
+
+/** Which of two that are the same counts: Garmin's, or else the longest. The rest only makes it always the same one. */
+private val BEST_FIRST = compareByDescending<HealthEvent> { it.app == GARMIN }
+    .thenByDescending { it.duration }
+    .thenBy(BY_INSTANT) { it.start }
+    .thenBy { it.externalId }
+
+/** These events, all of one kind, with each night or workout only once, though two apps or one app twice recorded it. */
+fun List<HealthEvent>.withoutDoubles(): List<HealthEvent> = sortedWith(BEST_FIRST)
+    .fold(emptyList<HealthEvent>()) { kept, next -> if (kept.any(next::isSameAs)) kept else kept + next }
+    .sortedBy { it.start }

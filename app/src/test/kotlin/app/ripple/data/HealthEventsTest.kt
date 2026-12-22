@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +44,51 @@ class HealthEventsTest {
 
         events.keep(emptyList(), gone = listOf("b"))
         assertEquals(listOf(sleep, twice), events.sessions(monday, monday).first())
+    }
+
+    @Test
+    fun `a night in which the clocks change keeps both its times`() = runBlocking {
+        val sleep = night("a", "2026-10-24T23:30+02:00", "2026-10-25T07:00+01:00")
+        events.keep(listOf(sleep))
+        val sunday = RippleDay(LocalDate.parse("2026-10-25"))
+        assertEquals(listOf(sleep), events.sessions(sunday, sunday).first())
+    }
+
+    @Test
+    fun `a night that ends on another day in another app is still listed once`() = runBlocking {
+        val garmin = night("garmin", "2026-12-20T21:00+01:00", "2026-12-21T01:58+01:00")
+        val phone = night("phone", "2026-12-20T21:00+01:00", "2026-12-21T02:05+01:00", app = "com.example.phone")
+        events.keep(listOf(garmin, phone))
+        val sunday = RippleDay(LocalDate.parse("2026-12-20"))
+        assertEquals(listOf(garmin), events.sessions(sunday, sunday).first())
+        assertEquals(emptyList<HealthEvent>(), events.sessions(monday, monday).first())
+    }
+
+    @Test
+    fun `a record not read again goes only if others cover half its time`() = runBlocking {
+        val from = Instant.parse("2026-12-20T00:00:00Z")
+        val until = Instant.parse("2026-12-22T00:00:00Z")
+        val old = night("old", "2026-12-20T23:00+01:00", "2026-12-21T07:00+01:00")
+        fun part(id: String, start: String, end: String) = night(id, "2026-12-$start+01:00", "2026-12-$end+01:00")
+        suspend fun isKept(vararg read: HealthEvent): Boolean {
+            events.keep(listOf(old))
+            events.replace(from, until, read.toList())
+            val isKept = "old" in ids()
+            events.keep(emptyList(), gone = ids())
+            return isKept
+        }
+        assertTrue(isKept())
+        assertTrue(isKept(part("less", "20T23:00", "21T02:59")))
+        assertFalse(isKept(part("half", "20T23:00", "21T03:00")))
+        assertFalse(isKept(part("one", "20T22:00", "21T01:00"), part("two", "21T02:00", "21T04:00")))
+        assertTrue("the same hours twice", isKept(part("x", "20T23:00", "21T02:00"), part("y", "20T23:00", "21T02:00")))
+        assertTrue("another app", isKept(old.copy(externalId = "phone", app = "com.example.phone")))
+        assertTrue("another kind", isKept(old.copy(externalId = "run", data = HealthData.Workout("Running"))))
+
+        val pulse = old.copy(externalId = "old", end = old.start, data = HealthData.RestingHeartRate(50))
+        events.keep(listOf(pulse))
+        events.replace(from, until, listOf(pulse.copy(externalId = "new")))
+        assertEquals("a moment goes by its start", listOf("new"), ids())
     }
 
     @Test
@@ -78,8 +125,12 @@ class HealthEventsTest {
         assertEquals(later, events.sync.first())
     }
 
-    private suspend fun rows(): List<String> = database.useReaderConnection { connection ->
-        connection.usePrepared("SELECT type || ' ' || details FROM health_event ORDER BY external_id") {
+    private suspend fun rows() = select("type || ' ' || details")
+
+    private suspend fun ids() = select("external_id")
+
+    private suspend fun select(column: String): List<String> = database.useReaderConnection { connection ->
+        connection.usePrepared("SELECT $column FROM health_event ORDER BY external_id") {
             buildList { while (it.step()) add(it.getText(0)) }
         }
     }

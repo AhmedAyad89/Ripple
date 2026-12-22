@@ -138,13 +138,14 @@
     <string name="cost_this_month_detail">Reading entries.</string>
     <string name="garmin">Garmin</string>
     <string name="garmin_detail">Sleep and workouts, through Health Connect.</string>
+    <string name="garmin_needs">Sleep and workouts, through Health Connect. Needs sleep, exercise, past data and background access.</string>
     <string name="garmin_read">Sleep and workouts, through Health Connect. Last read: %1$s.</string>
-    <string name="garmin_reading">Reading the last three months…</string>
+    <string name="garmin_not_read">Sleep and workouts, through Health Connect. Not read yet. The first time can take a minute.</string>
     <string name="garmin_connect">Connect</string>
     <string name="garmin_connected">Connected</string>
     <string name="garmin_not_there">Not available</string>
-    <string name="garmin_not_there_detail">This phone has no Health Connect</string>
-    <string name="garmin_not_allowed">Ripple needs both sleep and exercise. If nothing was asked, allow them in Health Connect, under App permissions.</string>
+    <string name="garmin_not_there_detail">Health Connect is missing, switched off or too old on this phone.</string>
+    <string name="garmin_not_allowed">Ripple still can’t read everything it needs. If nothing was asked, allow it in Health Connect.</string>
     <string name="export_all">Export everything</string>
     <string name="export_all_detail">One zip with every entry and photo. %1$s</string>
     <string name="exporting">Exporting…</string>

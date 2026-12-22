@@ -25,6 +25,9 @@ class HealthRecordsTest {
     private val offset = ZoneOffset.ofHours(1)
     private val metadata = TestMetadata.of("id", GARMIN)
 
+    private fun stage(from: Long, to: Long, kind: Int) =
+        SleepSessionRecord.Stage(start.plusSeconds(from * 60), start.plusSeconds(to * 60), kind)
+
     private fun sleep(vararg stages: SleepSessionRecord.Stage) =
         SleepSessionRecord(start, offset, end, offset, metadata, stages = stages.toList()).toEvent()!!
 
@@ -33,9 +36,6 @@ class HealthRecordsTest {
 
     @Test
     fun `a night keeps its minutes in each stage`() {
-        fun stage(from: Long, to: Long, kind: Int) =
-            SleepSessionRecord.Stage(start.plusSeconds(from * 60), start.plusSeconds(to * 60), kind)
-
         val night = sleep(
             stage(0, 10, SleepSessionRecord.STAGE_TYPE_AWAKE),
             stage(10, 200, SleepSessionRecord.STAGE_TYPE_LIGHT),
@@ -53,6 +53,17 @@ class HealthRecordsTest {
 
     @Test
     fun `a night without stages doesn't claim there were none`() = assertEquals(HealthData.Sleep(), sleep().data)
+
+    @Test
+    fun `a night only told apart as asleep or awake keeps its time awake`() {
+        val night = sleep(
+            stage(0, 200, SleepSessionRecord.STAGE_TYPE_SLEEPING),
+            stage(200, 225, SleepSessionRecord.STAGE_TYPE_AWAKE),
+            stage(225, 440, SleepSessionRecord.STAGE_TYPE_SLEEPING)
+        )
+        assertEquals(HealthData.Sleep(awakeMinutes = 25), night.data)
+        assertEquals("only in bed", HealthData.Sleep(), sleep(stage(0, 9, SleepSessionRecord.STAGE_TYPE_AWAKE)).data)
+    }
 
     @Test
     fun `a workout goes by its title, or else its kind`() {

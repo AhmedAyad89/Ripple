@@ -38,12 +38,16 @@ fun Connections(model: SettingsViewModel) {
         SettingRow(
             stringResource(R.string.garmin),
             when (now) {
-                null, Garmin.NotConnected, Garmin.NotThere -> stringResource(R.string.garmin_detail)
+                null -> stringResource(R.string.garmin_detail)
+
+                Garmin.NotThere -> stringResource(R.string.garmin_not_there_detail)
+
+                Garmin.NotConnected -> stringResource(R.string.garmin_needs)
 
                 is Garmin.Connected -> now.lastRead?.let {
                     stringResource(R.string.garmin_read, it.spoken(model.now()))
                 }
-                    ?: stringResource(R.string.garmin_reading)
+                    ?: stringResource(R.string.garmin_not_read)
             },
             when (now) {
                 null -> ""

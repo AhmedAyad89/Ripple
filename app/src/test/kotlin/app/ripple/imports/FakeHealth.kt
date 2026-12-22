@@ -17,9 +17,12 @@ class FakeHealth : HealthSource {
     /** From then on, tokens given out before are no longer known. */
     var forgotten = 0
 
-    /** Thrown at the next read, once. */
+    /** Thrown at the next read or question for changes, once. */
     var trouble: Exception? = null
     val reads = mutableListOf<Pair<Instant, Instant>>()
+
+    /** What happens while the last of [reads] goes on. */
+    var duringRead: () -> Unit = {}
 
     fun write(event: HealthEvent) {
         records = records.filter { it.externalId != event.externalId } + event
@@ -43,24 +46,31 @@ class FakeHealth : HealthSource {
 
     override suspend fun readable() = allowed
 
-    override suspend fun read(from: Instant, until: Instant): List<HealthEvent> {
-        trouble?.let {
-            trouble = null
-            throw it
-        }
+    override suspend fun read(types: String, from: Instant, until: Instant): List<HealthEvent> {
+        throwTrouble()
         reads += from to until
-        return records.filter { it.start.toInstant() < until && it.end.toInstant() > from }
+        return records.filter { it.kind in types && it.start.toInstant() < until && it.end.toInstant() > from }
+            .also { duringRead() }
     }
 
-    override suspend fun token() = log.size.toString()
+    override suspend fun token(types: String) = log.size.toString()
 
     /** One change a page. */
-    override suspend fun changes(token: String): HealthChanges? {
+    override suspend fun changes(types: String, token: String): HealthChanges? {
+        throwTrouble()
         val at = token.toInt()
         if (at < forgotten) return null
         val change = log.getOrNull(at) ?: return HealthChanges(emptyList(), emptyList(), token, hasMore = false)
         return HealthChanges(change.changed, change.deleted, "${at + 1}", hasMore = at + 1 < log.size)
     }
+
+    private fun throwTrouble() = trouble?.let {
+        trouble = null
+        throw it
+    }
+
+    /** Sleep and workouts are always allowed, or nothing is. */
+    private val HealthEvent.kind get() = if (data is HealthData.Steps) "Steps" else "Sleep"
 }
 
 /** A night's sleep, made up. */
@@ -70,4 +80,9 @@ fun night(id: String, start: String, end: String, data: HealthData.Sleep = Healt
 fun workout(id: String, start: String, minutes: Long, name: String, app: String = GARMIN): HealthEvent {
     val from = OffsetDateTime.parse(start)
     return HealthEvent(id, app, from, from.plusMinutes(minutes), HealthData.Workout(name))
+}
+
+fun steps(id: String, start: String, minutes: Long, count: Long): HealthEvent {
+    val from = OffsetDateTime.parse(start)
+    return HealthEvent(id, GARMIN, from, from.plusMinutes(minutes), HealthData.Steps(count))
 }
