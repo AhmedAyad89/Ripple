@@ -27,6 +27,7 @@ import java.io.OutputStream
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +102,8 @@ class SettingsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun now(): OffsetDateTime = OffsetDateTime.now(clock)
+
+    val zone: ZoneId get() = clock.zone
 
     fun lookForGarmin() {
         viewModelScope.launch { allowed.value = look() }

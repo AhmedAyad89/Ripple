@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
@@ -686,6 +687,7 @@ class RippleScreenTest {
         openOverview("Week")
         compose.waitFor("Glucose")
         compose.waitFor(hasContentDescription("mean glucose", substring = true))
+        compose.onNode(hasText("Tap a day to open it.", substring = true)).performScrollTo()
         compose.draw("overview-week-glucose-light")
         openOverview("Day")
         compose.waitFor("mmol/L")
@@ -879,9 +881,12 @@ class RippleScreenTest {
                         {"name":"Tired","axis":"energy","severity":"mild","startedAt":null}]}"""
                 )
             }
-            repeat(1 + ago % 2) {
+            // One day has more than fit in a row, or in a lane of the usual height.
+            val movements = if (ago == 2) 8 else 1 + ago % 2
+            repeat(movements) {
                 val form = BristolForm(if (ago % 5 == 1) 6 else 4)
-                app.entries.save(EntryKind.BowelMovement(form, urgent = false), day.plusHours(9L + it * 8))
+                val hour = 9L + it * (if (movements > 2) 1 else 8)
+                app.entries.save(EntryKind.BowelMovement(form, urgent = false), day.plusHours(hour))
             }
         }
         app.health.keep(watch)

@@ -68,8 +68,8 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - Reading Garmin data needs access in the background and to past data, not only to sleep and exercise. Without them
   Health Connect leaves records out and doesn't say so, and Ripple would take what is missing for good.
 - Overview marks each day on which anything was logged, since an unread entry or a plain note leaves no other mark there.
-- A day with only a nap has no night: Overview counts sleep of 3 hours or more, or any between 00:00 and 06:00, and adds
-  naps to it.
+- A day with only a nap has no night: Overview counts sleep of 3 hours or more, or a shorter one that is partly between
+  00:00 and 06:00 and ends after 02:00, and adds naps to it.
 
 **For Ahmed**
 
