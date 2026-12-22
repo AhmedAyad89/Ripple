@@ -184,6 +184,8 @@ class RippleScreenTest {
         app.show(compose)
         app.today.addWords("on Saturday I had soup")
         app.today.save()
+        // The same words stand in the input until it is saved.
+        compose.waitForTruth { app.today.isEmpty }
         compose.waitFor("on Saturday I had soup")
         assertEquals("it is on Today, so there is nothing to say", 0, ShadowToast.shownToastCount())
 
