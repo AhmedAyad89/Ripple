@@ -13,6 +13,8 @@ import app.ripple.core.RippleDay
 import app.ripple.data.AiCalls
 import app.ripple.data.CallPurpose
 import app.ripple.data.Entries
+import app.ripple.data.HealthEvents
+import app.ripple.data.HealthSync
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RecordSummary
@@ -20,6 +22,7 @@ import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.TokenUse
 import app.ripple.data.writeVersion1
+import app.ripple.imports.night
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.SOUP_REPLY
@@ -203,6 +206,9 @@ class BackupTest {
         entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), now)
         entries.delete(entries.save(EntryKind.Free("a mistake"), now))
         AiCalls(database, clock).log(CallPurpose.Reading, "model", TokenUse(1, 2, 3, 4), costMicroDollars = 5)
+        val health = HealthEvents(database)
+        health.keep(listOf(night("night", "2026-12-20T23:30+01:00", "2026-12-21T06:50+01:00")))
+        health.synced(HealthSync("Sleep", "token", clock.now))
     }
 
     private suspend fun export() = ByteArrayOutputStream().also { out -> backup.export { out } }.toByteArray()

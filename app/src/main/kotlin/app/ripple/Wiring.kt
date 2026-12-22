@@ -10,13 +10,18 @@ import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeystoreKey
 import app.ripple.data.AiCalls
 import app.ripple.data.Entries
+import app.ripple.data.HealthEvents
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
+import app.ripple.imports.HealthConnect
+import app.ripple.imports.HealthImport
+import app.ripple.imports.HealthSource
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.entry.whyUnread
 import app.ripple.work.CatchUp
+import app.ripple.work.ImportJobs
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -111,6 +116,23 @@ object Wiring {
     @Singleton
     fun catchUp(@ApplicationContext context: Context): CatchUp =
         CatchUp(WorkManager.getInstance(context), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+    @Provides
+    @Singleton
+    fun healthEvents(database: RippleDatabase): HealthEvents = HealthEvents(database)
+
+    @Provides
+    @Singleton
+    fun healthSource(@ApplicationContext context: Context): HealthSource = HealthConnect(context)
+
+    @Provides
+    @Singleton
+    fun healthImport(source: HealthSource, events: HealthEvents, clock: Clock): HealthImport =
+        HealthImport(source, events, clock)
+
+    @Provides
+    @Singleton
+    fun importJobs(@ApplicationContext context: Context): ImportJobs = ImportJobs(WorkManager.getInstance(context))
 
     @Provides
     fun unread(keys: ApiKeys, catchUp: CatchUp): Flow<Unread> = whyUnread(keys.state, catchUp.state)

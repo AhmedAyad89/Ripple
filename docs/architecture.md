@@ -50,7 +50,7 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
-| `imports` | Health Connect and Juggluco, a few times a day and when the app opens; the one-time old-Ripple import | 3 |
+| `imports` | Health Connect, every few hours and when the app opens; Juggluco; the one-time old-Ripple import | 3 |
 | `days` | Loads a day's rows, calls the day build in `core`, stores the result | 4 |
 | `coach` | The turn loop, the tools, the notebook, trials, the daily look and weekly review, their prompts | 5 |
 | `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The daily look runs in the morning (guess) | 2 |

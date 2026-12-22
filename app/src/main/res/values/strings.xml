@@ -72,6 +72,11 @@
     <string name="nothing_that_day">Nothing logged.</string>
     <string name="nothing_that_day_detail">The day simply stays unknown; it never counts as a good day.</string>
 
+    <string name="hours_and_minutes">%1$d h %2$02d</string>
+    <string name="slept">Slept %1$s</string>
+    <string name="slept_detail">%1$s – %2$s · %3$s</string>
+    <string name="workout_detail">%1$d min · %2$s</string>
+
     <!-- An entry -->
     <string name="photo">Photo</string>
     <string name="bowel_movement">Bowel movement</string>
@@ -131,6 +136,15 @@
     <string name="key_out_of_credit_detail">The key works, but its account is out of credit or at its spending limit. Entries are read once that changes.</string>
     <string name="cost_this_month">Claude use this month</string>
     <string name="cost_this_month_detail">Reading entries.</string>
+    <string name="garmin">Garmin</string>
+    <string name="garmin_detail">Sleep and workouts, through Health Connect.</string>
+    <string name="garmin_read">Sleep and workouts, through Health Connect. Last read: %1$s.</string>
+    <string name="garmin_reading">Reading the last three months…</string>
+    <string name="garmin_connect">Connect</string>
+    <string name="garmin_connected">Connected</string>
+    <string name="garmin_not_there">Not available</string>
+    <string name="garmin_not_there_detail">This phone has no Health Connect</string>
+    <string name="garmin_not_allowed">Ripple needs both sleep and exercise. If nothing was asked, allow them in Health Connect, under App permissions.</string>
     <string name="export_all">Export everything</string>
     <string name="export_all_detail">One zip with every entry and photo. %1$s</string>
     <string name="exporting">Exporting…</string>

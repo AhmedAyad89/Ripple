@@ -97,6 +97,7 @@ dependencies {
     ksp(libs.hilt.androidx.compiler)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.androidx.health.connect)
     implementation(libs.anthropic.java)
 
     testImplementation(platform(libs.compose.bom))

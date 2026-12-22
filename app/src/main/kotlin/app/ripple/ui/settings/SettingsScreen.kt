@@ -59,6 +59,7 @@ fun SettingsScreen(model: SettingsViewModel, onBack: () -> Unit) {
                 cost?.let(::dollars).orEmpty()
             )
         }
+        Connections(model)
         YourData(model)
         Text(
             stringResource(R.string.version, appVersion()),

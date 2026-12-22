@@ -15,6 +15,8 @@ import app.ripple.core.Axis
 import app.ripple.core.Entry
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
+import app.ripple.core.HealthData
+import app.ripple.core.HealthEvent
 import app.ripple.core.Level
 import app.ripple.core.Meal
 import app.ripple.core.Portion
@@ -31,35 +33,65 @@ import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.weekday
 import java.time.OffsetDateTime
 
-/** A card with a day's entries: the same on Today and on Overview. */
+/** A card with a day's entries, and what a watch [recorded] in between, the latest first. */
 @Composable
-fun EntryList(entries: List<Entry>, unread: Unread, onOpen: (EntryId) -> Unit, onRetry: (EntryId) -> Unit) {
+fun EntryList(
+    entries: List<Entry>,
+    unread: Unread,
+    onOpen: (EntryId) -> Unit,
+    onRetry: (EntryId) -> Unit,
+    recorded: List<HealthEvent> = emptyList()
+) {
+    val rows = (entries.map(Row::Logged) + recorded.map(Row::Recorded)).sortedByDescending { it.time.toInstant() }
     RippleCard(padding = CardOfRows) {
-        entries.forEachIndexed { index, entry ->
-            key(entry.id) {
+        rows.forEachIndexed { index, row ->
+            key(row.key) {
                 if (index > 0) {
                     HorizontalDivider(
                         Modifier.padding(horizontal = 16.dp),
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
-                EntryRow(
-                    icon = entry.icon,
-                    title = entry.title(),
-                    detail = entry.detail(unread),
-                    time = entry.time(),
-                    onClick = { onOpen(entry.id) },
-                    waiting = entry.status == ReadingStatus.Pending,
-                    action = if (entry.status == ReadingStatus.Failed) {
-                        { ActionChip(stringResource(R.string.try_again), onClick = { onRetry(entry.id) }) }
-                    } else {
-                        null
-                    }
-                )
+                when (row) {
+                    is Row.Logged -> LoggedRow(row.entry, unread, onOpen, onRetry)
+                    is Row.Recorded -> RecordedRow(row.event)
+                }
             }
         }
     }
 }
+
+private sealed interface Row {
+    val key: Any
+    val time: OffsetDateTime
+
+    class Logged(val entry: Entry) : Row {
+        override val key get() = entry.id
+        override val time get() = entry.occurredAt
+    }
+
+    class Recorded(val event: HealthEvent) : Row {
+        override val key get() = event.externalId
+
+        /** A night is listed when it ends, which is the part of it that lies in the day. */
+        override val time get() = if (event.data is HealthData.Sleep) event.end else event.start
+    }
+}
+
+@Composable
+private fun LoggedRow(entry: Entry, unread: Unread, onOpen: (EntryId) -> Unit, onRetry: (EntryId) -> Unit) = EntryRow(
+    icon = entry.icon,
+    title = entry.title(),
+    detail = entry.detail(unread),
+    time = entry.time(),
+    onClick = { onOpen(entry.id) },
+    waiting = entry.status == ReadingStatus.Pending,
+    action = if (entry.status == ReadingStatus.Failed) {
+        { ActionChip(stringResource(R.string.try_again), onClick = { onRetry(entry.id) }) }
+    } else {
+        null
+    }
+)
 
 private val Entry.icon: Int
     @DrawableRes get() = when (kind) {

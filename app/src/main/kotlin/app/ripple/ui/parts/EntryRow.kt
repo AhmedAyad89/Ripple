@@ -28,7 +28,8 @@ fun EntryRow(
     title: String,
     detail: String?,
     time: String,
-    onClick: () -> Unit,
+    /** Null for a row that opens nothing. */
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** The app is busy with it: a green mark. */
     waiting: Boolean = false,
@@ -40,7 +41,7 @@ fun EntryRow(
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -30,7 +30,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
         onPauseOrDispose {}
     }
     val day by model.day.collectAsStateWithLifecycle()
-    val entries by model.list.collectAsStateWithLifecycle()
+    val list by model.list.collectAsStateWithLifecycle()
     val unread by entry.unread.collectAsStateWithLifecycle()
     val today = model.today()
 
@@ -50,8 +50,12 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
                 enabled = day < today
             )
         }
-        entries?.let {
-            if (it.isEmpty()) NothingLogged() else EntryList(it, unread, onOpen, onRetry = entry::retry)
+        list?.let { (entries, recorded) ->
+            // Garmin alone doesn't make it a logged day.
+            if (entries.isEmpty()) NothingLogged()
+            if (entries.isNotEmpty() || recorded.isNotEmpty()) {
+                EntryList(entries, unread, onOpen, onRetry = entry::retry, recorded)
+            }
         }
     }
 }
