@@ -51,8 +51,8 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay?) -> Unit, onO
         Box {
             Column {
                 Header(shown)
-                HowDaysWent(shown)
                 Logged(shown.days)
+                HowDaysWent(shown)
                 Sleep(shown)
                 Meals(shown.days)
                 Gut(shown)
@@ -103,11 +103,12 @@ private fun HowDaysWent(shown: Shown) {
     SectionTitle(stringResource(R.string.how_days_went), stringResource(R.string.dashed_is_a_guess))
     val levels = LocalLevelColors.current
     val unknown = MaterialTheme.colorScheme.outline
-    val size = if (shown.isWeek) 11.dp else 7.5.dp
     Axis.entries.forEach { axis ->
         Lane(stringResource(axis.label), 22.dp) {
+            // Narrower than a column, so that neighbours don't touch.
+            val mark = minOf(if (shown.isWeek) 11.dp else 7.5.dp, (size.width / shown.days.size).toDp() - 1.dp)
             eachDay(shown.days) { x, day ->
-                if (day.day <= shown.today) levelMark(day.levels[axis], Offset(x, center.y), size, levels, unknown)
+                if (day.day <= shown.today) levelMark(day.levels[axis], Offset(x, center.y), mark, levels, unknown)
             }
         }
     }
@@ -340,7 +341,8 @@ private fun DaySummary.inWords(today: RippleDay): String {
     fun count(plural: Int, count: Int) = if (count == 0) null else pluralStringResource(plural, count, count)
     return listOfNotNull(
         day.full(),
-        *Axis.entries.map { levels[it]?.inWords(it) }.toTypedArray(),
+        // Of a day to come they aren't drawn either.
+        *Axis.entries.map { axis -> levels[axis]?.takeIf { day <= today }?.inWords(axis) }.toTypedArray(),
         count(R.plurals.entries, logged) ?: stringResource(R.string.none_logged).takeIf { day <= today },
         slept?.let { stringResource(R.string.slept, it.hoursAndMinutes()) },
         count(R.plurals.meals, meals.size),
