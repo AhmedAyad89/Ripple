@@ -53,7 +53,10 @@ internal class Tools(
                 "Only for something that happened to them (food, a symptom, sleep, how they felt), and only when " +
                 "they ask for it or say yes to it. The app reads the time and the foods from the words afterwards.",
             mapOf(
-                "words" to text("The user's own words, copied exactly from one message. A part of it is fine.")
+                "words" to
+                    text(
+                        "The user's own words, copied exactly from one message. A part of it is fine if it means the same on its own: \"not\" and \"no\" belong to it."
+                    )
             )
         )
     )
@@ -96,9 +99,11 @@ internal class Tools(
     }
 
     private suspend fun log(words: String): ToolResult {
-        val message = said.lastOrNull { words.isNotBlank() && words.plain() in it.text.plain() }
+        val (message, theirs) = said.asReversed().firstNotNullOfOrNull { message ->
+            words.findIn(message.text)?.let { message to it }
+        }
             ?: return problem("Those are not the user's words. Copy them exactly from what they wrote to you.")
-        val kind = EntryKind.Free(words.trim())
+        val kind = EntryKind.Free(theirs)
         // After trouble with the connection an answer starts over. What was saved before that is not saved again.
         val before = record.entries.find { it.kind == kind && it.createdAt >= message.at.toInstant() }?.id
         val id = before ?: saved.getOrPut(kind) { entries.save(kind, message.at) }
@@ -124,10 +129,22 @@ internal class Tools(
 
         fun problem(text: String) = ToolResult(text, isError = true)
 
-        fun String.oneLine() = replace(Regex("\\s+"), " ")
+        fun String.oneLine() = replace(SPACE, " ")
 
-        /** So that a line break or another kind of quote doesn't make it other words. */
-        fun String.plain() = replace(Regex("\\s+"), " ").replace('’', '\'').trim().lowercase()
+        /**
+         * The same words as they stand in [text], where a line break, a capital or another kind of quote may differ.
+         * Null when they are not there as whole words.
+         */
+        fun String.findIn(text: String): String? {
+            val words = trim().split(SPACE).filter { it.isNotEmpty() }.ifEmpty { return null }
+            val pattern = words.joinToString("\\s+") { word ->
+                word.split(QUOTE).joinToString("['’‘]") { if (it.isEmpty()) "" else Regex.escape(it) }
+            }
+            return Regex("(?<![\\p{L}\\p{N}])$pattern(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).find(text)?.value
+        }
+
+        val SPACE = Regex("\\s+")
+        val QUOTE = Regex("['’‘]")
 
         fun String.cut() = if (length > RecordCopy.MOST_TEXT) take(RecordCopy.MOST_TEXT) + "\n$REST_LEFT_OUT" else this
 

@@ -18,6 +18,8 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 /** Thinking included. An answer is a few hundred, and a long look through the record a few thousand. */
 private const val MAX_TOKENS = 12_000L
 
+private const val NO_MORE_SEARCHES = "You have searched the web enough for this answer. Don't search again."
+
 /**
  * Has Claude answer [request], using tools as often as it asks to. Each step sends everything before it again, so what
  * has been sent is never changed: Claude's thinking only counts in the conversation it was made in.
@@ -34,10 +36,15 @@ internal suspend fun converse(
     messages += BetaMessageParam.ofSystem(request.note)
 
     val said = mutableListOf<BetaContentBlock>()
+    var searches = 0L
     for (step in 0..request.steps) {
-        val message = send(request.toParams(messages, mayUseTools = step < request.steps))
+        // Its searches are only limited within one request, so that it could make as many again in the next one.
+        val mayUseTools = step < request.steps && searches < 2 * request.searches
+        val message = send(request.toParams(messages, mayUseTools))
         val content = message.content().withoutDeclined()
         said += content
+        val before = searches
+        searches += message.usage().serverToolUse().map { it.webSearchRequests() }.orElse(0)
         when (message.stopReason().orElse(null)) {
             BetaStopReason.END_TURN -> return said.toSaid().takeIf { it.text.isNotBlank() }
 
@@ -59,6 +66,7 @@ internal suspend fun converse(
                         )
                     }
                 )
+                if (request.searches in before + 1..searches) messages += BetaMessageParam.ofSystem(NO_MORE_SEARCHES)
             }
 
             else -> return null

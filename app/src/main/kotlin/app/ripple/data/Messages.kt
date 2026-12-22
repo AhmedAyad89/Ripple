@@ -22,7 +22,9 @@ data class Message(
     val by: By,
     val text: String,
     val state: State,
-    val work: Work
+    val work: Work,
+    /** How often an answer to it was begun. */
+    val tries: Int
 ) {
     enum class By { User, Coach }
 
@@ -64,6 +66,12 @@ class Messages(private val database: RippleDatabase, private val clock: Clock, p
     /** The last [count], oldest first. */
     suspend fun last(count: Int): List<Message> = dao.last(count).reversed().map { it.toMessage() }
 
+    /** What the user said that has no answer yet, oldest first. */
+    suspend fun waiting(): List<Message> = dao.withState(Message.State.Waiting.stored).map { it.toMessage() }
+
+    /** Counts one more try to answer these, or with [by] -1 takes one back that never began. */
+    suspend fun countTry(messages: List<Message>, by: Int = 1) = dao.addTries(messages.map { it.id }, by)
+
     suspend fun say(text: String) {
         dao.insert(row(Message.By.User, text, Message.State.Waiting, Work()))
         wake()
@@ -75,12 +83,12 @@ class Messages(private val database: RippleDatabase, private val clock: Clock, p
         dao.set(to.map { it.id }, Message.State.Said.stored)
     }
 
-    /** There will be no answer to these, unless the user asks to [retry]. */
+    /** There will be no answer to these, unless the user asks to [retry] one. */
     suspend fun fail(messages: List<Message>) = dao.set(messages.map { it.id }, Message.State.Failed.stored)
 
-    /** Asks again for an answer to whatever failed to get one. */
-    suspend fun retry() {
-        dao.replaceState(Message.State.Failed.stored, Message.State.Waiting.stored)
+    /** Asks again for an answer to one that failed to get it. */
+    suspend fun retry(message: Message) {
+        dao.startOver(message.id, Message.State.Waiting.stored)
         wake()
     }
 
@@ -108,11 +116,12 @@ internal data class MessageRow(
     /** said, waiting or failed. */
     val state: String,
     /** JSON of [Work]. */
-    val work: String
+    val work: String,
+    val tries: Int = 0
 )
 
 private fun MessageRow.toMessage() =
-    Message(id, timeOf(at, utcOffset), fromStored(by), text, fromStored(state), Json.decodeFromString(work))
+    Message(id, timeOf(at, utcOffset), fromStored(by), text, fromStored(state), Json.decodeFromString(work), tries)
 
 @Dao
 internal interface MessageDao {
@@ -128,6 +137,12 @@ internal interface MessageDao {
     @Query("UPDATE coach_message SET state = :state WHERE id IN (:ids)")
     suspend fun set(ids: List<Long>, state: String)
 
-    @Query("UPDATE coach_message SET state = :to WHERE state = :from")
-    suspend fun replaceState(from: String, to: String)
+    @Query("SELECT * FROM coach_message WHERE state = :state ORDER BY id")
+    suspend fun withState(state: String): List<MessageRow>
+
+    @Query("UPDATE coach_message SET tries = tries + :by WHERE id IN (:ids)")
+    suspend fun addTries(ids: List<Long>, by: Int)
+
+    @Query("UPDATE coach_message SET state = :state, tries = 0 WHERE id = :id")
+    suspend fun startOver(id: Long, state: String)
 }

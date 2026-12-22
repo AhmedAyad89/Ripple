@@ -36,6 +36,7 @@ import app.ripple.reading.FakeClaude
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -207,7 +208,7 @@ class CoachTest {
         assertFalse(saved.isError)
         assertFalse(again.isError)
         val entry = entries.on(RippleDay.of(now)).first().single()
-        assertEquals(EntryKind.Free("I had a big coffee"), entry.kind)
+        assertEquals(EntryKind.Free("I had a big\ncoffee"), entry.kind)
         assertEquals(now, entry.occurredAt)
         assertEquals("it waits to be read like any other", listOf(entry.id), readings.pending().map { it.id })
         assertEquals(listOf(entry.id), talk().last().work.entries)
@@ -276,13 +277,52 @@ class CoachTest {
         assertEquals(AnswerOutcome.Done, coach.answer())
         assertEquals(listOf(Message.State.Failed), talk().map { it.state })
 
-        messages.retry()
-        coach.giveUp()
-        assertEquals(listOf(Message.State.Failed), talk().map { it.state })
-        messages.retry()
+        claude.says("Hi.")
+        messages.say("Anyone?")
+        coach.answer()
+        assertEquals("left out, since it may be why", 1, claude.talks.last().turns.size)
+
+        messages.retry(talk().first())
         claude.says("Here.")
         coach.answer()
-        assertEquals(listOf("Hello?", "Here."), talk().map { it.text })
+        assertEquals(listOf("Hello?", "Anyone?", "Hi.", "Here."), talk().map { it.text })
+        assertTrue(talk().all { it.state == Message.State.Said })
+    }
+
+    @Test
+    fun `an answer that was stopped again and again is given up`() = runBlocking {
+        messages.say("Hello?")
+        repeat(4) {
+            claude.says { throw CancellationException("Android stops the job") }
+            assertTrue(runCatching { coach.answer() }.isFailure)
+        }
+        messages.say("And now?")
+        claude.says("Now I am here.")
+        assertEquals(AnswerOutcome.Done, coach.answer())
+        assertEquals(listOf(Message.State.Failed, Message.State.Said), talk().take(2).map { it.state })
+    }
+
+    @Test
+    fun `everything said while offline is answered`() = runBlocking {
+        repeat(33) { messages.say("Question $it") }
+        claude.says("All of it.")
+        coach.answer()
+        assertEquals(33, claude.talks.single().turns.size)
+        assertTrue(talk().all { it.state == Message.State.Said })
+    }
+
+    @Test
+    fun `it can only save whole words, and as the user wrote them`() = runBlocking {
+        val (half, part, whole) = results(
+            "I did not eat pizza and felt unwell. Didn’t\nsleep, too.",
+            save("well"),
+            save("eat piz"),
+            save("didn't sleep, too")
+        )
+        assertTrue(half.isError)
+        assertTrue(part.isError)
+        assertFalse(whole.isError)
+        assertEquals(EntryKind.Free("Didn’t\nsleep, too"), entries.on(RippleDay.of(now)).first().single().kind)
     }
 
     private fun preferences() =

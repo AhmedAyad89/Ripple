@@ -8,6 +8,9 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import app.ripple.claude.ClaudeReply
+import app.ripple.claude.Said
+import app.ripple.claude.ToolCall
+import app.ripple.claude.ToolResult
 import app.ripple.data.Message
 import app.ripple.ui.TestApp
 import kotlinx.coroutines.flow.first
@@ -22,22 +25,29 @@ class AnsweringTest {
     private val app = TestApp()
 
     @Test
-    fun `it tries again for as long as there is no connection, but only a few times when Claude is busy`() =
-        runBlocking {
-            app.messages.say("Hello?")
-            assertEquals(Result.retry(), run(ClaudeReply.Offline, tries = 9))
-            assertEquals(Result.retry(), run(ClaudeReply.Busy, tries = 0))
-            assertEquals("a key is not mended by trying", Result.success(), run(ClaudeReply.KeyTrouble, tries = 0))
-            assertEquals(Message.State.Waiting, state())
+    fun `it goes on trying without a connection, but only a few times once an answer had begun`() = runBlocking {
+        app.messages.say("Hello?")
+        repeat(9) { assertEquals(Result.retry(), attempt { ClaudeReply.Offline }) }
+        assertEquals("a key is not mended by trying", Result.success(), attempt { ClaudeReply.KeyTrouble })
+        assertEquals(0, message().tries)
 
-            assertEquals(Result.success(), run(ClaudeReply.Busy, tries = 3))
-            assertEquals(Message.State.Failed, state())
+        assertEquals(Result.retry(), attempt { ClaudeReply.Busy })
+        repeat(3) {
+            val result = attempt { use ->
+                use(ToolCall("run_query", mapOf("sql" to "SELECT 1")))
+                ClaudeReply.Offline
+            }
+            assertEquals(Result.retry(), result)
         }
+        assertEquals(Message.State.Waiting, message().state)
+        assertEquals("not asked again", Result.success(), attempt(null))
+        assertEquals(Message.State.Failed, message().state)
+    }
 
-    private suspend fun state() = app.messages.all.first().single().state
+    private suspend fun message() = app.messages.all.first().single()
 
-    private suspend fun run(reply: ClaudeReply<Nothing>, tries: Int): Result {
-        app.claude.says { reply }
+    private suspend fun attempt(says: (suspend (suspend (ToolCall) -> ToolResult) -> ClaudeReply<Said>)?): Result {
+        if (says != null) app.claude.says(says)
         val factory = object : WorkerFactory() {
             override fun createWorker(
                 appContext: Context,
@@ -47,7 +57,6 @@ class AnsweringTest {
         }
         return TestListenableWorkerBuilder<AnsweringWorker>(ApplicationProvider.getApplicationContext())
             .setWorkerFactory(factory)
-            .setRunAttemptCount(tries)
             .build()
             .doWork()
     }

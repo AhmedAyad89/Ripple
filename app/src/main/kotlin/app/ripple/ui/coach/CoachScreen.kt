@@ -81,7 +81,7 @@ private fun Conversation(
     progress: String,
     today: RippleDay,
     onOpen: (EntryId) -> Unit,
-    onRetry: () -> Unit
+    onRetry: (Message) -> Unit
 ) {
     val list = rememberLazyListState()
     val newest = messages.last().id
@@ -99,10 +99,7 @@ private fun Conversation(
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom)
     ) {
-        when {
-            messages.any { it.state == Message.State.Waiting } -> item("progress") { Progress(progress) }
-            messages.any { it.state == Message.State.Failed } -> item("failed") { Failed(onRetry) }
-        }
+        if (messages.any { it.state == Message.State.Waiting }) item("progress") { Progress(progress) }
         items(messages.size, key = { messages[messages.lastIndex - it].id }) {
             val index = messages.lastIndex - it
             val message = messages[index]
@@ -113,6 +110,7 @@ private fun Conversation(
                     Message.By.User -> FromUser(message.text)
                     Message.By.Coach -> FromCoach(message, onOpen)
                 }
+                if (message.state == Message.State.Failed) Failed(onRetry = { onRetry(message) })
             }
         }
     }

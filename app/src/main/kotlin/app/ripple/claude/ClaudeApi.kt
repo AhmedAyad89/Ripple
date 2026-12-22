@@ -181,6 +181,8 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
         private const val MAX_TOKENS = 6_000L
 
         private val READING_TIME = Duration.ofMinutes(3)
+
+        /** A request that takes longer may still be paid for, and is then missing in the log of what it cost. */
         private val TALKING_TIME = Duration.ofMinutes(4)
 
         /** Bad request, too large, unprocessable. */

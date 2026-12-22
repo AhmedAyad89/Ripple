@@ -40,12 +40,15 @@ class Coach(
     /** Answers whatever waits for an answer, and what comes in meanwhile. */
     suspend fun answer(): AnswerOutcome {
         while (true) {
-            val talk = messages.last(MESSAGES)
-            val waiting = talk.filter { it.state == Message.State.Waiting }
+            // Each try may have paid for a part of the answer, so after a few, going on is for the user to say.
+            val (tired, waiting) = messages.waiting().partition { it.tries >= TRIES }
+            messages.fail(tired)
             if (waiting.isEmpty()) return AnswerOutcome.Done
+            // One that failed is left out, since it may be why.
+            val before = messages.last(MESSAGES).filter { it.state == Message.State.Said }
             _doing.value = Doing.Thinking
             val outcome = try {
-                answer(talk - waiting.toSet(), waiting)
+                answer(before, waiting)
             } finally {
                 _doing.value = null
             }
@@ -53,14 +56,14 @@ class Coach(
         }
     }
 
-    /** Leaves the messages that wait without an answer, after trying for long enough. */
-    suspend fun giveUp() = messages.fail(messages.last(MESSAGES).filter { it.state == Message.State.Waiting })
-
     private suspend fun answer(before: List<Message>, waiting: List<Message>): AnswerOutcome {
         // The first has to be the user's. The ones to answer go last, also when the coach said something in between.
         val turns = before.dropWhile { it.by == Message.By.Coach } + waiting
         val now = OffsetDateTime.now(clock)
         val record = records.take(RippleDay.of(now), withGlucose = sharing.isOn.value)
+        // Counted before it begins, since Android may stop it at any time.
+        messages.countTry(waiting)
+        var hasBegun = false
         val reply = RecordCopy.of(record).use { copy ->
             val tools = Tools(record, copy, entries, said = (before + waiting).filter { it.by == Message.By.User })
             val request = TalkRequest(
@@ -73,6 +76,7 @@ class Coach(
                 steps = STEPS
             )
             claude.talk(request) { call ->
+                hasBegun = true
                 _doing.value = Doing.LookingAtRecord
                 tools.use(call).also { _doing.value = Doing.Thinking }
             } to tools.work
@@ -94,17 +98,25 @@ class Coach(
                 AnswerOutcome.Done
             }
 
-            ClaudeReply.Offline -> AnswerOutcome.Offline
+            ClaudeReply.Offline -> {
+                // Without a connection it may wait for as long as it takes.
+                if (!hasBegun) messages.countTry(waiting, by = -1)
+                AnswerOutcome.Offline
+            }
 
             ClaudeReply.Busy -> AnswerOutcome.Busy
 
-            ClaudeReply.KeyTrouble -> AnswerOutcome.KeyTrouble
+            ClaudeReply.KeyTrouble -> {
+                if (!hasBegun) messages.countTry(waiting, by = -1)
+                AnswerOutcome.KeyTrouble
+            }
         }
     }
 
     private companion object {
         /** How far back the conversation goes that it is given. */
         const val MESSAGES = 30
+        const val TRIES = 4
         const val SEARCHES = 5
         const val STEPS = 15
     }

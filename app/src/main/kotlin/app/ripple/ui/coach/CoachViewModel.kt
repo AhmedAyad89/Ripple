@@ -68,7 +68,7 @@ class CoachViewModel @Inject constructor(
         write(onFailed = { text.edit { insert(0, if (length > 0) "$words " else words) } }) { messages.say(words) }
     }
 
-    fun retry() = write { messages.retry() }
+    fun retry(message: Message) = write { messages.retry(message) }
 
     /** What went wrong just now, to be said once. */
     @get:StringRes

@@ -24,18 +24,7 @@ class AnsweringWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = when (coach.answer()) {
         AnswerOutcome.Done, AnswerOutcome.KeyTrouble -> Result.success()
 
-        AnswerOutcome.Offline -> Result.retry()
-
-        AnswerOutcome.Busy -> if (runAttemptCount < TRIES - 1) {
-            Result.retry()
-        } else {
-            // Each try may have paid for a part of the answer, so whether to go on is the user's to say.
-            coach.giveUp()
-            Result.success()
-        }
-    }
-
-    private companion object {
-        const val TRIES = 4
+        // The coach counts its tries, and leaves a message without an answer after a few.
+        AnswerOutcome.Offline, AnswerOutcome.Busy -> Result.retry()
     }
 }

@@ -106,6 +106,23 @@ class TalkTest {
     }
 
     @Test
+    fun `after enough searches it is told so, and later has no tools left`() = runBlocking {
+        answer(use("1", "days"), stop = "tool_use", searches = 2)
+        answer(use("2", "days"), stop = "tool_use", searches = 2)
+        answer("""{"type":"text","text":"Enough."}""")
+        talk()
+
+        sent()
+        val second = sent()
+        assertEquals("system", second["messages"].last()["role"].text)
+        assertFalse("tool_choice" in second.jsonObject)
+        val third = sent()
+        assertEquals(second["messages"].toList(), third["messages"].take(second["messages"].toList().size))
+        assertEquals("said once", "user", third["messages"].last()["role"].text)
+        assertEquals("none", third["tool_choice"]["type"].text)
+    }
+
+    @Test
     fun `has to answer after so many steps`() = runBlocking {
         repeat(3) { answer(use("$it", "days"), stop = "tool_use") }
         answer("""{"type":"text","text":"This is what I have."}""")

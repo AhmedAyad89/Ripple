@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "c23f7fe8dea4ec78130c1e17a036e46e",
+    "identityHash": "aeb04a739b64028d8ec971c86834f41e",
     "entities": [
       {
         "tableName": "entry",
@@ -877,7 +877,7 @@
       },
       {
         "tableName": "coach_message",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, `utc_offset` INTEGER NOT NULL, `by` TEXT NOT NULL, `text` TEXT NOT NULL, `state` TEXT NOT NULL, `work` TEXT NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, `utc_offset` INTEGER NOT NULL, `by` TEXT NOT NULL, `text` TEXT NOT NULL, `state` TEXT NOT NULL, `work` TEXT NOT NULL, `tries` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -920,6 +920,12 @@
             "columnName": "work",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "tries",
+            "columnName": "tries",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -938,7 +944,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c23f7fe8dea4ec78130c1e17a036e46e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'aeb04a739b64028d8ec971c86834f41e')"
     ]
   }
 }
