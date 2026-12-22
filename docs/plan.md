@@ -59,9 +59,11 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - [x] Overview by day, week and month. No HRV line yet: it is worth adding only if Garmin turns out to write HRV
 - [x] Juggluco glucose, behind its switch. Only what Juggluco sends as it is measured: asking its web server for what
       was missed would be a second network connection, which the rules don't allow
-- [ ] A small old-Ripple release that exports a zip, and the one-time import here. `Entries.save` marks every entry
-      with words or photos as pending, so the import needs a way to save older ones unread: only the last 2 months are
-      re-read
+- [x] The one-time import from old Ripple. Meals and notes of the last 2 months are read again. An older meal keeps its
+      name, words and photos, but has no ingredients. Left behind: walks that old Ripple found in the steps, calories,
+      nutrition figures, a workout's distance and heart rate figures, a night's title, the glucose trend, and which photo
+      a note was about
+- [ ] The old-Ripple release that exports the zip (in `AhmedAyad89/glucolens`)
 
 **Decided**
 
@@ -76,6 +78,11 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
   mean count the readings of both.
 - The band in the glucose drawing, 3.9 to 7.8 mmol/L, is old Ripple's default range and only helps to read the height.
   It isn't called a target, as on the canvas, since that would make it a score.
+- The import from old Ripple can be repeated, to finish one that broke off or to add what was logged since. What is here
+  already stays as it is, also if it was changed or deleted in old Ripple later: it is a move, not a sync.
+- A name the user gave a meal in old Ripple holds as a rename. What old Ripple took for no food comes over as an entry,
+  not as a meal.
+- A note on a night in old Ripple becomes an entry at the end of that night, so that it is on the night's day.
 
 **For Ahmed**
 
@@ -95,7 +102,9 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 5. How soon after waking does the night appear?
 6. If a sensor is worn: switch on Glucose sensor in Settings and tick app.ripple in Juggluco. Do readings arrive in
    Overview's day, also while Ripple is closed?
-7. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
+7. Update old Ripple, export from its settings, and import that zip in this app's Settings. Are the old meals and nights
+   in Overview, with their photos?
+8. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
 
 ## 4. Days and the long view
 

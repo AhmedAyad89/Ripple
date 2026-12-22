@@ -27,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 class JugglucoTest {
@@ -99,6 +100,7 @@ class JugglucoTest {
         parcel.recycle()
         sent.setExtrasClassLoader(object : ClassLoader(null) {})
         assertEquals(listOf(104), keptOf(sent, intent().putExtras(extras(104, sentAt))))
+        withTimeout(5_000) { while (ShadowLog.getLogsForTag("JugglucoReceiver").isEmpty()) delay(20) }
     }
 
     /** Stands for a class of another app. */

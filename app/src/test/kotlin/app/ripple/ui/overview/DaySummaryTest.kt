@@ -179,6 +179,22 @@ class DaySummaryTest {
     }
 
     @Test
+    fun `a gap that old Ripple filled is no gap, also while another sensor goes on`() {
+        val first = listOf(glucose("09:00+01:00"), glucose("09:05+01:00"))
+        val filled = listOf(glucose("09:10+01:00", "Juggluco"), glucose("09:40+01:00", "Juggluco"))
+        val last = listOf(glucose("09:45+01:00"), glucose("09:50+01:00"))
+        val other = listOf("08:58", "09:07", "09:17", "09:27", "09:37", "09:47", "09:57").map {
+            glucose("$it+01:00", "MADE-UP-2")
+        }
+        val day = (first + filled + last).sortedBy { it.at }
+        assertEquals(listOf(first + filled[0], listOf(filled[1]) + last), stretches(day))
+        assertEquals(
+            listOf(other, first + filled[0], listOf(filled[1]) + last),
+            stretches((day + other).sortedBy { it.at })
+        )
+    }
+
+    @Test
     fun `the glucose drawing reaches as far as the values, both ways`() {
         assertEquals(3f..10f, glucoseScale(emptyList()))
         assertEquals(3f..10f, glucoseScale(listOf(4.5f, 8f)))

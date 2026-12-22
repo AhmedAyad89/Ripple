@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.RippleDay
 import app.ripple.data.RecordSummary
+import app.ripple.imports.OldRecord
 import app.ripple.ui.SayOnce
 import app.ripple.ui.full
 import app.ripple.ui.orSay
@@ -51,6 +54,9 @@ fun YourData(model: SettingsViewModel) {
     val restoreFrom = rememberLauncherForActivityResult(OpenDocument()) { from: Uri? ->
         if (from != null) model.lookInto { files.openInputStream(from) }
     }
+    val importFrom = rememberLauncherForActivityResult(OpenDocument()) { from: Uri? ->
+        if (from != null) model.lookIntoOld { files.openInputStream(from) }
+    }
     val busy = model.moving != null
     SayOnce(model.message, model::messageShown)
 
@@ -74,7 +80,17 @@ fun YourData(model: SettingsViewModel) {
             onClick = { context.orSay(R.string.no_files) { restoreFrom.launch(arrayOf("*/*")) } }
                 .takeUnless { busy }
         )
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        SettingRow(
+            stringResource(R.string.old_import),
+            stringResource(
+                if (model.moving == Moving.FromOldRipple) R.string.old_importing else R.string.old_import_detail
+            ),
+            onClick = { context.orSay(R.string.no_files) { importFrom.launch(arrayOf("*/*")) } }
+                .takeUnless { busy }
+        )
     }
+    model.oldRecord?.let { OldRecordDialog(it, onConfirm = model::bringOldOver, onDismiss = model::leaveOld) }
     model.found?.let { RestoreDialog(it, model.zone, onConfirm = model::restore, onDismiss = model::dontRestore) }
 }
 
@@ -91,10 +107,28 @@ private fun RestoreDialog(found: RecordSummary, zone: ZoneId, onConfirm: () -> U
         confirmButton = { QuietButton(stringResource(R.string.restore_confirm), onConfirm) },
         dismissButton = { QuietButton(stringResource(R.string.cancel), onDismiss) },
         title = { Text(stringResource(R.string.restore_question), style = MaterialTheme.typography.titleLarge) },
+        text = { ScrollingText("$holds ${stringResource(R.string.restore_warning)}") }
+    )
+}
+
+@Composable
+private fun OldRecordDialog(old: OldRecord, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { QuietButton(stringResource(R.string.old_confirm), onConfirm) },
+        dismissButton = { QuietButton(stringResource(R.string.cancel), onDismiss) },
+        title = { Text(stringResource(R.string.old_question), style = MaterialTheme.typography.titleLarge) },
         text = {
-            Text("$holds ${stringResource(R.string.restore_warning)}", style = MaterialTheme.typography.bodyMedium)
+            val holds = stringResource(R.string.old_holds, old.entries, old.sessions, old.readings)
+            val toRead = if (old.toRead > 0) "\n\n" + stringResource(R.string.old_to_read, old.toRead) else ""
+            ScrollingText(holds + toRead)
         }
     )
 }
+
+/** In a large font these texts are taller than a small phone. */
+@Composable
+private fun ScrollingText(text: String) =
+    Text(text, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodyMedium)
 
 private const val ZIP = "application/zip"

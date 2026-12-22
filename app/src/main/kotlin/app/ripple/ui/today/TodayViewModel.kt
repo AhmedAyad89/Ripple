@@ -161,7 +161,7 @@ class TodayViewModel @Inject constructor(
         if (saving) return
         setPhotos(photoNames - name)
         // Nor are they after it: a tap can come too late, and Android can bring back a draft from before the save.
-        viewModelScope.launch { if (!entries.hasPhoto(name)) photos.delete(name) }
+        viewModelScope.launch { finish { if (!entries.hasPhoto(name)) photos.delete(name) } }
     }
 
     fun photo(name: String): File = photos.file(name)

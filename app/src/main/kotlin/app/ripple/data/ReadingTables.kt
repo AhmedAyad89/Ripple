@@ -13,7 +13,15 @@ import androidx.room3.Relation
 
 // What the AI read, with the user's taps applied. All of it can be rebuilt from the raw record and reading.json.
 
-/** One whole reply of the AI about an entry. Earlier ones are kept; [current] marks the one in use. */
+/** The `model` of the row that every entry from old Ripple has, beside any readings: see [ReadingRow]. */
+internal const val OLD_RIPPLE = "old-ripple"
+
+/**
+ * One whole reply of the AI about an entry. Earlier ones are kept; [current] marks the one in use.
+ *
+ * Rows of [OLD_RIPPLE] are no replies. They hold what old Ripple called the entry and its number there, by which a
+ * second import knows it. Neither can be read again, so they must never be dropped or rebuilt.
+ */
 @Entity(
     tableName = "reading",
     foreignKeys = [ForeignKey(entity = EntryRow::class, parentColumns = ["id"], childColumns = ["entry_id"])],
@@ -98,6 +106,10 @@ internal data class IngredientWithFood(
 internal interface ReadingDao {
     @Insert
     suspend fun insert(reading: ReadingRow)
+
+    /** What old Ripple's rows hold, those of deleted entries too. */
+    @Query("SELECT json FROM reading WHERE model = '$OLD_RIPPLE'")
+    suspend fun fromOldRipple(): List<String>
 
     @Query("UPDATE reading SET current = 0 WHERE entry_id = :entryId")
     suspend fun retireReadings(entryId: Long)

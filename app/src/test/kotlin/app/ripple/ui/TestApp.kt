@@ -30,6 +30,8 @@ import app.ripple.data.TestClock
 import app.ripple.data.inMemoryDatabase
 import app.ripple.imports.FakeHealth
 import app.ripple.imports.GlucoseSwitch
+import app.ripple.imports.OldRipple
+import app.ripple.imports.oldExport
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.entry.EntryViewModel
@@ -44,10 +46,13 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.OffsetDateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * The whole app over an empty database, at 15:42 on a Monday, with a Claude that plays made-up replies. The database is
@@ -83,20 +88,29 @@ class TestApp {
         val database = RippleDatabase.open(context)
         Backup(context, database, photos, clock, preferences, restart = { restarts++ })
     }
-    val settings by lazy {
+    private val oldRipple = OldRipple(context, entries, photos, health, glucose, clock)
+    val settings by lazy { anotherSettings() }
+
+    /** As when the app is closed with back and opened again: the screen is new, and what is behind it is not. */
+    fun anotherSettings(): SettingsViewModel {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val workManager = WorkManager.getInstance(context)
         val catchUp = CatchUp(workManager, CoroutineScope(Dispatchers.Default))
         val claude = ClaudeApi(keys, calls, "http://localhost:1")
         // Nobody listens on this port, so it is as good as offline.
-        SettingsViewModel(
-            keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health, glucoseSwitch
+        return SettingsViewModel(
+            keys, claude, calls, clock, catchUp, backup, healthSource, ImportJobs(workManager), health,
+            glucoseSwitch, oldRipple
         )
     }
 
     fun show(compose: ComposeContentTestRule, dark: Boolean = false) = compose.setContent {
         RippleTheme(dark) { RippleScreen(today, overview, entry, settings) }
     }
+
+    /** Whether the job that has the AI read was asked for. */
+    val isReaderWoken: Boolean
+        get() = WorkManager.getInstance(context).getWorkInfosForUniqueWork("catch-up").get().isNotEmpty()
 
     suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
 
@@ -109,6 +123,24 @@ class TestApp {
         Backup(context, other, photos, clock, preferences, restart = {}).export { zip }
         other.close()
         return zip.toByteArray()
+    }
+
+    fun oldExport(): ByteArray = oldExport(context)
+
+    /** Whatever wants to write meanwhile waits until [job] is done. */
+    suspend fun holdUpWrites(job: suspend () -> Unit) = coroutineScope {
+        val held = CompletableDeferred<Unit>()
+        val done = CompletableDeferred<Unit>()
+        launch(Dispatchers.IO) {
+            database.useWriterConnection {
+                held.complete(Unit)
+                done.await()
+            }
+        }
+        held.await()
+        // Here and not inside, where it would be on another thread than the screens.
+        job()
+        done.complete(Unit)
     }
 
     /** As when the phone is full. */

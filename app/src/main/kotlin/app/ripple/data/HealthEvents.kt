@@ -52,6 +52,9 @@ class HealthEvents(private val database: RippleDatabase) {
         dao.insert(rows)
     }
 
+    /** Adds those of [events] that are not here yet. */
+    suspend fun addMissing(events: List<HealthEvent>) = dao.insertMissing(events.map { it.toRow() })
+
     /** Sleep and workouts from [first] to [last], oldest first, each only once whoever recorded it. */
     fun sessions(first: RippleDay, last: RippleDay): Flow<List<HealthEvent>> {
         // Two apps may put the end of the same night on different days, so doubles are looked for a day further.
@@ -109,6 +112,9 @@ internal data class HealthSyncRow(@PrimaryKey val id: Int = 1, val types: String
 internal interface HealthDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(events: List<HealthEventRow>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(events: List<HealthEventRow>)
 
     @Query("DELETE FROM health_event WHERE external_id = :externalId")
     suspend fun delete(externalId: String)

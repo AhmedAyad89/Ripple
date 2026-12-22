@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,6 +27,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.lifecycle.viewModelScope
 import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
 import app.ripple.claude.KeyState
@@ -47,20 +50,27 @@ import app.ripple.imports.HealthImport
 import app.ripple.imports.night
 import app.ripple.imports.workout
 import app.ripple.ui.entry.Unread
+import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.PhotoSource
 import app.ripple.ui.today.TodayViewModel
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Duration
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.TimeZone
 import kotlin.math.exp
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -847,6 +857,143 @@ class RippleScreenTest {
         compose.waitFor("Replace")
         compose.onNodeWithText("Replace").performClick()
         compose.waitForTruth { app.restarts == 1 }
+    }
+
+    @Test
+    fun `the record of old Ripple is brought over once the user says so`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Import from old Ripple")
+        app.settings.lookIntoOld { "no zip".byteInputStream() }
+        compose.waitForTruth {
+            ShadowToast.getTextOfLatestToast() ==
+                "That could not be used. Is it a whole export from old Ripple, and is there room for it?"
+        }
+
+        val zip = app.oldExport()
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitFor(hasText("Meals and notes: 6", substring = true))
+        compose.onNode(hasText("from the last two months: 4.", substring = true)).assertExists()
+        captureScreenRoboImage("build/outputs/roborazzi/old-import-light.png")
+        val unpacked = File(RuntimeEnvironment.getApplication().filesDir, "old-ripple")
+        assertTrue(unpacked.exists())
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForTruth { app.settings.moving == null && !unpacked.exists() }
+        assertFalse(app.isReaderWoken)
+
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitFor("Bring over")
+        compose.onNodeWithText("Bring over").performClick()
+        // As when it is tapped twice.
+        app.settings.bringOldOver()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "Everything has come over" }
+        compose.waitForTruth { app.isReaderWoken }
+        assertEquals(1, app.logged(RippleDay(LocalDate.parse("2026-12-10"))).size)
+
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitFor(hasText("Meals and notes: 6", substring = true))
+        assertEquals("the second tap did nothing", "Everything has come over", ShadowToast.getTextOfLatestToast())
+        compose.onNode(hasText("To be read again", substring = true)).assertDoesNotExist()
+        Unit
+    }
+
+    @Test
+    fun `an import from old Ripple that breaks off is said, and what came over is read`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        val zip = app.oldExport()
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitFor("Bring over")
+        app.refuseWrites()
+        compose.onNodeWithText("Bring over").performClick()
+        compose.waitForTruth {
+            ShadowToast.getTextOfLatestToast() ==
+                "Not everything came over. Is there room on the phone? Choose the export again to go on: nothing will double."
+        }
+        compose.waitForTruth { app.isReaderWoken }
+    }
+
+    @Test
+    fun `an import from old Ripple goes on when the screen is gone`() = runBlocking {
+        val zip = app.oldExport()
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitForTruth { app.settings.oldRecord != null }
+        app.settings.bringOldOver()
+        app.settings.viewModelScope.cancel()
+        compose.waitForTruth { app.isReaderWoken }
+        assertEquals(1, app.logged(RippleDay(LocalDate.parse("2026-12-10"))).size)
+    }
+
+    @Test
+    fun `an import from old Ripple is left in peace when another is looked into and cancelled`() = runBlocking {
+        lookAgainDuringAnImport().leaveOld()
+        everythingOnce()
+    }
+
+    @Test
+    fun `an import from old Ripple that is asked for during another adds nothing double`() = runBlocking {
+        lookAgainDuringAnImport().bringOldOver()
+        everythingOnce()
+    }
+
+    /** Closes Settings during an import, opens it again and picks the zip once more. Gives the second Settings. */
+    private suspend fun lookAgainDuringAnImport(): SettingsViewModel {
+        val zip = app.oldExport()
+        val first = app.settings
+        first.lookIntoOld { zip.inputStream() }
+        compose.waitForTruth { first.oldRecord != null }
+        val second = app.anotherSettings()
+        app.holdUpWrites {
+            first.bringOldOver()
+            first.viewModelScope.cancel()
+            val opened = CompletableDeferred<Unit>()
+            second.lookIntoOld { zip.inputStream().also { opened.complete(Unit) } }
+            assertNull("it waits its turn", withTimeoutOrNull(500) { opened.await() })
+        }
+        compose.waitForTruth { second.oldRecord != null }
+        assertEquals("the first is done", 0, second.oldRecord?.toRead)
+        return second
+    }
+
+    private suspend fun everythingOnce() {
+        val unpacked = File(RuntimeEnvironment.getApplication().filesDir, "old-ripple")
+        compose.waitForTruth { !unpacked.exists() }
+        val days = listOf("2026-08-10", "2026-12-10", "2026-12-11")
+        val all = days.flatMap { app.logged(RippleDay(LocalDate.parse(it))) }.map { it.kind as EntryKind.Free }
+        assertEquals(
+            listOf(
+                "",
+                "Climbing, 90 min",
+                "Slept badly",
+                "Yoghurt",
+                "new shoes",
+                "rice bowl for lunch\nno onion\nhalf of it"
+            ),
+            all.map { it.text }.sorted()
+        )
+        val photos = all.flatMap { it.photos }
+        assertEquals(2, photos.size)
+        assertTrue(photos.all { app.photos.file(it).exists() })
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
+    fun `what an import from old Ripple brings can be read to the end in a large font on a small phone`() {
+        RuntimeEnvironment.setFontScale(2f)
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        val zip = app.oldExport()
+        app.settings.lookIntoOld { zip.inputStream() }
+        compose.waitFor("Bring over")
+        captureScreenRoboImage("build/outputs/roborazzi/old-import-large-font.png")
+
+        val text = compose.onNode(hasText("Each costs about as much as logging it now.", substring = true))
+        text.performTouchInput { repeat(3) { swipeUp() } }
+        compose.waitForIdle()
+        val scrolled = text.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("it did not fit", scrolled.maxValue() > 0)
+        assertEquals(scrolled.maxValue(), scrolled.value())
+        captureScreenRoboImage("build/outputs/roborazzi/old-import-large-font-end.png")
     }
 
     @Test
