@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -128,7 +129,7 @@ class OverviewScreenTest {
         compose.waitFor("Saturday 19 Dec")
         compose.waitFor("Nothing logged.")
         compose.onNodeWithText("The day simply stays unknown", substring = true).assertExists()
-        compose.onNodeWithContentDescription("overall unknown").assertDoesNotExist()
+        compose.onNodeWithContentDescription("overall unknown").assertExists()
         compose.draw("overview-empty-light")
     }
 
@@ -203,7 +204,6 @@ class OverviewScreenTest {
         compose.openOverview("Day")
         compose.onNodeWithContentDescription("Later").performClick()
         compose.waitFor(hasContentDescription("gut perhaps fine"))
-        compose.onNodeWithText("dashed = a guess").assertExists()
         for (axis in listOf("overall", "sleep", "energy")) {
             compose.onNodeWithContentDescription("$axis unknown").assertExists()
         }
@@ -212,7 +212,6 @@ class OverviewScreenTest {
 
         app.entries.save(EntryKind.DayTap(Axis.Gut, Level.Bad), app.now)
         compose.waitFor(hasContentDescription("gut bad"))
-        compose.onNodeWithText("dashed = a guess").assertDoesNotExist()
     }
 
     @Test
@@ -223,9 +222,9 @@ class OverviewScreenTest {
         compose.openOverview("Day")
         compose.waitFor("How was this day?")
         compose.waitFor(hasContentDescription("gut perhaps meh"))
-        compose.onNodeWithText("Gut, sleep, energy").performClick()
         val bad = hasText("Bad") and isSelectable()
-        // Overall, gut, sleep, energy.
+        // Overall, gut, sleep, energy. A guess is not a choice of the user's.
+        compose.onNode(isSelected() and hasText("Meh")).assertDoesNotExist()
         compose.onAllNodes(bad)[1].performScrollTo().performClick()
         compose.waitFor(hasContentDescription("gut bad"))
         compose.onAllNodes(bad)[1].assertIsSelected()
@@ -246,7 +245,7 @@ class OverviewScreenTest {
         compose.openOverview("Day")
         compose.waitFor("How was this day?")
         compose.onNodeWithText("Nothing logged.").assertExists()
-        compose.onNode(hasText("Bad") and isSelectable()).performClick()
+        compose.onAllNodes(hasText("Bad") and isSelectable())[0].performClick()
         compose.waitFor(hasContentDescription("overall bad"))
         compose.onNodeWithText("Nothing logged.").assertDoesNotExist()
     }
@@ -260,7 +259,7 @@ class OverviewScreenTest {
         compose.onNodeWithContentDescription("Later").performClick()
         compose.waitFor("How was today?")
         app.clock.now += Duration.ofMinutes(40)
-        compose.onNode(hasText("Bad") and isSelectable()).performClick()
+        compose.onAllNodes(hasText("Bad") and isSelectable())[0].performClick()
         compose.waitFor(hasContentDescription("overall bad"))
         assertEquals(mapOf(Axis.Overall to Level.Bad), app.logged(shown).tappedLevels())
         assertEquals(emptyList<Any>(), app.logged(shown + 1))
@@ -355,11 +354,24 @@ class OverviewScreenTest {
         app.show(compose)
         compose.openOverview("Week")
         compose.waitFor("average 7 h 00")
-        assertEquals(null, app.overview.shown.value?.usualSleep)
+        assertEquals(emptyMap<RippleDay, Duration>(), app.overview.shown.value?.usualSleep)
 
         app.health.keep(listOf(night(17)))
-        val seven = Duration.ofHours(7)
-        compose.waitForTruth { app.overview.shown.value?.usualSleep == seven..seven }
+        // From the day after the seventh night on.
+        val sunday = RippleDay.of(app.now) - 1
+        val usual = listOf(sunday - 2, sunday - 1, sunday).associateWith { Duration.ofHours(7) }
+        compose.waitForTruth { app.overview.shown.value?.usualSleep == usual }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h740dp-xxhdpi")
+    fun `a day's levels in large text on a small phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        app.fillTheMonth()
+        app.show(compose)
+        compose.openOverview("Day")
+        compose.waitFor(hasContentDescription("gut perhaps bad"))
+        compose.draw("overview-day-large-text-light")
     }
 
     @Test
@@ -579,7 +591,7 @@ class OverviewScreenTest {
         app.show(compose)
         compose.openOverview("Day")
         compose.waitFor("How was this day?")
-        compose.onNode(hasText("Fine") and isSelectable()).performTouchInput {
+        compose.onAllNodes(hasText("Fine") and isSelectable())[0].performTouchInput {
             swipe(center, center + Offset(200.dp.toPx(), 0f))
         }
         compose.waitFor(title("Saturday 19 Dec"))

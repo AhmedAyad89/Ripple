@@ -133,10 +133,3 @@ private fun List<List<GlucoseReading>>.joinedWhereOneGoesOn(): List<List<Glucose
 
 /** Sensors send every 1 to 5 minutes. After a longer silence nobody knows what it did meanwhile. */
 private val A_SILENCE = Duration.ofMinutes(20)
-
-/** The middle half of these nights, or null when there are too few to call anything usual. */
-fun usualSleep(nights: List<Duration>): ClosedRange<Duration>? {
-    if (nights.size < 7) return null
-    val sorted = nights.sorted()
-    return sorted[sorted.size / 4]..sorted[(sorted.size - 1) - sorted.size / 4]
-}

@@ -209,12 +209,4 @@ class DaySummaryTest {
         assertEquals(2.2f..10f, glucoseScale(listOf(5f, 2.2f)))
         assertEquals(3f..14f, glucoseScale(listOf(14f, 5f)))
     }
-
-    @Test
-    fun `usual sleep is the middle half, once there are enough nights`() {
-        val nights = listOf(9L, 5, 6, 7, 7, 8, 7, 8).map(Duration::ofHours)
-        assertEquals(null, usualSleep(nights.take(6)))
-        assertEquals(Duration.ofHours(7)..Duration.ofHours(8), usualSleep(nights))
-        assertEquals(Duration.ofHours(6)..Duration.ofHours(8), usualSleep(nights.take(7)))
-    }
 }

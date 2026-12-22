@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.Axis
 import app.ripple.core.RippleDay
+import app.ripple.core.SHORT_OF_USUAL
 import app.ripple.core.Severity
 import app.ripple.ui.LocalLevelColors
 import app.ripple.ui.entry.label
@@ -27,6 +28,7 @@ import app.ripple.ui.parts.levelMark
 import app.ripple.ui.shortWeekday
 import java.time.DayOfWeek
 import java.time.Duration
+import kotlin.math.round
 
 /**
  * A week or a month, with a column for each day, so that what happened on a day stands under one another. A tap on a
@@ -126,18 +128,29 @@ private fun Sleep(shown: Shown) {
     val measurer = rememberChartMeasurer(cacheSize = 16)
     val colors = MaterialTheme.colorScheme
     val small = MaterialTheme.typography.labelSmall
-    val usual = shown.usualSleep
+    // Below it, a night's level is no longer fine.
+    val usual = shown.usualSleep.mapValues { (_, usual) -> usual - SHORT_OF_USUAL..usual + SHORT_OF_USUAL }
     val usually = stringResource(R.string.sleep_usual)
     Lane("", 72.dp) {
         val room = if (shown.isWeek) 16.dp.toPx() else 0f
-        val longest = maxOf(nights.maxOrNull() ?: Duration.ZERO, usual?.endInclusive ?: Duration.ZERO, FULL_NIGHT)
+        val longest = maxOf(
+            nights.maxOrNull() ?: Duration.ZERO,
+            usual.values.maxOfOrNull { it.endInclusive } ?: Duration.ZERO,
+            FULL_NIGHT
+        )
         fun y(slept: Duration) = size.height - (size.height - room) * slept.seconds / longest.seconds
-        if (usual != null) {
-            val top = y(usual.endInclusive)
-            // At least a line, when all nights were the same.
-            val height = maxOf(y(usual.start) - top, 2.dp.toPx())
-            drawRect(colors.onSurface.copy(alpha = 0.1f), Offset(0f, top), Size(size.width, height))
-            nameBeside(measurer.measure(usually, small), top + height / 2, colors.onSurfaceVariant)
+        // Day by day, since what is usual moves with the nights. On whole pixels, so that no seams show.
+        shown.days.forEachIndexed { index, (day) ->
+            val band = usual[day] ?: return@forEachIndexed
+            val left = round(size.width * index / shown.days.size)
+            val right = round(size.width * (index + 1) / shown.days.size)
+            val top = round(y(band.endInclusive))
+            val height = round(y(band.start)) - top
+            drawRect(colors.onSurface.copy(alpha = 0.1f), Offset(left, top), Size(right - left, height))
+        }
+        shown.days.firstNotNullOfOrNull { usual[it.day] }?.let {
+            val middle = (y(it.start) + y(it.endInclusive)) / 2
+            nameBeside(measurer.measure(usually, small), middle, colors.onSurfaceVariant)
         }
         eachDay(shown.days) { x, day ->
             val slept = day.slept ?: return@eachDay

@@ -61,7 +61,7 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
             model.stopWaiting()
             addingBowelMovement = true
         })
-        LevelTaps(stringResource(R.string.how_was_today), levels, onTap = model::tapLevel)
+        LevelTaps(levels, onTap = model::tapLevel)
         entries?.let {
             if (it.isEmpty()) NothingYet() else EntryList(it, unread, onOpen, onRetry = entry::retry)
         }

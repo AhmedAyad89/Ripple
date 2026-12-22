@@ -30,78 +30,53 @@ renaming a meal earn their place?
 
 ## 3. Imports and Overview
 
-Built. Overview shows meals, symptoms, sleep, workouts and any glucose by day, week and month. Sleep and workouts come
-from Garmin through Health Connect, glucose from Juggluco, and the old record from old Ripple's export.
-
-- [x] The old-Ripple version that exports the zip (in `AhmedAyad89/glucolens`). He installed it from its build, so no
-      release is needed
+Done. Overview shows meals, symptoms, sleep, workouts and any glucose by day, week and month. Sleep and workouts come
+from Garmin through Health Connect, glucose from Juggluco, and the old record from old Ripple's export, which was moved
+over on 22 December 2026.
 
 **Decided**, and still to do
 
 - An HRV line in Overview only if Garmin turns out to write HRV to Health Connect.
 - "Import from old Ripple" leaves Settings, with its code, once Ahmed has moved over and stopped using old Ripple. The old
-  names and numbers stay with the entries.
-  Don't import again months from now: the look-up pages would then call everything up to two months before that unread.
+  names and numbers stay with the entries. Don't import again months from now: the look-up pages would then call everything
+  up to two months before that unread.
 - Meals from more than two months before the move were never read, by Ahmed's own choice. Their words and photos are kept,
   so they can still be read later if he misses them.
 
 **Phone check, for Ahmed**
 
-In this order: about 20 minutes, a look the next morning, and an hour's wait if a sensor is worn. Tell Claude about
-anything that is not as described.
+About 10 minutes, a look the next morning, and an hour's wait if a sensor is worn. Tell Claude about anything that is not
+as described.
 
-1. **Install old Ripple's update.** Done on 22 December 2026.
-2. **Make a safety copy.** In Ripple's Settings tap "Export everything", and note how big the zip is; the phone's
-   Files app shows it. Then install the [newest Ripple](https://github.com/AhmedAyad89/Ripple/releases/latest),
-   v0.1.62 or later, over the one you have. Don't import with an earlier one.
-3. **Dictate** a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the phone
+1. **Dictate** a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the phone
    beep at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word. Dictate
    again, press the power button and unlock: the green microphone dot must be gone, and the words still there.
-4. **Connect Garmin.** In Garmin Connect, turn on sharing with Health Connect. In Ripple's Settings tap Garmin and
-   allow everything, past data and background access too. After a minute or so the row says when it last read.
-5. **Compare.** Overview shows last night's sleep and the recent workouts, with the times Garmin Connect shows. Tap a
-   day in the week, go back, tap "Month" and open three days: is a day easy to hit? Swipe
-   between weeks: does one ever change when you only meant to scroll?
-6. **Export again, before the next step.** Is the zip more than about 10 MB bigger? Then heart rate needs a smaller
-   form.
-7. **Move the old record over.** Done on 22 December 2026: the old entries and nights are there. Keep the zip.
-8. **Glucose, only if a sensor is worn.** Switch on "Glucose sensor" in Ripple's Settings. In Juggluco tick app.ripple
+2. **Compare.** Overview shows last night's sleep and the recent workouts, with the times Garmin Connect shows. Tap a
+   day in the week, go back, tap "Month" and open three days: is a day easy to hit? Swipe between weeks: does one
+   ever change when you only meant to scroll?
+3. **Export everything**, which is also your backup, and tell Claude how big the zip is. If much of it is heart rate, that
+   needs a smaller form.
+4. **Glucose, only if a sensor is worn.** Switch on "Glucose sensor" in Ripple's Settings. In Juggluco tick app.ripple
    under Settings, Exchange data, Glucodata broadcast. Close Ripple for an hour: does Overview's day have that hour?
    If there are many gaps, Claude looks again at how to fetch missed readings.
-9. **Next morning.** How long after waking does the night appear? In Health Connect, does Garmin Connect write "Heart
+5. **Next morning.** How long after waking does the night appear? In Health Connect, does Garmin Connect write "Heart
    rate variability"? If not, there is no HRV to show.
 
 ## 4. Days and the long view
 
-**Done when** every day has levels that match how it felt, and any food can be looked up.
-
-- [x] The day build in `core`: levels for overall, gut, sleep and energy, rebuilt when something changes.
-      An entry whose time is corrected to another day touches both days
-- [x] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
-- [x] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
-- [x] The six-month zoom
-- [x] Search, and a page for any food, tag or symptom
-- [x] The taps of Today for earlier days too, on Overview's day
-- [x] The sleep level from the watch, against the usual night. The numbers are a first guess, not yet tuned: 45 minutes
-      under the median of the last 28 nights is meh, 90 is bad. Shipping them before trying them on his nights was Claude's
-      choice, not Ahmed's. Levels are built anew from the record, so new numbers reach every old day too
+Done. Every day has levels for overall, gut, sleep and energy, tapped or guessed, also in the six-month zoom, and any
+food, tag or symptom can be looked up. How well the guesses match is for use to show.
 
 *Check on real use:* tune the rules against days tapped by hand, and the sleep numbers (in `core`, `DayBuild.kt`)
-against a picture of Overview's month. Words on sleep written late in the evening, such as "can't fall asleep" at 23:40,
-count for the day that is ending, and only after midnight for the coming morning: is that ever wrong?
-If Garmin hands over a night in pieces, one that ends between midnight and 02:00 counts for the day before, so the
-morning after would wrongly look short.
+against a picture of Overview's month. They are a first guess, never tried on real nights; new ones reach every old day
+too. Words on sleep written late in the evening, such as "can't fall asleep" at 23:40, count for the day that is ending,
+and only after midnight for the coming morning: is that ever wrong? If Garmin hands over a night in pieces, one that ends
+between midnight and 02:00 counts for the day before, so the morning after would wrongly look short.
 
 **Decided by Ahmed**
 
 - In Overview a swipe goes to the earlier or later day, week, month or half year, and lifting the finger never opens
   anything. A tap opens a day in a week. In a month and in six months it marks one, and a second tap opens it.
-
-**Decided**, and still to do
-
-- Search stays with foods, tags and symptoms, as in the concept. Meals by name can wait for the coach, which can search the
-  words of any entry.
-- Nights that come in pieces are left as they are until one shows up.
 
 **Phone check, for Ahmed**
 
@@ -122,10 +97,14 @@ week or two.
 
 - [ ] Show the Coach tab, which is hidden until it works
 - [ ] Choose the coach's model by trying a few real questions
+- [ ] The read-only views it queries. Only entries have one today
 - [ ] The conversation, with the read-only tools (`get_days`, `run_query`, web search)
+- [ ] `log_entry`, which passes on Ahmed's own words as a new entry
+- [ ] The setting that keeps glucose from the coach
 - [ ] A test that throws hostile queries at `run_query`: none may write
 - [ ] The notebook: notes with history, and the two pinned ones
 - [ ] Trials, and their spans on Overview
+- [ ] Building the days while the app is closed, which the daily look needs first
 - [ ] The daily look, the weekly review and the one weekly notification
 
 **Decided**
