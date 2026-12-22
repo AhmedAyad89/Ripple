@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,6 +98,26 @@ internal fun SettingRow(title: String, detail: String, value: String = "", onCli
             Text(detail, color = muted, style = MaterialTheme.typography.bodySmall)
         }
         Text(value, color = muted, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+internal fun SwitchRow(title: String, detail: String, isOn: Boolean, onTurn: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(isOn, role = Role.Switch, onValueChange = onTurn)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        // The whole row is the switch.
+        Switch(isOn, onCheckedChange = null)
     }
 }
 

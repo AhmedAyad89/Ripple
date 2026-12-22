@@ -97,6 +97,10 @@
     <string name="training">Training</string>
     <string name="workouts">Workouts</string>
     <string name="training_note">minutes · dot = after 20:00</string>
+    <string name="glucose">Glucose</string>
+    <string name="glucose_note">lowest to highest, line = mean, mmol/L</string>
+    <string name="mmol">mmol/L</string>
+    <string name="glucose_mean">mean glucose %1$s</string>
     <string name="through_the_day">Through the day</string>
     <string name="food">Food</string>
     <string name="other">Other</string>
@@ -185,6 +189,9 @@
     <string name="key_out_of_credit_detail">The key works, but its account is out of credit or at its spending limit. Entries are read once that changes.</string>
     <string name="cost_this_month">Claude use this month</string>
     <string name="cost_this_month_detail">Reading entries.</string>
+    <string name="glucose_sensor">Glucose sensor</string>
+    <string name="glucose_sensor_off">Optional. Adds glucose to Overview while a sensor is worn.</string>
+    <string name="glucose_sensor_on">In Juggluco, tick Ripple under Settings, Exchange data, Glucodata broadcast.</string>
     <string name="garmin">Garmin</string>
     <string name="garmin_detail">Sleep and workouts, through Health Connect.</string>
     <string name="garmin_needs">Sleep and workouts, through Health Connect. Needs sleep, exercise, past data and background access.</string>

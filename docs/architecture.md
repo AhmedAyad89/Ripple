@@ -50,7 +50,7 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | `claude` | The only code that talks to the network: the key store, the request, the `ai_call` cost log | 2 |
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
 | `backup` | Export everything to a zip, restore from it | 2 |
-| `imports` | Health Connect, every few hours and when the app opens; Juggluco; the one-time old-Ripple import | 3 |
+| `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import | 3 |
 | `days` | Loads a day's rows, calls the day build in `core`, stores the result | 4 |
 | `coach` | The turn loop, the tools, the notebook, trials, the daily look and weekly review, their prompts | 5 |
 | `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The daily look runs in the morning (guess) | 2 |
@@ -83,7 +83,7 @@ The wiring (Hilt modules), `RippleApp` and `MainActivity` sit in the root packag
 ## Tests, schemas and folders
 
 Tests run the real parts over a real in-memory database. Only three things are swapped for fakes, each behind one
-interface: the Claude client in `claude`, the Health Connect and Juggluco readers in `imports`, and the clock.
+interface: the Claude client in `claude`, the Health Connect reader in `imports`, and the clock.
 
 Tests mirror the packages. The build writes each database version's schema to `app/schemas`.
 Create a folder when its first file is written, and split a package only when it is hard to find things in.

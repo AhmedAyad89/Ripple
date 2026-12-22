@@ -10,10 +10,12 @@ import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeystoreKey
 import app.ripple.data.AiCalls
 import app.ripple.data.Entries
+import app.ripple.data.Glucose
 import app.ripple.data.HealthEvents
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.RippleDatabase
+import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthConnect
 import app.ripple.imports.HealthImport
 import app.ripple.imports.HealthSource
@@ -129,6 +131,14 @@ object Wiring {
     @Singleton
     fun healthImport(source: HealthSource, events: HealthEvents, clock: Clock): HealthImport =
         HealthImport(source, events, clock)
+
+    @Provides
+    @Singleton
+    fun glucose(database: RippleDatabase): Glucose = Glucose(database)
+
+    @Provides
+    @Singleton
+    fun glucoseSwitch(@ApplicationContext context: Context): GlucoseSwitch = GlucoseSwitch(context)
 
     @Provides
     @Singleton

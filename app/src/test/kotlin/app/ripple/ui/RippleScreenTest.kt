@@ -33,6 +33,7 @@ import app.ripple.core.BristolForm
 import app.ripple.core.Change
 import app.ripple.core.EntryKind
 import app.ripple.core.GARMIN
+import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
 import app.ripple.core.Level
@@ -55,6 +56,7 @@ import java.io.OutputStream
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.TimeZone
+import kotlin.math.exp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -647,6 +649,44 @@ class RippleScreenTest {
                 night("before", "2026-12-18T23:30+01:00", "2026-12-19T06:30+01:00", app = "com.example.phone")
             )
         )
+    }
+
+    @Test
+    fun `glucose joins Overview once it is switched on`() = runBlocking {
+        fillTheMonth()
+        val midnight = app.now.minusDays(4).withHour(0).withMinute(0)
+        // Four days and a bit, with a hump after each meal, and nothing from four to seven in the morning.
+        app.glucose.keep(
+            (0 until 5 * 24 * 12).map {
+                midnight.plusMinutes(it * 5L)
+            }.filter { it.hour !in 4..6 && it < app.now }.map {
+                val sinceMeal = listOf(8, 13, 20).map { meal ->
+                    it.hour + it.minute / 60.0 - meal
+                }.filter { h -> h > 0 }
+                val hump = sinceMeal.minOrNull()?.let { h -> 60 * h * exp(1 - h) } ?: 0.0
+                GlucoseReading(it, (90 + hump + it.dayOfMonth % 3 * 5).toInt())
+            }
+        )
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor("14 – 20 Dec")
+        compose.onNodeWithText("Glucose").assertDoesNotExist()
+
+        compose.onNode(hasText("Today") and isSelectable()).performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Glucose sensor")
+        compose.onNodeWithText("Glucose sensor").performClick()
+        compose.waitFor(hasText("In Juggluco", substring = true))
+        compose.draw("settings-glucose-light")
+        compose.onNodeWithContentDescription("Close").performClick()
+
+        openOverview("Week")
+        compose.waitFor("Glucose")
+        compose.waitFor(hasContentDescription("mean glucose", substring = true))
+        compose.draw("overview-week-glucose-light")
+        openOverview("Day")
+        compose.waitFor("mmol/L")
+        compose.draw("overview-day-glucose-light")
     }
 
     @Test

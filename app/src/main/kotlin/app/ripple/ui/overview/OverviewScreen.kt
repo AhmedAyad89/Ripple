@@ -120,8 +120,10 @@ private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Uni
     val unread by entry.unread.collectAsStateWithLifecycle()
     // Garmin alone doesn't make it a logged day.
     if (shown.entries.isEmpty()) NothingLogged()
+    if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty() || shown.readings.isNotEmpty()) {
+        DayChart(shown.days.single(), shown.readings)
+    }
     if (shown.entries.isNotEmpty() || shown.recorded.isNotEmpty()) {
-        DayChart(shown.days.single())
         EntryList(shown.entries, unread, onOpen, onRetry = entry::retry, shown.recorded)
     }
 }

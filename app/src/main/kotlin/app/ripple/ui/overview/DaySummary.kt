@@ -4,6 +4,7 @@ import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.Entry
 import app.ripple.core.EntryKind
+import app.ripple.core.GlucoseDay
 import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
 import app.ripple.core.RippleDay
@@ -23,7 +24,8 @@ data class DaySummary(
     val otherSymptoms: List<Moment<Severity>>,
     val movements: List<Moment<BristolForm>>,
     val sleep: List<HealthEvent>,
-    val workouts: List<HealthEvent>
+    val workouts: List<HealthEvent>,
+    val glucose: GlucoseDay? = null
 )
 
 /** Something at an [hour] of its day, counted from midnight, so that 01:30 the night after is 25.5. */
@@ -48,11 +50,17 @@ fun OffsetDateTime.hourOf(day: RippleDay): Float =
     Duration.between(day.date.atStartOfDay(), toLocalDateTime()).seconds / 3600f
 
 /** One for each day from [first] to [last]. */
-fun summarize(first: RippleDay, last: RippleDay, entries: List<Entry>, recorded: List<HealthEvent>): List<DaySummary> {
+fun summarize(
+    first: RippleDay,
+    last: RippleDay,
+    entries: List<Entry>,
+    recorded: List<HealthEvent>,
+    glucose: Map<RippleDay, GlucoseDay> = emptyMap()
+): List<DaySummary> {
     val entriesOf = entries.groupBy { it.day }
     val recordedOf = recorded.groupBy { it.day }
     return generateSequence(first) { it + 1 }.takeWhile { it <= last }.map { day ->
-        summarize(day, entriesOf[day].orEmpty(), recordedOf[day].orEmpty())
+        summarize(day, entriesOf[day].orEmpty(), recordedOf[day].orEmpty()).copy(glucose = glucose[day])
     }.toList()
 }
 

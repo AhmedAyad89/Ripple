@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -129,3 +130,24 @@ fun DrawScope.words(text: TextLayoutResult, x: Float, top: Float, color: Color) 
 /** Names a [height] in the lane, to the left of it. */
 fun DrawScope.nameBeside(text: TextLayoutResult, height: Float, color: Color) =
     drawText(text, color, Offset(-text.size.width - 6.dp.toPx(), height - text.size.height / 2f))
+
+/** What the glucose drawing reaches from and to, in mmol/L: far enough for the [highest] values, and never less. */
+fun glucoseScale(highest: List<Float>): ClosedFloatingPointRange<Float> = 3f..maxOf(10f, highest.maxOrNull() ?: 0f)
+
+fun DrawScope.heightOf(mmol: Float, scale: ClosedFloatingPointRange<Float>): Float =
+    size.height * (1 - (mmol.coerceIn(scale) - scale.start) / (scale.endInclusive - scale.start))
+
+/** From 3.9 to 7.8 mmol/L, named at both ends. */
+fun DrawScope.glucoseTarget(
+    scale: ClosedFloatingPointRange<Float>,
+    measurer: TextMeasurer,
+    style: TextStyle,
+    band: Color,
+    ink: Color
+) {
+    val top = heightOf(7.8f, scale)
+    val bottom = heightOf(3.9f, scale)
+    drawRect(band, Offset(0f, top), Size(size.width, bottom - top))
+    nameBeside(measurer.measure("7.8", style), top, ink)
+    nameBeside(measurer.measure("3.9", style), bottom, ink)
+}

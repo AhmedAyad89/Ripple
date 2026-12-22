@@ -16,6 +16,7 @@ import app.ripple.claude.KeyState
 import app.ripple.data.AiCalls
 import app.ripple.data.HealthEvents
 import app.ripple.data.RecordSummary
+import app.ripple.imports.GlucoseSwitch
 import app.ripple.imports.HealthSource
 import app.ripple.ui.finish
 import app.ripple.work.CatchUp
@@ -64,7 +65,8 @@ class SettingsViewModel @Inject constructor(
     private val backup: Backup,
     private val health: HealthSource,
     private val imports: ImportJobs,
-    healthEvents: HealthEvents
+    healthEvents: HealthEvents,
+    private val glucose: GlucoseSwitch
 ) : ViewModel() {
     val key: StateFlow<KeyState> = keys.state
 
@@ -82,6 +84,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun removeKey() = keys.set("")
+
+    val glucoseIsOn: StateFlow<Boolean> = glucose.isOn
+
+    fun turnGlucose(on: Boolean) = glucose.turn(on)
 
     private val allowed = MutableStateFlow<Garmin?>(null)
 

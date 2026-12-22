@@ -34,6 +34,7 @@ import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.shortWeekday
 import java.time.DayOfWeek
 import java.time.Duration
+import java.util.Locale
 
 /**
  * A week or a month, with a column for each day, so that what happened on a day stands under one another. A tap on a
@@ -55,6 +56,7 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay?) -> Unit, onO
                     Ticks("", shown) { it.otherSymptoms }
                 }
                 Training(shown)
+                if (shown.days.any { it.glucose != null }) Glucose(shown)
             }
             Days(shown, picked, onPick, onOpen, Modifier.matchParentSize().padding(start = LaneNames))
         }
@@ -221,6 +223,32 @@ private fun Training(shown: Shown) {
     }
 }
 
+/** A bar from the lowest to the highest reading, and a line through the means, which breaks where a day is missing. */
+@Composable
+private fun Glucose(shown: Shown) {
+    SectionTitle(stringResource(R.string.glucose), stringResource(R.string.glucose_note))
+    val measurer = rememberChartMeasurer()
+    val colors = MaterialTheme.colorScheme
+    val small = MaterialTheme.typography.labelSmall
+    val scale = glucoseScale(shown.days.mapNotNull { it.glucose?.highest })
+    Lane("", 60.dp) {
+        glucoseTarget(scale, measurer, small, colors.primary.copy(alpha = 0.08f), colors.onSurfaceVariant)
+        val width = if (shown.isWeek) 8.dp else 5.dp
+        eachDay(shown.days) { x, day ->
+            val glucose = day.glucose ?: return@eachDay
+            val top = heightOf(glucose.highest, scale)
+            bar(x, top, maxOf(heightOf(glucose.lowest, scale), top + 1), width, colors.primary.copy(alpha = 0.25f))
+        }
+        var before: Offset? = null
+        shown.days.forEachIndexed { index, day ->
+            val at = day.glucose?.let { Offset(middle(index, shown.days.size), heightOf(it.mean, scale)) }
+            before?.let { from -> if (at != null) drawLine(colors.primary, from, at, 1.6.dp.toPx()) }
+            if (at != null) drawCircle(colors.primary, if (shown.isWeek) 2.5.dp.toPx() else 1.5.dp.toPx(), at)
+            before = at
+        }
+    }
+}
+
 private val DaySummary.trained get() = workouts.sumOf { it.duration.toMinutes() }
 
 /** Lies over the whole card and takes the taps. Days to come can't be opened. */
@@ -288,7 +316,8 @@ private fun DaySummary.inWords(today: RippleDay): String {
         count(R.plurals.meals, meals.size),
         count(R.plurals.symptoms, gut.size + otherSymptoms.size),
         count(R.plurals.movements, movements.size),
-        count(R.plurals.workouts, workouts.size)
+        count(R.plurals.workouts, workouts.size),
+        glucose?.let { stringResource(R.string.glucose_mean, "%.1f".format(Locale.ROOT, it.mean)) }
     ).joinToString()
 }
 
