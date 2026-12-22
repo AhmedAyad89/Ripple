@@ -101,6 +101,10 @@ class TestApp {
         RippleTheme(dark) { RippleScreen(today, overview, entry, settings) }
     }
 
+    /** Whether the job that has the AI read was asked for. */
+    val isReaderWoken: Boolean
+        get() = WorkManager.getInstance(context).getWorkInfosForUniqueWork("catch-up").get().isNotEmpty()
+
     suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
 
     /** What another phone with one entry would have exported. */

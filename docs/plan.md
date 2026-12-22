@@ -60,8 +60,9 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - [x] Juggluco glucose, behind its switch. Only what Juggluco sends as it is measured: asking its web server for what
       was missed would be a second network connection, which the rules don't allow
 - [x] The one-time import from old Ripple. Meals and notes of the last 2 months are read again. An older meal keeps its
-      name, words and photos, but has no ingredients. Walks that old Ripple found in the steps, calories and nutrition
-      figures are left behind
+      name, words and photos, but has no ingredients. Left behind: walks that old Ripple found in the steps, calories,
+      nutrition figures, a workout's distance and heart rate figures, a night's title, the glucose trend, and which photo
+      a note was about
 - [ ] The old-Ripple release that exports the zip (in `AhmedAyad89/glucolens`)
 
 **Decided**
@@ -77,6 +78,11 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
   mean count the readings of both.
 - The band in the glucose drawing, 3.9 to 7.8 mmol/L, is old Ripple's default range and only helps to read the height.
   It isn't called a target, as on the canvas, since that would make it a score.
+- The import from old Ripple can be repeated, to finish one that broke off or to add what was logged since. What is here
+  already stays as it is, also if it was changed or deleted in old Ripple later: it is a move, not a sync.
+- A name the user gave a meal in old Ripple holds as a rename. What old Ripple took for no food comes over as an entry,
+  not as a meal.
+- A note on a night in old Ripple becomes an entry at the end of that night, so that it is on the night's day.
 
 **For Ahmed**
 

@@ -21,9 +21,9 @@ private val OLD_RECORD = listOf(
     """CREATE TABLE health_samples (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind INTEGER NOT NULL,
         startMs INTEGER NOT NULL, endMs INTEGER NOT NULL, value REAL NOT NULL, recordId TEXT NOT NULL,
         origin TEXT NOT NULL)""",
-    // From a photo and a voice note, with a detail added later.
+    // From a photo and a voice note, with a detail added later, and named by the user.
     """INSERT INTO events VALUES (1, ${at("2026-12-10T13:00+01:00")}, 'MEAL', 'Rice bowl', NULL, 2, NULL, 0,
-        'meals/1.jpg', '{"summary":"Chicken rice bowl","transcript":"rice bowl for lunch","added":["no onion"],
+        'meals/1.jpg', '{"summary":"Chicken rice bowl","nameByHand":true,"transcript":"rice bowl for lunch","added":["no onion"],
         "items":[{"name":"Rice","carbsG":50}],"photos":[{"path":"meals/1.jpg","note":"half of it"}]}')""",
     // Only a photo, long ago.
     """INSERT INTO events VALUES (2, ${at("2026-08-10T19:00+02:00")}, 'MEAL', 'Pasta', NULL, 2, NULL, 0,
@@ -52,25 +52,51 @@ private val OLD_RECORD = listOf(
     "INSERT INTO readings VALUES (${at("2026-12-10T14:00+01:00")}, 120, NULL, 'MADE-UP-1 ', 0)"
 )
 
-/** What old Ripple exports. Its database is in write-ahead-log mode, as Room leaves it. */
-fun oldExport(context: Context): ByteArray {
+/** What an event of old Ripple says about where it came from. */
+const val BY_HAND = 0
+const val FROM_HEALTH = 1
+const val BY_AI = 2
+const val FROM_WALKING = 3
+
+/** The SQL that adds an event to old Ripple's record. */
+fun oldEvent(
+    id: Int,
+    time: String,
+    type: String,
+    text: String,
+    source: Int = BY_HAND,
+    details: String? = null,
+    photo: String? = null,
+    minutes: Int? = null,
+    externalId: String? = null
+): String {
+    fun quoted(value: String?) = value?.let { "'$it'" } ?: "NULL"
+    return "INSERT INTO events VALUES ($id, ${at(
+        time
+    )}, '$type', '$text', $minutes, $source, ${quoted(externalId)}, 0, " +
+        "${quoted(photo)}, ${quoted(details)})"
+}
+
+private val PHOTOS = listOf("meals/1.jpg", "meals/2.jpg").associateWith { testPhoto().readBytes() }
+
+/** What old Ripple exports, after the SQL in [changes]. Its database is in write-ahead-log mode, as Room leaves it. */
+fun oldExport(context: Context, vararg changes: String, photos: Map<String, ByteArray> = PHOTOS): ByteArray {
     val file = File(context.cacheDir, "old.db").also { it.delete() }
     SQLiteDatabase.openOrCreateDatabase(file, null).use {
         it.enableWriteAheadLogging()
-        OLD_RECORD.forEach(it::execSQL)
+        (OLD_RECORD + changes).forEach(it::execSQL)
         it.version = 3
     }
-    return oldExport(file.readBytes())
+    return oldExport(file.readBytes(), photos)
 }
 
 /** An export with [database] in it, whatever that is. */
-fun oldExport(database: ByteArray): ByteArray = ByteArrayOutputStream().also { out ->
-    ZipOutputStream(out).use { zip ->
-        for (name in listOf("meals/1.jpg", "meals/2.jpg")) {
-            zip.putNextEntry(ZipEntry(name))
-            testPhoto().copyTo(zip)
+fun oldExport(database: ByteArray, photos: Map<String, ByteArray> = PHOTOS): ByteArray =
+    ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { zip ->
+            for ((name, bytes) in photos + ("old-ripple.db" to database)) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+            }
         }
-        zip.putNextEntry(ZipEntry("old-ripple.db"))
-        zip.write(database)
-    }
-}.toByteArray()
+    }.toByteArray()

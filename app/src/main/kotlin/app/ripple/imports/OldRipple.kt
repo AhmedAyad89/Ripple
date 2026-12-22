@@ -28,7 +28,7 @@ import kotlinx.serialization.json.Json
 /** What an export of old Ripple holds. */
 data class OldRecord(
     val entries: Int,
-    /** Of those, the ones young enough for the AI to read again. */
+    /** Of those, the ones not here yet that are young enough for the AI to read again. */
     val toRead: Int,
     val sessions: Int,
     val readings: Int
@@ -39,17 +39,18 @@ data class OldRecord(
  * and the photos under `meals/`.
  *
  * What the user said and photographed becomes entries. Those of the last two months are read again; an older one keeps
- * only the name old Ripple gave the meal. It can be done again: what is already here is left alone, so nothing doubles.
+ * only the name old Ripple gave the meal. It can be done again, to finish one that broke off or to add what was logged
+ * since: what is already here is left alone, so nothing doubles.
  */
 class OldRipple(
-    context: Context,
+    private val context: Context,
     private val entries: Entries,
     private val photos: Photos,
     private val health: HealthEvents,
     private val glucose: Glucose,
     private val clock: Clock
 ) {
-    private val folder = File(context.cacheDir, "old-ripple")
+    private val folder = folder(context)
     private val file = File(folder, DATABASE)
 
     /** Unpacks what [open] opens and counts what is in it. Null when it is no export of old Ripple, or not a whole one. */
@@ -61,9 +62,10 @@ class OldRipple(
                 // An export that failed halfway can still be a proper zip, with an empty or broken database in it.
                 if (old.version != VERSION || !old.isDatabaseIntegrityOk) throw IOException("Not a whole record")
                 val logged = old.logged().toList()
+                val here = entries.oldIds()
                 OldRecord(
                     entries = logged.size,
-                    toRead = logged.count(::isRecent),
+                    toRead = logged.count { it.id !in here && isRecent(it) },
                     sessions = old.sessions().count(),
                     readings = old.count("SELECT COUNT(*) FROM readings")
                 )
@@ -78,36 +80,47 @@ class OldRipple(
         }
     }
 
-    /** Brings over what [look] unpacked. False when that broke off, and then it can simply be done again. */
-    suspend fun bringOver(): Boolean = withContext(Dispatchers.IO) {
+    /** Brings over what [look] unpacked. Throws when that breaks off, and then the same zip can be brought over again. */
+    suspend fun bringOver() = withContext(Dispatchers.IO) {
         try {
             read { old ->
-                old.logged().forEach { bringOver(it) }
+                val here = entries.oldIds()
+                old.logged().filter { it.id !in here }.forEach { bringOver(it) }
                 old.sessions().chunked(BATCH).forEach { health.addMissing(it) }
                 old.samples().chunked(BATCH).forEach { health.addMissing(it) }
                 old.glucose().chunked(BATCH).forEach { glucose.keep(it) }
             }
+        } finally {
             forget()
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w("OldRipple", "Could not bring everything over", e)
-            false
         }
     }
 
-    fun forget() {
-        folder.deleteRecursively()
-    }
+    /** Drops what [look] unpacked. */
+    fun forget() = forget(context)
 
     private suspend fun bringOver(old: Logged) {
-        if (entries.hasOld(old.loggedAt)) return
-        val kept = old.photos.map { File(folder, it) }.filter { it.exists() }.mapNotNull { photos.add(it::inputStream) }
-        // Without words or a photo, what old Ripple made of it is all there is.
-        val words = old.words.ifEmpty { if (kept.isEmpty()) old.meal.orEmpty() else "" }
-        if (words.isEmpty() && kept.isEmpty()) return
-        entries.saveOld(EntryKind.Free(words, kept), old.at, old.loggedAt, old.meal, toRead = isRecent(old))
+        val kept = mutableListOf<String>()
+        try {
+            old.photos.forEach { photo -> photos.keep(photo::inputStream)?.let { kept += it } }
+            // Without words or a photo, what old Ripple called it is all there is.
+            val words = old.words.ifEmpty { if (kept.isEmpty()) old.name.orEmpty() else "" }
+            if (words.isEmpty() && kept.isEmpty()) return
+            entries.saveOld(
+                EntryKind.Free(words, kept),
+                old.at,
+                old.id,
+                old.name,
+                old.isMeal,
+                old.nameByHand,
+                toRead = isRecent(old)
+            )
+        } catch (e: CancellationException) {
+            // It may have been saved by then, so its photos stay.
+            throw e
+        } catch (e: Exception) {
+            kept.forEach(photos::delete)
+            throw e
+        }
     }
 
     private fun isRecent(old: Logged) = old.at >= OffsetDateTime.now(clock).minusMonths(2)
@@ -131,34 +144,37 @@ class OldRipple(
 
     /** Something the user logged. */
     private class Logged(
-        /** Made from its second and its number, so that every one has its own, and the same one each time. */
-        val loggedAt: Instant,
+        /** Stays the same whatever old Ripple changes about it. */
+        val id: String,
         val at: OffsetDateTime,
         val words: String,
-        val photos: List<String>,
-        /** What the meal was called, or null when it was none. */
-        val meal: String?
+        /** Those that are in the zip. */
+        val photos: List<File>,
+        /** What a meal was called, or what old Ripple saw on a photo of something else. Null for the rest. */
+        val name: String?,
+        val isMeal: Boolean,
+        val nameByHand: Boolean
     )
 
     /** Meals, notes, activities typed in by hand, and what was noted on a recorded one. Oldest first. */
     private fun SQLiteDatabase.logged(): Sequence<Logged> = rows(
-        "SELECT id, timestamp, type, text, durationMinutes, source, photoPath, details FROM events ORDER BY timestamp"
+        """SELECT id, timestamp, type, text, durationMinutes, source, photoPath, details, externalId FROM events
+            ORDER BY timestamp"""
     ) {
-        val id = getLong(0)
-        val at = getLong(1)
         val type = getString(2)
         val text = getString(3).trim()
         val isRecorded = getInt(5) == FROM_HEALTH_CONNECT || getInt(5) == FROM_STEPS
         val details = getString(7)?.let(::detailsIn) ?: OldDetails()
         val shots = details.photos.ifEmpty { listOfNotNull(getString(6)).map { OldPhoto(it) } }
-        // The text is the name, which the user may have changed since.
-        val meal = if (type == "MEAL") text.ifBlank { details.summary }.ifBlank { null } else null
+        val name = if (type == "MEAL") text.ifEmpty { details.summary.trim() }.ifEmpty { null } else null
+        val nameByHand = details.nameByHand && text.isNotEmpty()
         val words = when {
             isRecorded -> details.note.orEmpty()
 
-            // From a photo or a voice note, so the text is old Ripple's and not the user's.
             type == "MEAL" && getInt(5) == FROM_AI -> {
-                val said = (listOf(details.transcript) + details.added).filterNotNull()
+                // The text is what the user typed until Claude has read it or they rename it. Then it is only a name.
+                val typed = text.takeIf { details.summary.isBlank() && !nameByHand }
+                val said = (listOf(typed, details.transcript) + details.added).filterNotNull()
                 (said + shots.mapNotNull { it.note }.filter { note -> said.none { note in it } }).inLines()
             }
 
@@ -167,15 +183,17 @@ class OldRipple(
             else -> listOf(text, "${getInt(4)} min").filter { it.isNotEmpty() }.joinToString()
         }
         Logged(
-            Instant.ofEpochMilli(at / 1000 * 1000 + id % 1000),
-            time(at),
-            words.trim(),
-            shots.map {
-                it.path
-            },
-            meal
+            // A walk is found again under a new number, but keeps the other one.
+            id = getString(8) ?: getString(0),
+            // A note on a night goes with its end, as a night belongs to the morning it ends on.
+            at = time(if (type == "SLEEP") getLong(1) + getLong(4) * 60_000 else getLong(1)),
+            words = words.trim(),
+            photos = shots.map { File(folder, it.path) }.filter { it.isFile },
+            name = name,
+            isMeal = name != null && !details.notFood,
+            nameByHand = nameByHand
         )
-    }.filter { it.words.isNotEmpty() || it.photos.isNotEmpty() || it.meal != null }
+    }.filter { it.words.isNotEmpty() || it.photos.isNotEmpty() || it.name != null }
 
     /** Nights and workouts, which came from Health Connect too and keep their ids, so this app's own import knows them. */
     private fun SQLiteDatabase.sessions(): Sequence<HealthEvent> = rows(
@@ -253,28 +271,41 @@ class OldRipple(
 
     private fun SQLiteDatabase.count(query: String) = rows(query) { getInt(0) }.first()
 
-    private companion object {
-        const val DATABASE = "old-ripple.db"
+    companion object {
+        private const val DATABASE = "old-ripple.db"
 
         /** Of the database in old Ripple's last release, the only one that exports. */
-        const val VERSION = 3
-        val ExportedName = Regex("""old-ripple\.db|meals/\w[\w.-]*""")
-        const val BATCH = 1000
+        private const val VERSION = 3
+        private val ExportedName = Regex("""old-ripple\.db|meals/\w[\w.-]*""")
+        private const val BATCH = 1000
 
         // The numbers old Ripple wrote down for where an event came from, and for what a sample measures.
-        const val FROM_HEALTH_CONNECT = 1
-        const val FROM_AI = 2
-        const val FROM_STEPS = 3
-        const val STEPS = 0
-        const val HEART_RATE = 1
-        const val RESTING_HEART_RATE = 3
+        private const val FROM_HEALTH_CONNECT = 1
+        private const val FROM_AI = 2
+        private const val FROM_STEPS = 3
+        private const val STEPS = 0
+        private const val HEART_RATE = 1
+        private const val RESTING_HEART_RATE = 3
+
+        /** Not in the cache, which Android may clear while the user is asked. */
+        private fun folder(context: Context) = File(context.filesDir, "old-ripple")
+
+        /** Drops what was unpacked. Call it when the app starts, for what is left when it ended before it was done. */
+        fun forget(context: Context) {
+            folder(context).deleteRecursively()
+        }
     }
 }
 
 /** The fields worth keeping from the JSON that old Ripple kept with meals, nights and workouts. */
 @Serializable
 private data class OldDetails(
+    /** What Claude made of a meal. Empty until it has. */
     val summary: String = "",
+    /** The photo showed no food. */
+    val notFood: Boolean = false,
+    /** The user named the meal, so its text is theirs. */
+    val nameByHand: Boolean = false,
     val transcript: String? = null,
     val added: List<String> = emptyList(),
     val photos: List<OldPhoto> = emptyList(),
@@ -299,4 +330,4 @@ private fun detailsIn(json: String): OldDetails? = try {
     null
 }
 
-private fun List<String>.inLines() = map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+private fun List<String>.inLines() = map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")

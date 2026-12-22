@@ -204,11 +204,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun bringOldOver() {
+        // Confirmed twice, and the first time is enough.
+        if (oldRecord == null) return
         oldRecord = null
         move(Moving.FromOldRipple) {
-            message = if (oldRipple.bringOver()) R.string.old_imported else R.string.old_not_imported
-            // Also when it broke off, for what did come over.
-            catchUp.wake()
+            val done = finish {
+                try {
+                    oldRipple.bringOver()
+                } finally {
+                    // Also when it broke off, for what did come over.
+                    catchUp.wake()
+                }
+            }
+            message = if (done) R.string.old_imported else R.string.old_not_imported
         }
     }
 

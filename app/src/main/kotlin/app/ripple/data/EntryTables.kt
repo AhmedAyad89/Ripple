@@ -165,9 +165,6 @@ internal interface EntryDao {
     @Query("SELECT id FROM entry_now WHERE kind = 'day_tap' AND tap_axis = :axis AND day = :day")
     suspend fun dayTaps(axis: String, day: String): List<Long>
 
-    @Query("SELECT COUNT(*) FROM entry WHERE created_at = :createdAt AND kind = 'free'")
-    suspend fun countLoggedAt(createdAt: Long): Int
-
     @Query("SELECT bristol_form FROM entry_now WHERE kind = 'bowel' ORDER BY occurred_at DESC LIMIT :count")
     suspend fun lastBristolForms(count: Int): List<Int>
 

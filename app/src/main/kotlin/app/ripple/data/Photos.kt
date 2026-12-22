@@ -10,6 +10,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
 import kotlin.math.max
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -20,25 +21,29 @@ import kotlinx.coroutines.withContext
 class Photos(private val folder: File) {
     fun file(name: String) = File(folder, name)
 
+    /** As [keep], but null as well when the photo can't be opened or there is no room for it. */
+    suspend fun add(open: () -> InputStream?): String? = try {
+        keep(open)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The photo may come from another app, which can fail in any way it likes.
+        Log.w("Photos", "Could not keep a photo", e)
+        null
+    }
+
     /**
-     * Keeps an upright copy of what [open] opens, at most [MAX_EDGE] pixels long, and returns its name. Null if it can't
-     * be read or kept.
+     * Keeps an upright copy of what [open] opens, at most [MAX_EDGE] pixels long, and returns its name. Null if it is no
+     * picture that can be read. Throws when it can't be copied, as when the phone is full.
      */
-    suspend fun add(open: () -> InputStream?): String? = withContext(Dispatchers.IO) {
-        var raw: File? = null
+    suspend fun keep(open: () -> InputStream?): String? = withContext(Dispatchers.IO) {
+        folder.mkdirs()
+        val raw = File.createTempFile("photo", null)
         try {
-            folder.mkdirs()
-            raw = File.createTempFile("photo", null)
             open()?.use { from -> raw.outputStream().use { from.copyTo(it) } }
-            val bitmap = readUpright(raw) ?: return@withContext null
-            val name = "${UUID.randomUUID()}.jpg"
-            if (write(bitmap, file(name))) name else null
-        } catch (e: Exception) {
-            // The photo may come from another app, which can fail in any way it likes.
-            Log.w("Photos", "Could not keep a photo", e)
-            null
+            readUpright(raw)?.let { bitmap -> "${UUID.randomUUID()}.jpg".also { write(bitmap, file(it)) } }
         } finally {
-            raw?.delete()
+            raw.delete()
         }
     }
 
@@ -46,15 +51,14 @@ class Photos(private val folder: File) {
         file(name).delete()
     }
 
-    /** False, and nothing is left behind, when it did not fit on the phone. */
-    private fun write(bitmap: Bitmap, file: File): Boolean {
-        val whole = try {
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }
-        } catch (_: IOException) {
-            false
+    /** Throws, and leaves nothing behind, when it does not fit on the phone. */
+    private fun write(bitmap: Bitmap, file: File) = try {
+        file.outputStream().use {
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it)) throw IOException("Could not write a photo")
         }
-        if (!whole) file.delete()
-        return whole
+    } catch (e: IOException) {
+        file.delete()
+        throw e
     }
 
     private fun readUpright(raw: File): Bitmap? {

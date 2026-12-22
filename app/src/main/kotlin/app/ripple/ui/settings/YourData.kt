@@ -119,10 +119,9 @@ private fun OldRecordDialog(old: OldRecord, onConfirm: () -> Unit, onDismiss: ()
         dismissButton = { QuietButton(stringResource(R.string.cancel), onDismiss) },
         title = { Text(stringResource(R.string.old_question), style = MaterialTheme.typography.titleLarge) },
         text = {
-            Text(
-                stringResource(R.string.old_holds, old.entries, old.sessions, old.readings, old.toRead),
-                style = MaterialTheme.typography.bodyMedium
-            )
+            val holds = stringResource(R.string.old_holds, old.entries, old.sessions, old.readings)
+            val toRead = if (old.toRead > 0) "\n\n" + stringResource(R.string.old_to_read, old.toRead) else ""
+            Text(holds + toRead, style = MaterialTheme.typography.bodyMedium)
         }
     )
 }

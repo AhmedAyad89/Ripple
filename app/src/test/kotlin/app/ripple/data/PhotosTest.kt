@@ -6,9 +6,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +57,15 @@ class PhotosTest {
         assertNull(photos.add { "not a photo".byteInputStream() })
         assertNull(photos.add { null })
         assertNull(photos.add { throw SecurityException("The other app changed its mind") })
+    }
+
+    @Test
+    fun `one there is no room for is an error to the import, and not kept on Today`() = runBlocking {
+        folder.writeText("a file where the folder should be")
+        val taken = photo(300, 200) {}
+        assertNull(photos.add { taken.inputStream() })
+        assertThrows(IOException::class.java) { runBlocking { photos.keep { taken.inputStream() } } }
+        assertNull("no picture, whether there is room or not", photos.keep { "not a photo".byteInputStream() })
     }
 
     private fun photo(width: Int, height: Int, exif: ExifInterface.() -> Unit): File {
