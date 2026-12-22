@@ -11,6 +11,7 @@ import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
 import app.ripple.core.RippleDay
 import app.ripple.core.Severity
+import app.ripple.core.nights
 import java.time.Duration
 import java.time.OffsetDateTime
 
@@ -93,7 +94,7 @@ private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<Healt
     return DaySummary(
         day = day,
         logged = entries.size,
-        slept = sleep.takeIf { all -> all.any { it.isNight(day) } }?.map { it.asleep }?.reduce(Duration::plus),
+        slept = sleep.nights()[day],
         meals = byTime.filter { it.reading?.meal != null }.map { Moment(it.occurredAt.hourOf(day), Unit) },
         gut = symptoms.filter { it.first == Axis.Gut }.map { it.second },
         otherSymptoms = symptoms.filter { it.first != Axis.Gut }.map { it.second },
@@ -104,10 +105,6 @@ private fun summarize(day: RippleDay, entries: List<Entry>, recorded: List<Healt
         workouts = recorded.filter { it.data is HealthData.Workout }
     )
 }
-
-/** Anything shorter by day is a nap, as when the watch was off at night. */
-private fun HealthEvent.isNight(day: RippleDay) =
-    asleep >= Duration.ofHours(3) || (start.hourOf(day) < 6 && end.hourOf(day) > 0)
 
 /**
  * Runs of readings that a line may join: from one sensor, without a silence, and by one clock. A run of another name

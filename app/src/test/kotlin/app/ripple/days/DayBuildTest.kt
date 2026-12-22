@@ -5,10 +5,14 @@ import app.ripple.core.BristolForm
 import app.ripple.core.Change
 import app.ripple.core.DayLevel
 import app.ripple.core.EntryKind
+import app.ripple.core.GARMIN
+import app.ripple.core.HealthData
+import app.ripple.core.HealthEvent
 import app.ripple.core.Level
 import app.ripple.core.RippleDay
 import app.ripple.data.Days
 import app.ripple.data.Entries
+import app.ripple.data.HealthEvents
 import app.ripple.data.Photos
 import app.ripple.data.Readings
 import app.ripple.data.TestClock
@@ -43,12 +47,13 @@ class DayBuildTest {
     private val photos = Photos(File(RuntimeEnvironment.getApplication().filesDir, "photos"))
     private val reader = Reader(claude, Readings(database, clock), photos)
     private val days = Days(database)
+    private val health = HealthEvents(database)
     private val scope = CoroutineScope(Dispatchers.Default)
 
     @After
     fun stop() = scope.cancel()
 
-    private fun keepUp() = scope.launch { DayBuild(days).keepUp() }
+    private fun keepUp() = scope.launch { DayBuild(days, health).keepUp() }
 
     /** Waits until these are all the levels there are, by day and axis. */
     private suspend fun expect(vararg levels: Pair<RippleDay, Map<Axis, DayLevel>>) {
@@ -121,5 +126,28 @@ class DayBuildTest {
         entries.save(EntryKind.DayTap(Axis.Overall, Level.Bad), now.minusDays(400))
         keepUp()
         expect(today - 400 to mapOf(Axis.Overall to DayLevel(Level.Bad, isTapped = true)))
+    }
+
+    @Test
+    fun `a night that comes from the watch gives a level, and words on it can only make it worse`() = runBlocking {
+        fun night(daysAgo: Long, hours: Long): HealthEvent {
+            val end = now.minusDays(daysAgo).withHour(7)
+            return HealthEvent("night$daysAgo", GARMIN, end.minusHours(hours), end, HealthData.Sleep())
+        }
+        health.keep((1L..7L).map { night(it, hours = 8) })
+        keepUp()
+        health.keep(listOf(night(0, hours = 7)))
+        expect(today to mapOf(Axis.Sleep to guess(Level.Meh)))
+
+        // The watch app corrects it.
+        health.keep(listOf(night(0, hours = 8)))
+        expect(today to mapOf(Axis.Sleep to guess(Level.Fine)))
+        entries.save(EntryKind.Free("slept terribly"), now)
+        claude.answers(
+            """{"title":"Bad night","occurredAt":null,"meal":null,"symptoms":[
+                {"name":"Poor sleep","axis":"sleep","severity":"severe","startedAt":null}]}"""
+        )
+        reader.catchUp()
+        expect(today to mapOf(Axis.Sleep to guess(Level.Bad)))
     }
 }

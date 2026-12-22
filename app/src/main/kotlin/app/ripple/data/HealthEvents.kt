@@ -12,9 +12,12 @@ import androidx.room3.withWriteTransaction
 import app.ripple.core.HealthData
 import app.ripple.core.HealthEvent
 import app.ripple.core.RippleDay
+import app.ripple.core.nights
 import app.ripple.core.withoutDoubles
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -66,6 +69,10 @@ class HealthEvents(private val database: RippleDatabase) {
                 .sortedBy { it.start }
         }
     }
+
+    /** How long the user slept, for each day with a night in the whole record. */
+    val nights: Flow<Map<RippleDay, Duration>> = dao.all(SLEEP).distinctUntilChanged()
+        .map { rows -> rows.map { it.toEvent() }.withoutDoubles().nights() }
 
     /**
      * Kept with the events, so that going back to an older export also goes back to where the import was then, and what
@@ -121,6 +128,9 @@ internal interface HealthDao {
 
     @Query("SELECT * FROM health_event WHERE type IN (:types) AND day BETWEEN :first AND :last")
     fun between(first: String, last: String, types: List<String>): Flow<List<HealthEventRow>>
+
+    @Query("SELECT * FROM health_event WHERE type = :type")
+    fun all(type: String): Flow<List<HealthEventRow>>
 
     @Query(
         "SELECT external_id, type, origin_app, start, `end` FROM health_event WHERE start >= :from AND `end` < :until"

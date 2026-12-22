@@ -150,7 +150,7 @@ object Wiring {
 
     @Provides
     @Singleton
-    fun dayBuild(days: Days): DayBuild = DayBuild(days)
+    fun dayBuild(days: Days, health: HealthEvents): DayBuild = DayBuild(days, health)
 
     @Provides
     @Singleton

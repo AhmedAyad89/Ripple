@@ -365,12 +365,15 @@ class OverviewScreenTest {
         compose.waitFor(
             hasContentDescription(
                 "Week of 14 – 20 Dec, overall 1 fine, 3 meh, 1 bad, 2 unknown, gut 3 fine, 1 meh, 1 bad, 2 unknown, " +
-                    "4 of them guesses, Slept 7 h 30 on average"
+                    "4 of them guesses, sleep 5 fine, 2 meh, 7 of them guesses, Slept 7 h 30 on average"
             )
         )
         // Of the running week only the days so far count.
         compose.waitFor(
-            hasContentDescription("Week of 21 – 27 Dec, overall 1 fine, gut 1 fine, Slept 6 h 00 on average")
+            hasContentDescription(
+                "Week of 21 – 27 Dec, overall 1 fine, gut 1 fine, sleep 1 meh, 1 of them a guess, " +
+                    "Slept 6 h 00 on average"
+            )
         )
         compose.waitFor(
             hasContentDescription("Week of 30 Nov – 6 Dec", substring = true) and

@@ -86,14 +86,13 @@ anything that is not as described.
 - [x] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [x] The six-month zoom
 - [x] Search, and a page for any food, tag or symptom
-- [ ] The sleep level from the watch, against his usual. Until then it comes only from taps and words
+- [x] The sleep level from the watch, against the usual night. The numbers are a first guess, not yet tuned: 45 minutes
+      under the median of the last 28 nights is meh, 90 is bad. Shipping them before trying them on his nights was Claude's
+      choice, not Ahmed's. Levels are built anew from the record, so new numbers reach every old day too
 
-It can start before milestone 3's phone check is done: the day build is tested on made-up weeks. The rules for sleep are
-settled only once real nights have come in.
-
-*Check on real use:* tune the rules against days tapped by hand. Words on sleep written late in the evening, such as
-"can't fall asleep" at 23:40, count for the day that is ending, and only after midnight for the coming morning: is that
-ever wrong?
+*Check on real use:* tune the rules against days tapped by hand, and the sleep numbers (in `core`, `DayBuild.kt`)
+against a picture of Overview's month. Words on sleep written late in the evening, such as "can't fall asleep" at 23:40,
+count for the day that is ending, and only after midnight for the coming morning: is that ever wrong?
 
 **For Ahmed**
 
