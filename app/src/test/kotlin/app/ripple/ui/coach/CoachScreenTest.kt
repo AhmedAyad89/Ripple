@@ -9,11 +9,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
 import app.ripple.claude.Said
 import app.ripple.claude.ToolCall
 import app.ripple.core.EntryKind
 import app.ripple.data.Message
+import app.ripple.data.Pinned
 import app.ripple.ui.TestApp
 import app.ripple.ui.draw
 import app.ripple.ui.entry.Unread
@@ -104,6 +106,99 @@ class CoachScreenTest {
         compose.waitFor("had a coffee at noon")
         compose.onNodeWithContentDescription("Close").performClick()
         compose.waitFor("Done, it's in today's list.")
+    }
+
+    @Test
+    fun `a note can be read, changed, brought back and talked about`() = runBlocking {
+        app.clock.now -= Duration.ofDays(3)
+        val onions = app.notes.start("Onions", "## How it looks now\nToo early to say.", Message.By.Coach)!!
+        app.clock.now += Duration.ofDays(3)
+        app.messages.say("Onions were fine again")
+        val body = "## How it looks now\nGoing without trouble so far: gut was bad on **1 of 13** days with a level " +
+            "(2 unknown), against 2 of 13 before.\n\n## What this rests on\nThe diary alone.\n\n" +
+            "## Day by day\n- 2026-12-21: A burger eaten out, and a fine day after it."
+        app.claude.says { use ->
+            use(ToolCall("read_note", mapOf("title" to "Onions")))
+            use(ToolCall("write_note", mapOf("title" to "Onions", "body" to body)))
+            ClaudeReply.Ok(Said("Good to hear."), "model")
+        }
+        app.coach.answer()
+        app.notes.write(Pinned.AboutMe.id, "Magnesium at night. No allergies.", was = "", Message.By.User)
+        openCoach()
+        compose.waitFor("In the notebook · Onions")
+        compose.onNodeWithText("Notebook").performClick()
+        compose.waitFor("edited by you")
+        compose.draw("notebook-light")
+
+        compose.onNodeWithText("Onions").performClick()
+        compose.waitFor("Written by the coach · Today")
+        compose.draw("note-light")
+        compose.onNodeWithText("History").performClick()
+        compose.waitFor("Now")
+        compose.onNodeWithText("Written by the coach · Friday", substring = true).performClick()
+        compose.waitFor("Bring this back")
+        compose.draw("note-history-light")
+        compose.onNodeWithText("Bring this back").performClick()
+        compose.waitFor("Written by you · Today")
+
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(" Or is it?")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitFor("Too early to say. Or is it?")
+        assertEquals(4, app.notes.history(onions).first().size)
+
+        compose.onNodeWithText("Talk about this note").performClick()
+        compose.waitFor("Good to hear.")
+        assertEquals("About your note “Onions”: ", app.coachModel.text.text.toString())
+    }
+
+    @Test
+    fun `an edit is not lost, nor what the coach wrote meanwhile`() = runBlocking {
+        openCoach()
+        compose.onNodeWithText("Notebook").performClick()
+        compose.waitFor("About me")
+        compose.onNodeWithText("About me").performClick()
+        compose.waitFor("Edit")
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Vitamin D")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitFor("Discard what you wrote?")
+        compose.onNodeWithText("Keep writing").performClick()
+
+        app.notes.write(Pinned.AboutMe.id, "Hives from hazelnuts.", was = "", Message.By.Coach)
+        compose.waitFor("Hives from hazelnuts.")
+        compose.draw("note-changed-light")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitFor("Written by you · Today")
+        assertEquals(
+            listOf("Vitamin D", "Hives from hazelnuts."),
+            app.notes.history(Pinned.AboutMe.id).first().map { it.body }
+        )
+
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(" at noon")
+        Espresso.pressBack()
+        compose.waitFor("Discard what you wrote?")
+        compose.onNodeWithText("Discard").performClick()
+        compose.waitFor("Vitamin D")
+        assertEquals(2, app.notes.history(Pinned.AboutMe.id).first().size)
+    }
+
+    @Test
+    fun `an empty notebook has its two pinned notes`() = runBlocking {
+        openCoach(dark = true)
+        compose.onNodeWithText("Notebook").performClick()
+        compose.waitFor("How I count and judge")
+        compose.draw("notebook-empty-dark")
+        compose.onNodeWithText("About me").performClick()
+        compose.waitFor("Edit")
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Vitamin D in the morning")
+        app.refuseWrites()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Vitamin D in the morning").assertExists()
+        Unit
     }
 
     @Test

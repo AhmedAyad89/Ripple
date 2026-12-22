@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
                     today = hiltViewModel(),
                     overview = hiltViewModel(),
                     coach = hiltViewModel(),
+                    notebook = hiltViewModel(),
                     lookUp = hiltViewModel(),
                     entry = hiltViewModel(),
                     settings = hiltViewModel()

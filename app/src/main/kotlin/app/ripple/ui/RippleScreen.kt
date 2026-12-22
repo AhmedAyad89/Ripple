@@ -28,8 +28,11 @@ import androidx.compose.ui.res.stringResource
 import app.ripple.R
 import app.ripple.core.EntryId
 import app.ripple.core.Topic
+import app.ripple.data.Note
 import app.ripple.ui.coach.CoachScreen
 import app.ripple.ui.coach.CoachViewModel
+import app.ripple.ui.coach.NoteScreen
+import app.ripple.ui.coach.NotebookViewModel
 import app.ripple.ui.entry.EntryScreen
 import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.lookup.LookUpScreen
@@ -54,6 +57,7 @@ fun RippleScreen(
     today: TodayViewModel,
     overview: OverviewViewModel,
     coach: CoachViewModel,
+    notebook: NotebookViewModel,
     lookUp: LookUpViewModel,
     entry: EntryViewModel,
     settings: SettingsViewModel
@@ -100,12 +104,27 @@ fun RippleScreen(
                             onLookUp = { pages.open(Page.LookUp) }
                         )
 
-                        Tab.Coach -> CoachScreen(coach, onOpen)
+                        Tab.Coach -> CoachScreen(
+                            coach,
+                            notebook,
+                            onOpen,
+                            onOpenNote = { pages.open(Page.Note(it.value)) }
+                        )
                     }
 
                     Page.Settings -> SettingsScreen(settings, onBack = { close(page) })
 
                     is Page.Entry -> EntryScreen(entry, EntryId(page.id), onBack = { close(page) })
+
+                    is Page.Note -> NoteScreen(
+                        notebook,
+                        Note.Id(page.id),
+                        onTalk = {
+                            close(page)
+                            coach.startWith(it)
+                        },
+                        onBack = { close(page) }
+                    )
 
                     Page.LookUp -> LookUpScreen(
                         lookUp,

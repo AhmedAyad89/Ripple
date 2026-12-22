@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.insert
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,6 +55,21 @@ class CoachViewModel @Inject constructor(
     /** What is being written. Kept outside this process too, since speaking opens another app, which can end it. */
     val text = TextFieldState(saved[TEXT] ?: "")
 
+    /** Shows the notebook in place of the conversation. */
+    var showsNotebook by mutableStateOf(saved[NOTEBOOK] ?: false)
+        private set
+
+    fun show(notebook: Boolean) {
+        showsNotebook = notebook
+        saved[NOTEBOOK] = notebook
+    }
+
+    /** Goes to the conversation with a [start] to write on from, unless something is written there already. */
+    fun startWith(start: String) {
+        show(notebook = false)
+        if (text.text.isBlank()) text.setTextAndPlaceCursorAtEnd("$start ")
+    }
+
     init {
         viewModelScope.launch { snapshotFlow { text.text.toString() }.collect { saved[TEXT] = it } }
     }
@@ -90,6 +106,7 @@ class CoachViewModel @Inject constructor(
 
     private companion object {
         const val TEXT = "to-coach"
+        const val NOTEBOOK = "notebook"
         val whileShown = SharingStarted.WhileSubscribed(5_000)
     }
 }

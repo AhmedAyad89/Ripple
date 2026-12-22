@@ -27,6 +27,9 @@ sealed interface Page {
     data object LookUp : Page
 
     @Serializable
+    data class Note(val id: Long) : Page
+
+    @Serializable
     data class About(val kind: Topic.Kind, val name: String) : Page
 }
 

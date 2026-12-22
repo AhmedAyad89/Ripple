@@ -43,6 +43,7 @@ import app.ripple.R
 import app.ripple.core.EntryId
 import app.ripple.core.RippleDay
 import app.ripple.data.Message
+import app.ripple.data.Note
 import app.ripple.data.Work
 import app.ripple.ui.SayOnce
 import app.ripple.ui.ScreenTitle
@@ -51,24 +52,49 @@ import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.Markdown
 import app.ripple.ui.parts.QuietButton
 import app.ripple.ui.parts.RippleCard
+import app.ripple.ui.parts.SegmentedControl
 import app.ripple.ui.parts.WordsField
 import app.ripple.ui.parts.addWords
 import app.ripple.ui.rememberSpeech
 import app.ripple.ui.spoken
 
 @Composable
-fun CoachScreen(model: CoachViewModel, onOpen: (EntryId) -> Unit) {
+fun CoachScreen(
+    model: CoachViewModel,
+    notebook: NotebookViewModel,
+    onOpen: (EntryId) -> Unit,
+    onOpenNote: (Note.Id) -> Unit
+) {
     val messages by model.all.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
     SayOnce(model.problem, model::problemShown)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
         ScreenTitle(stringResource(R.string.tab_coach))
+        SegmentedControl(
+            options = listOf(false, true),
+            selected = model.showsNotebook,
+            onSelect = model::show,
+            label = { stringResource(if (it) R.string.notebook else R.string.conversation) }
+        )
+        if (model.showsNotebook) {
+            NotebookList(notebook, model.today(), onOpenNote)
+            return@Column
+        }
         val all = messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 all == null -> Unit
+
                 all.isEmpty() -> NothingSaid(onPick = model.text::setTextAndPlaceCursorAtEnd)
-                else -> Conversation(all, stringResource(progress), model.today(), onOpen, onRetry = model::retry)
+
+                else -> Conversation(
+                    all,
+                    stringResource(progress),
+                    model.today(),
+                    onOpen,
+                    onOpenNote,
+                    onRetry = model::retry
+                )
             }
         }
         SayField(model.text, model::send)
@@ -81,6 +107,7 @@ private fun Conversation(
     progress: String,
     today: RippleDay,
     onOpen: (EntryId) -> Unit,
+    onOpenNote: (Note.Id) -> Unit,
     onRetry: (Message) -> Unit
 ) {
     val list = rememberLazyListState()
@@ -108,7 +135,7 @@ private fun Conversation(
                 if (index == 0 || RippleDay.of(messages[index - 1].at) != day) DayMark(day.spoken(today))
                 when (message.by) {
                     Message.By.User -> FromUser(message.text)
-                    Message.By.Coach -> FromCoach(message, onOpen)
+                    Message.By.Coach -> FromCoach(message, onOpen, onOpenNote)
                 }
                 if (message.state == Message.State.Failed) Failed(onRetry = { onRetry(message) })
             }
@@ -145,11 +172,18 @@ private fun FromUser(text: String) {
 private val UserShape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
 
 @Composable
-private fun FromCoach(message: Message, onOpen: (EntryId) -> Unit) {
+private fun FromCoach(message: Message, onOpen: (EntryId) -> Unit, onOpenNote: (Note.Id) -> Unit) {
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Markdown(message.text, style = MaterialTheme.typography.titleMedium)
         message.work.entries.forEach {
             ActionChip(stringResource(R.string.coach_logged), onClick = { onOpen(it) }, icon = R.drawable.ic_check)
+        }
+        message.work.notes.forEach {
+            ActionChip(
+                stringResource(R.string.coach_note, it.title),
+                onClick = { onOpenNote(Note.Id(it.id)) },
+                icon = R.drawable.ic_note
+            )
         }
         with(message.work) {
             if (looks.isNotEmpty() || searches.isNotEmpty() || sources.isNotEmpty()) WhatItRestsOn(this)

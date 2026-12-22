@@ -16,18 +16,20 @@ import java.time.DateTimeException
 import java.time.LocalDate
 
 /**
- * What the coach can do while it answers. It looks at a copy of the record, and the one thing it can add is an entry in
- * the user's own words, found in what they [said].
+ * What the coach can do while it answers. It looks at a copy of the record, and the one thing it can add there is an
+ * entry in the user's own words, found in what they [said]. The [notes] are its own.
  */
 internal class Tools(
     private val record: Record,
     private val copy: RecordCopy,
     private val entries: Entries,
-    private val said: List<Message>
+    private val said: List<Message>,
+    private val notes: NoteTools
 ) {
     /** What was done so far. */
-    var work = Work()
-        private set
+    val work: Work get() = done.copy(notes = notes.written)
+
+    private var done = Work()
 
     val all: List<Tool> = listOf(
         Tool(
@@ -53,13 +55,13 @@ internal class Tools(
                 "Only for something that happened to them (food, a symptom, sleep, how they felt), and only when " +
                 "they ask for it or say yes to it. The app reads the time and the foods from the words afterwards.",
             mapOf(
-                "words" to
-                    text(
-                        "The user's own words, copied exactly from one message. A part of it is fine if it means the same on its own: \"not\" and \"no\" belong to it."
-                    )
+                "words" to text(
+                    "The user's own words, copied exactly from one message. A part of it is fine if it means the " +
+                        "same on its own: \"not\" and \"no\" belong to it."
+                )
             )
         )
-    )
+    ) + notes.all
 
     /** The table of glucose is only named when it is there. */
     private fun tables() = RecordCopy.tablesFor(record).joinToString("\n\n") { "$it;" }
@@ -68,7 +70,7 @@ internal class Tools(
         "get_days" -> days(call.text("first"), call.text("last"))
         "run_query" -> query(call.text("sql"))
         "log_entry" -> log(call.text("words"))
-        else -> problem("There is no tool called ${call.name}.")
+        else -> notes.use(call) ?: problem("There is no tool called ${call.name}.")
     }
 
     private fun days(first: String, last: String): ToolResult {
@@ -78,7 +80,7 @@ internal class Tools(
             return problem("Write the days as 2026-12-21.")
         }
         val wanted = record.days.filter { it in from..to }
-        work = work.copy(looks = work.looks + Work.Look(first = first, last = last, rows = wanted.size))
+        done = done.copy(looks = done.looks + Work.Look(first = first, last = last, rows = wanted.size))
         return when {
             from > to -> problem("The first day is after the last.")
 
@@ -94,7 +96,7 @@ internal class Tools(
     private suspend fun query(sql: String): ToolResult {
         val result = copy.query(sql)
         val rows = result.rows.size.takeIf { result.problem == null }
-        work = work.copy(looks = work.looks + Work.Look(query = sql.trim(), rows = rows))
+        done = done.copy(looks = done.looks + Work.Look(query = sql.trim(), rows = rows))
         return result.problem?.let(::problem) ?: ToolResult(result.asTable())
     }
 
@@ -107,7 +109,7 @@ internal class Tools(
         // After trouble with the connection an answer starts over. What was saved before that is not saved again.
         val before = record.entries.find { it.kind == kind && it.createdAt >= message.at.toInstant() }?.id
         val id = before ?: saved.getOrPut(kind) { entries.save(kind, message.at) }
-        work = work.copy(logged = (work.logged + id.value).distinct())
+        done = done.copy(logged = (done.logged + id.value).distinct())
         return ToolResult("Saved. The app reads it now, so it isn't in your copy of the record yet.")
     }
 
@@ -122,12 +124,6 @@ internal class Tools(
 
     private companion object {
         const val MOST_DAYS = 31
-
-        fun text(description: String) = mapOf("type" to "string", "description" to description)
-
-        fun ToolCall.text(name: String) = input[name]?.toString().orEmpty()
-
-        fun problem(text: String) = ToolResult(text, isError = true)
 
         fun String.oneLine() = replace(SPACE, " ")
 
@@ -151,3 +147,9 @@ internal class Tools(
         const val REST_LEFT_OUT = "(The rest is left out. Ask for less at a time.)"
     }
 }
+
+internal fun text(description: String) = mapOf("type" to "string", "description" to description)
+
+internal fun ToolCall.text(name: String) = input[name]?.toString().orEmpty()
+
+internal fun problem(text: String) = ToolResult(text, isError = true)

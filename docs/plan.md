@@ -102,7 +102,7 @@ week or two.
 - [x] `log_entry`, which passes on Ahmed's own words as a new entry
 - [x] The setting that keeps glucose from the coach
 - [x] A test that throws hostile queries at `run_query`: none may write
-- [ ] The notebook: notes with history, and the two pinned ones
+- [x] The notebook: notes with history, and the two pinned ones
 - [ ] Trials, and their spans on Overview
 - [x] The levels of the days when the app was closed: they are built anew whenever the coach is given the record
 - [ ] The daily look, the weekly review and the one weekly notification
@@ -122,7 +122,9 @@ About 10 minutes, in the Coach tab, with your own record.
    already know the answer to. Tap "What this rests on" under an answer: do the numbers fit what Overview shows?
 2. **Leave the app** right after sending, and come back after a minute. Is the answer there?
 3. **Tell it something you ate** and ask it to log that. Is it in Today, in your words?
-4. How long did an answer take, and what does Settings say Claude has cost? Each message was guessed at 10 to 20 cents.
+4. **Tell it something about yourself**, such as what you take every morning. Is it in the Notebook, under "About me", and
+   does it read right? Change a word there yourself, and look at the note's history.
+5. How long did an answer take, and what does Settings say Claude has cost? Each message was guessed at 10 to 20 cents.
 
 ## Not in these milestones
 
