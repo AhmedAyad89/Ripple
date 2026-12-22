@@ -52,8 +52,8 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 
 **Done when** the last weeks can be seen on one screen: meals, symptoms, sleep, workouts and, if on, glucose.
 
-- [ ] First, a `day` column on `entry_now`, in the first database migration, tested against `RippleDay`
-- [ ] A few made-up entries to re-run by hand, before the first change to the reading prompt
+- [x] First, a `day` column on `entry_now`, in the first database migration, tested against `RippleDay`
+- [x] A few made-up entries to re-run by hand, before the first change to the reading prompt (`ReadingExamples`)
 - [ ] Garmin sleep and workouts through Health Connect
 - [ ] Overview by day, week and month
 - [ ] Juggluco glucose, behind its switch

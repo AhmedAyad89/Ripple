@@ -69,6 +69,21 @@ class EntriesTest {
         assertEquals(setOf("first", "in Auckland", "in Honolulu"), texts.toSet())
     }
 
+    @Test
+    fun `the day in SQL is the day in code`() = runBlocking {
+        val offsets = listOf("-10:00", "-03:30", "Z", "+01:00", "+05:45", "+14:00")
+        val times = listOf("00:00:00", "01:59:59.999", "02:00:00", "12:00:00", "23:59:59")
+        // Two ends of a year, a leap day and the night the clocks change.
+        val dates = listOf("2026-12-31", "2027-01-01", "2028-02-29", "2028-03-01", "2026-10-25")
+        for (date in dates) {
+            for (time in times) for (offset in offsets) save("$date $time $offset", "${date}T$time$offset")
+        }
+
+        val rows = database.entryDao().between("2000-01-01", "2100-01-01").first()
+        assertEquals(dates.size * times.size * offsets.size, rows.size)
+        rows.forEach { assertEquals(it.entry.text, it.toEntry().day.toString(), it.entry.day) }
+    }
+
     /** Saved rows hold these words for good. If this fails, migrate the old rows or undo the rename. */
     @Test
     fun `the stored words stay the same, and are read back`() = runBlocking {
@@ -83,7 +98,7 @@ class EntriesTest {
         )
         words.keys.forEach { entries.save(it, time) }
 
-        val rows = database.entryDao().between(0, Long.MAX_VALUE).first().map { it.entry }.sortedBy { it.id }
+        val rows = database.entryDao().between("2026-12-21", "2026-12-21").first().map { it.entry }.sortedBy { it.id }
         assertEquals(words.values.toList(), rows.map { listOf(it.kind, it.status, it.tapAxis, it.tapLevel) })
 
         readings.fail(entries.on(day("2026-12-21")).first().first { it.kind is EntryKind.Free })

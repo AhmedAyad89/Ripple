@@ -19,7 +19,6 @@ import app.ripple.core.Symptom
 import java.time.Clock
 import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -48,9 +47,7 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
 
     /** A day has at most one live tap for each axis, so a new one replaces it, and clearing it leaves none. */
     suspend fun clearDayTap(axis: Axis, day: RippleDay) {
-        dao.dayTaps(axis.stored)
-            .filter { RippleDay.of(timeOf(it.occurredAt, it.utcOffset)) == day }
-            .forEach { dao.delete(it.id, clock.millis()) }
+        dao.dayTaps(axis.stored, day.stored).forEach { dao.delete(it, clock.millis()) }
     }
 
     /** Adds a correction to the record. Words are read by the AI in the background; the rest is in effect at once. */
@@ -90,14 +87,8 @@ class Entries(private val database: RippleDatabase, private val clock: Clock, pr
     fun watch(id: EntryId): Flow<Entry?> = dao.watch(id.value).map { it?.toEntry() }
 
     /** The day's entries, newest first, again whenever they change. */
-    fun on(day: RippleDay): Flow<List<Entry>> {
-        // Which day an entry belongs to depends on its own offset, so ask for every moment that is this
-        // calendar date or the next one somewhere, and let RippleDay decide.
-        val from = day.date.atStartOfDay().toInstant(ZoneOffset.MAX)
-        val until = day.date.plusDays(2).atStartOfDay().toInstant(ZoneOffset.MIN)
-        return dao.between(from.toEpochMilli(), until.toEpochMilli())
-            .map { rows -> rows.map { it.toEntry() }.filter { it.day == day } }
-    }
+    fun on(day: RippleDay): Flow<List<Entry>> =
+        dao.between(day.stored, day.stored).map { rows -> rows.map { it.toEntry() } }
 
     /** The form logged most often lately, or null before the first. */
     suspend fun usualBristolForm(): BristolForm? = dao.lastBristolForms(count = 20)

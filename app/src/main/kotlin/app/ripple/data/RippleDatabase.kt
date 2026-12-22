@@ -1,6 +1,7 @@
 package app.ripple.data
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -15,7 +16,9 @@ import java.io.File
         AiCallRow::class
     ],
     views = [EntryNow::class],
-    version = RippleDatabase.VERSION
+    version = RippleDatabase.VERSION,
+    // Room works these out from the schema files, and makes the views again each time.
+    autoMigrations = [AutoMigration(from = 1, to = 2)]
 )
 abstract class RippleDatabase : RoomDatabase() {
     internal abstract fun entryDao(): EntryDao
@@ -25,7 +28,7 @@ abstract class RippleDatabase : RoomDatabase() {
     internal abstract fun aiCallDao(): AiCallDao
 
     companion object {
-        internal const val VERSION = 1
+        internal const val VERSION = 2
 
         /** Where the app keeps its database. */
         fun file(context: Context): File = context.getDatabasePath("ripple.db")

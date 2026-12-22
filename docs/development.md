@@ -13,6 +13,10 @@ Roborazzi pictures in `app/build/outputs/roborazzi` instead. What only a phone c
 Test mostly end to end, through the real database with a recorded Claude reply. The day build is pure logic, so it
 gets unit tests and example weeks with known answers. Screen pictures are for looking at and never fail a build.
 
+Before and after a change to the reading prompt, have Claude read a few made-up entries and compare what it says. This
+costs a few cents, and writes `app/build/reading-examples.md`:
+`RIPPLE_CLAUDE_KEY=… ./gradlew :app:testDebugUnitTest --rerun --tests '*ReadingExamples'`
+
 ## Code
 
 The parts, which may use which, and where a new file goes are in [architecture.md](architecture.md).
@@ -35,9 +39,10 @@ a screen. Build screens from the shared parts in `ui/parts` first; `PartsTest` d
 
 ## The database
 
-Room writes the schema of the current version to `app/schemas`; commit it. Version 1 is in use on a real phone, so it
-never changes again. To change a table, raise the version and add a migration with a test that starts from the old
-schema file.
+Room writes the schema of the current version to `app/schemas`; commit it. A version that has been merged is on a real
+phone, so it never changes again. To change a table or a view, raise the version and add an `AutoMigration` to
+`RippleDatabase`. Room works it out from the two schema files; only what it can't, such as filling a new column from
+others, needs code. `MigrationTest` opens a made-up version 1 record, so extend it to check what the change should do.
 
 ## Pull requests
 
