@@ -10,7 +10,8 @@ design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
 - **Never lose an entry.** It is saved before anything touches the network. Every schema change
   has a tested migration; never use a destructive one.
 - **A day runs from 02:00 to 02:00**, by the entry's time in effect and its offset: use `RippleDay`, never a bare date.
-  A night belongs to the morning it ends on. A day with nothing logged is a gap, never a fine day.
+  A night belongs to the morning it ends on. A day with nothing logged is a gap, never a fine day;
+  only its sleep can still have a level, from the night the watch recorded.
 - **The user's hand beats a guess**, also one made later from newer words, and the two look different: solid is the
   user's, dashed is the app's.
 - **AI reads an entry when it is saved or corrected in words, and tags a food added by tap; code builds the days.**

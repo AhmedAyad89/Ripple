@@ -93,6 +93,8 @@ anything that is not as described.
 *Check on real use:* tune the rules against days tapped by hand, and the sleep numbers (in `core`, `DayBuild.kt`)
 against a picture of Overview's month. Words on sleep written late in the evening, such as "can't fall asleep" at 23:40,
 count for the day that is ending, and only after midnight for the coming morning: is that ever wrong?
+Does Garmin ever hand over a night in pieces? One that ends between midnight and 02:00 counts for the day before, so the
+morning after would wrongly look short.
 
 **For Ahmed**
 

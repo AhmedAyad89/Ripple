@@ -136,7 +136,9 @@ class DayBuildTest {
         }
         health.keep((1L..7L).map { night(it, hours = 8) })
         keepUp()
-        health.keep(listOf(night(0, hours = 7)))
+        // Another app has the same night, which counts once.
+        val short = night(0, hours = 7)
+        health.keep(listOf(short, short.copy(externalId = "copy", app = "com.example.sleep")))
         expect(today to mapOf(Axis.Sleep to guess(Level.Meh)))
 
         // The watch app corrects it.

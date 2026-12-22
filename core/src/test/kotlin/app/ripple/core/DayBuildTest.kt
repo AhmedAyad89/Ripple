@@ -166,6 +166,9 @@ class DayBuildTest {
                 3 * (day.date.toEpochDay() - monday.date.toEpochDay()).toInt()
         }
         assertEquals(sleepOf(changed).values.toList(), sleepOf(withGaps).values.toList())
+        // Of the last 28, half are nine hours and half are seven, so it is eight. One night more or less would tip it.
+        val tipping = nights(*LongArray(15) { 540 }, *LongArray(14) { 420 }, 435)
+        assertEquals(Meh, sleepOf(tipping).getValue(monday + 29))
         // Of an even number, the middle between both: 450, so 400 is 50 short.
         val even = nights(420, 420, 420, 420, 480, 480, 480, 480, 400)
         assertEquals(Meh, sleepOf(even).getValue(monday + 8))
