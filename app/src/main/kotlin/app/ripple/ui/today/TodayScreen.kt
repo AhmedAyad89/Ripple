@@ -1,5 +1,6 @@
 package app.ripple.ui.today
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,12 +11,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -39,6 +42,11 @@ fun TodayScreen(model: TodayViewModel, onOpenSettings: () -> Unit) {
         model.refresh()
         onPauseOrDispose {}
     }
+    val context = LocalContext.current
+    LaunchedEffect(model.problem) {
+        model.problem?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        model.problemShown()
+    }
     val day by model.day.collectAsStateWithLifecycle()
     val entries by model.list.collectAsStateWithLifecycle(null)
     val levels by model.levels.collectAsStateWithLifecycle(emptyMap())
@@ -59,7 +67,7 @@ fun TodayScreen(model: TodayViewModel, onOpenSettings: () -> Unit) {
         }
     ) {
         Composer(model, onBowelMovement = { addingBowelMovement = true })
-        HowWasToday(levels, onTap = { axis, level -> model.tapLevel(axis, level, chosen = levels[axis]) })
+        HowWasToday(levels, onTap = { axis, level -> model.tapLevel(axis, level) })
         entries?.let {
             if (it.isEmpty()) NothingYet() else EntryList(it, unread, onRetry = model::retry)
         }

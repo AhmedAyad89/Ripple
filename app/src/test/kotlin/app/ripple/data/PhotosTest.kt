@@ -30,7 +30,7 @@ class PhotosTest {
             setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
             setLatLong(12.5, 34.5)
         }
-        val kept = photos.file(photos.add(taken.inputStream())!!)
+        val kept = photos.file(photos.add { taken.inputStream() }!!)
 
         val bitmap = BitmapFactory.decodeFile(kept.path)
         assertEquals(784 to 1568, bitmap.width to bitmap.height)
@@ -48,11 +48,13 @@ class PhotosTest {
 
     @Test
     fun `a small photo keeps its size, and what is no photo is not kept`() = runBlocking {
-        val kept = photos.file(photos.add(photo(300, 200) {}.inputStream())!!)
+        val kept = photos.file(photos.add { photo(300, 200) {}.inputStream() }!!)
         val bitmap = BitmapFactory.decodeFile(kept.path)
         assertEquals(300 to 200, bitmap.width to bitmap.height)
 
-        assertNull(photos.add("not a photo".byteInputStream()))
+        assertNull(photos.add { "not a photo".byteInputStream() })
+        assertNull(photos.add { null })
+        assertNull(photos.add { throw SecurityException("The other app changed its mind") })
     }
 
     private fun photo(width: Int, height: Int, exif: ExifInterface.() -> Unit): File {

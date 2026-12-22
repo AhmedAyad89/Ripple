@@ -23,14 +23,20 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 
 /**
- * Asks at what time of the day something happened, starting from [time]. It can't be in the future: a time that has
- * not come yet is taken to be yesterday's, and the dialog says so. Another day is told in words.
+ * Asks at what time something happened, starting from [start], on the day of [around]. It can't be in the future: a time
+ * that has yet to come is taken to be the day before's, and the dialog says so. Another day is told in words.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimeDialog(time: OffsetDateTime, now: OffsetDateTime, onPick: (OffsetDateTime) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
-    val picked = RippleDay.timeNear(time, LocalTime.of(state.hour, state.minute), now.toInstant())
+fun TimeDialog(
+    start: OffsetDateTime,
+    around: OffsetDateTime,
+    now: OffsetDateTime,
+    onPick: (OffsetDateTime) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val state = rememberTimePickerState(start.hour, start.minute, is24Hour = true)
+    val picked = RippleDay.timeNear(around, LocalTime.of(state.hour, state.minute), now.toInstant())
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { QuietButton(stringResource(R.string.set_time), onClick = { onPick(picked) }) },

@@ -67,11 +67,10 @@ fun BowelSheet(model: TodayViewModel, onDismiss: () -> Unit) {
         PrimaryButton(
             stringResource(R.string.save),
             onClick = {
-                form?.let { model.saveBowelMovement(BristolForm(it), urgent, time) }
-                onDismiss()
+                form?.let { model.saveBowelMovement(BristolForm(it), urgent, time, onSaved = onDismiss) }
             },
             Modifier.fillMaxWidth(),
-            enabled = form != null
+            enabled = form != null && !model.isBusy
         )
     }
 }

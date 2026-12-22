@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,14 +19,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import app.ripple.R
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.InputStream
+
+/** A photo that is still elsewhere. Once a copy is kept, [onKept] may clear it away. */
+class PhotoSource(val open: () -> InputStream?, val onKept: () -> Unit = {})
 
 /** The ways in besides typing. Each opens another app, which hands back what it got. */
 class Capture(val takePhoto: () -> Unit, val pickPhotos: () -> Unit, val speak: () -> Unit)
 
 @Composable
-fun rememberCapture(onPhotos: (List<() -> InputStream?>) -> Unit, onWords: (String) -> Unit): Capture {
+fun rememberCapture(onPhotos: (List<PhotoSource>) -> Unit, onWords: (String) -> Unit): Capture {
     val context = LocalContext.current
     // Kept through the camera app, which may push this one out of memory.
     var taking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -35,12 +36,11 @@ fun rememberCapture(onPhotos: (List<() -> InputStream?>) -> Unit, onWords: (Stri
         val file = taking?.let { cameraFile(context, it) }
         taking = null
         if (taken && file != null) {
-            // Deleted from the cache as soon as it is open; the copy that is kept is made from the stream.
-            onPhotos(listOf({ file.takeIf { it.exists() }?.inputStream()?.also { file.delete() } }))
+            onPhotos(listOf(PhotoSource(file::inputStream, onKept = { file.delete() })))
         }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) {
-        onPhotos(it.map { uri -> { open(context, uri) } })
+        onPhotos(it.map { uri -> PhotoSource({ context.contentResolver.openInputStream(uri) }) })
     }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -78,12 +78,6 @@ fun rememberCapture(onPhotos: (List<() -> InputStream?>) -> Unit, onWords: (Stri
 private const val MAX_PHOTOS = 5
 
 private fun cameraFile(context: Context, name: String) = File(File(context.cacheDir, "camera"), name)
-
-private fun open(context: Context, uri: Uri): InputStream? = try {
-    context.contentResolver.openInputStream(uri)
-} catch (_: FileNotFoundException) {
-    null
-}
 
 /** Runs [launch], or says [problem] when the phone has no app for it. */
 private fun Context.orSay(@StringRes problem: Int, launch: () -> Unit) {

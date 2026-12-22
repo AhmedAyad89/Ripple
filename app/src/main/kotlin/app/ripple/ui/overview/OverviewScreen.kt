@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.ui.Screen
@@ -23,6 +24,10 @@ import app.ripple.ui.spoken
 
 @Composable
 fun OverviewScreen(model: OverviewViewModel) {
+    LifecycleResumeEffect(model) {
+        model.refresh()
+        onPauseOrDispose {}
+    }
     val day by model.day.collectAsStateWithLifecycle()
     val entries by model.list.collectAsStateWithLifecycle()
     val unread by model.unread.collectAsStateWithLifecycle()

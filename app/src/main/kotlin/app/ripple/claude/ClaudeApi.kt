@@ -36,7 +36,10 @@ class ClaudeApi(private val keys: ApiKeys, private val calls: AiCalls, private v
 
     override suspend fun ask(request: ClaudeRequest): ClaudeReply = online { client, key ->
         // With a refused key every entry would look faulty. It is asked about again, for free, in case that has changed.
-        if (keys.state.value == KeyState.Refused && !accepts(client, key)) return@online ClaudeReply.KeyTrouble
+        if (keys.state.value == KeyState.Refused) {
+            if (!accepts(client, key)) return@online ClaudeReply.KeyTrouble
+            keys.report(key, KeyState.Working)
+        }
         val message = client.beta().messages().create(request.toParams())
         keys.report(key, KeyState.Working)
         // The money is spent, so this is written down even if the job has just been stopped.

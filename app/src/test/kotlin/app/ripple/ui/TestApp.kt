@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.SavedStateHandle
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -66,6 +68,11 @@ class TestApp {
     }
 
     suspend fun logged(day: RippleDay = RippleDay.of(now)): List<Entry> = entries.on(day).first()
+
+    /** As when the phone is full. */
+    suspend fun refuseWrites() = database.useWriterConnection {
+        it.executeSQL("CREATE TRIGGER full BEFORE INSERT ON entry BEGIN SELECT RAISE(ABORT, 'full'); END")
+    }
 
     fun close() = database.close()
 }

@@ -1,5 +1,6 @@
 package app.ripple.ui.today
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -11,6 +12,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ripple.R
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.Entry
@@ -21,25 +23,23 @@ import app.ripple.core.RippleDay
 import app.ripple.data.Entries
 import app.ripple.data.Photos
 import app.ripple.ui.entry.Unread
+import app.ripple.ui.finish
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
-import java.io.InputStream
 import java.time.Clock
 import java.time.OffsetDateTime
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @HiltViewModel
 class TodayViewModel @Inject constructor(
@@ -82,10 +82,18 @@ class TodayViewModel @Inject constructor(
 
     /** Photos that are still being copied, or an entry that is still being saved. */
     private var busy by mutableIntStateOf(0)
+    val isBusy get() = busy > 0
 
-    val canSave get() = busy == 0 && (text.text.isNotBlank() || photoNames.isNotEmpty())
+    private var saving = false
 
-    val isEmpty get() = busy == 0 && text.text.isEmpty() && photoNames.isEmpty() && time == null
+    /** What went wrong just now, to be said once. */
+    @get:StringRes
+    var problem by mutableStateOf<Int?>(null)
+        private set
+
+    val canSave get() = !isBusy && (text.text.isNotBlank() || photoNames.isNotEmpty())
+
+    val isEmpty get() = !isBusy && text.text.isEmpty() && photoNames.isEmpty() && time == null
 
     fun now(): OffsetDateTime = OffsetDateTime.now(clock)
 
@@ -105,32 +113,46 @@ class TodayViewModel @Inject constructor(
         saved[TIME] = time?.toString()
     }
 
-    fun addPhotos(sources: List<() -> InputStream?>) = whileBusy {
-        for (open in sources) {
-            val name = withContext(Dispatchers.IO) { open() }?.let { photos.add(it) } ?: continue
-            setPhotos(photoNames + name)
+    fun addPhotos(sources: List<PhotoSource>) = whileBusy {
+        for (source in sources) {
+            val name = photos.add(source.open)
+            if (name == null) {
+                problem = R.string.photo_not_added
+            } else {
+                setPhotos(photoNames + name)
+                source.onKept()
+            }
         }
     }
 
     fun removePhoto(name: String) {
+        // While the entry is being saved its photos are no longer the draft's to delete.
+        if (saving) return
         setPhotos(photoNames - name)
         photos.delete(name)
     }
 
     fun photo(name: String): File = photos.file(name)
 
+    /** Saves the draft and clears it. What was added while it was being saved stays, for a next one. */
     fun save() {
         if (!canSave) return
-        whileBusy {
-            entries.save(
-                EntryKind.Free(text.text.trim().toString(), photoNames),
-                time ?: now(),
-                timeTapped =
-                    time != null
-            )
-            text.clearText()
-            setPhotos(emptyList())
-            pickTime(null)
+        val words = text.text.toString()
+        val names = photoNames
+        val at = time
+        saving = true
+        whileBusy(onEnd = { saving = false }) {
+            entries.save(EntryKind.Free(words.trim(), names), at ?: now(), timeTapped = at != null)
+            val more = text.text.toString()
+            if (more ==
+                words
+            ) {
+                text.clearText()
+            } else {
+                text.setTextAndPlaceCursorAtEnd(more.removePrefix(words).trimStart())
+            }
+            setPhotos(photoNames - names.toSet())
+            if (time == at) pickTime(null)
             refresh()
         }
     }
@@ -138,16 +160,20 @@ class TodayViewModel @Inject constructor(
     /** The form to start the sheet with. */
     suspend fun usualForm(): BristolForm? = entries.usualBristolForm()
 
-    fun saveBowelMovement(form: BristolForm, urgent: Boolean, time: OffsetDateTime?) = whileBusy {
+    /** [onSaved] is not called when it could not be saved, so that nothing has to be entered again. */
+    fun saveBowelMovement(form: BristolForm, urgent: Boolean, time: OffsetDateTime?, onSaved: () -> Unit) = whileBusy {
         entries.save(EntryKind.BowelMovement(form, urgent), time ?: now(), timeTapped = time != null)
         refresh()
+        onSaved()
     }
 
-    /** Sets a level for today, or clears it when it is the one already [chosen]. */
-    fun tapLevel(axis: Axis, level: Level, chosen: Level?) = whileBusy {
+    /** Sets a level for today, or clears it when it is the one already chosen. */
+    fun tapLevel(axis: Axis, level: Level) = whileBusy {
         refresh()
-        if (level == chosen) {
-            entries.clearDayTap(axis, _day.value)
+        // Asked for the day it is now, since the levels on the screen may still be yesterday's.
+        val today = _day.value
+        if (entries.on(today).first().any { it.kind == EntryKind.DayTap(axis, level) }) {
+            entries.clearDayTap(axis, today)
         } else {
             entries.save(EntryKind.DayTap(axis, level), now(), timeTapped = true)
         }
@@ -155,17 +181,21 @@ class TodayViewModel @Inject constructor(
 
     fun retry(id: EntryId) = whileBusy { entries.retry(id) }
 
+    fun problemShown() {
+        problem = null
+    }
+
     private fun setPhotos(names: List<String>) {
         photoNames = names
         saved[PHOTOS] = ArrayList(names)
     }
 
-    /** Once begun, [job] is finished even if the screen is closed. */
-    private fun whileBusy(job: suspend () -> Unit) {
+    private fun whileBusy(onEnd: () -> Unit = {}, job: suspend () -> Unit) {
         viewModelScope.launch {
             busy++
-            withContext(NonCancellable) { job() }
+            if (!finish(job)) problem = R.string.not_saved
             busy--
+            onEnd()
         }
     }
 

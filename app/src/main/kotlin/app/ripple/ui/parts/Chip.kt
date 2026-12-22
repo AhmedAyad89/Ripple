@@ -17,25 +17,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** A small action: outlined, or green while [on]. */
+/** A small action: outlined, or green while [on]. Null when it is not something that can be on. */
 @Composable
 fun ActionChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
-    on: Boolean = false
+    on: Boolean? = null
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics { if (on != null) selected = on },
         shape = CircleShape,
-        color = if (on) colors.primaryContainer else Color.Transparent,
-        contentColor = if (on) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        border = if (on) null else BorderStroke(1.dp, colors.outlineVariant)
+        color = if (on == true) colors.primaryContainer else Color.Transparent,
+        contentColor = if (on == true) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        border = if (on == true) null else BorderStroke(1.dp, colors.outlineVariant)
     ) {
         ChipContent(label, icon)
     }

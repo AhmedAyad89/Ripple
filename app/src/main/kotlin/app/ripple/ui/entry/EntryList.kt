@@ -19,6 +19,7 @@ import app.ripple.core.Level
 import app.ripple.core.Meal
 import app.ripple.core.Portion
 import app.ripple.core.ReadingStatus
+import app.ripple.core.RippleDay
 import app.ripple.core.Severity
 import app.ripple.core.Symptom
 import app.ripple.core.TimeFrom
@@ -27,6 +28,8 @@ import app.ripple.ui.parts.ActionChip
 import app.ripple.ui.parts.CardOfRows
 import app.ripple.ui.parts.EntryRow
 import app.ripple.ui.parts.RippleCard
+import app.ripple.ui.weekday
+import java.time.OffsetDateTime
 
 /** A card with a day's entries: the same on Today and on Overview. */
 @Composable
@@ -105,7 +108,7 @@ private fun Entry.detail(unread: Unread): String? = when (val kind = kind) {
 
         ReadingStatus.Ready -> (
             reading?.meal?.detail().orEmpty() +
-                reading?.symptoms.orEmpty().detail(alone = reading?.meal == null)
+                reading?.symptoms.orEmpty().detail(alone = reading?.meal == null, occurredAt)
             )
             .joinToString(SEPARATOR)
             .ifEmpty { null }
@@ -121,14 +124,18 @@ private fun Meal.detail(): List<String> = listOfNotNull(
 )
 
 @Composable
-private fun List<Symptom>.detail(alone: Boolean): List<String> {
+private fun List<Symptom>.detail(alone: Boolean, entryTime: OffsetDateTime): List<String> {
     val symptom = singleOrNull() ?: return map { it.name }
     return listOfNotNull(
         if (alone) stringResource(symptom.axis.label) else symptom.name,
         stringResource(symptom.severity.label).lowercase(),
-        symptom.startedAt?.let { stringResource(R.string.since, it.clock()) }
+        symptom.startedAt?.let { stringResource(R.string.since, it.seenFrom(entryTime)) }
     )
 }
+
+/** With the weekday when it is not the entry's own, since "since 19:00" on an afternoon would look wrong. */
+private fun OffsetDateTime.seenFrom(entryTime: OffsetDateTime) =
+    if (toLocalDate() == entryTime.toLocalDate()) clock() else "${RippleDay(toLocalDate()).weekday()} ${clock()}"
 
 /** A time only the AI made out is marked as a guess. */
 @Composable

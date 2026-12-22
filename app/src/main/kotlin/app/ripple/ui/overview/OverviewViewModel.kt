@@ -7,6 +7,7 @@ import app.ripple.core.EntryId
 import app.ripple.core.RippleDay
 import app.ripple.data.Entries
 import app.ripple.ui.entry.Unread
+import app.ripple.ui.finish
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.OffsetDateTime
@@ -28,7 +29,8 @@ class OverviewViewModel @Inject constructor(
     private val clock: Clock,
     unread: Flow<@JvmSuppressWildcards Unread>
 ) : ViewModel() {
-    private val _day = MutableStateFlow(today().plus(days = -1))
+    private var openedOn = today()
+    private val _day = MutableStateFlow(openedOn.plus(days = -1))
     val day: StateFlow<RippleDay> = _day.asStateFlow()
 
     /** Null while a day is loading. */
@@ -40,6 +42,13 @@ class OverviewViewModel @Inject constructor(
 
     fun today(): RippleDay = RippleDay.of(OffsetDateTime.now(clock))
 
+    /** Call when the screen comes back. On a new day it starts with yesterday again. */
+    fun refresh() {
+        if (openedOn == today()) return
+        openedOn = today()
+        _day.value = openedOn.plus(days = -1)
+    }
+
     fun earlier() {
         _day.value = _day.value.plus(days = -1)
     }
@@ -49,7 +58,7 @@ class OverviewViewModel @Inject constructor(
     }
 
     fun retry(id: EntryId) {
-        viewModelScope.launch { entries.retry(id) }
+        viewModelScope.launch { finish { entries.retry(id) } }
     }
 
     private fun RippleDay.plus(days: Long) = RippleDay(date.plusDays(days))

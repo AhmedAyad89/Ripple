@@ -5,8 +5,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -104,21 +104,28 @@ fun Composer(model: TodayViewModel, onBowelMovement: () -> Unit) {
             }
             if (open) {
                 HorizontalDivider(color = colors.outlineVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconAction(R.drawable.ic_camera, stringResource(R.string.take_photo), capture.takePhoto)
-                    IconAction(R.drawable.ic_gallery, stringResource(R.string.pick_photos), capture.pickPhotos)
-                    IconAction(R.drawable.ic_mic, stringResource(R.string.speak), capture.speak)
-                    Spacer(Modifier.weight(1f))
-                    WhenChip(model.time, model::now, model::pickTime)
-                    PrimaryButton(
-                        stringResource(R.string.save),
-                        onClick = {
-                            model.save()
-                            focus.clearFocus()
-                        },
-                        Modifier.padding(start = 8.dp),
-                        enabled = model.canSave
-                    )
+                // The time and Save go on a line of their own when there is no room beside the icons.
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row {
+                        IconAction(R.drawable.ic_camera, stringResource(R.string.take_photo), capture.takePhoto)
+                        IconAction(R.drawable.ic_gallery, stringResource(R.string.pick_photos), capture.pickPhotos)
+                        IconAction(R.drawable.ic_mic, stringResource(R.string.speak), capture.speak)
+                    }
+                    Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        WhenChip(model.time, model::now, model::pickTime)
+                        PrimaryButton(
+                            stringResource(R.string.save),
+                            onClick = {
+                                model.save()
+                                focus.clearFocus()
+                            },
+                            enabled = model.canSave
+                        )
+                    }
                 }
             } else {
                 ActionChip(stringResource(R.string.bowel_movement), onBowelMovement, icon = R.drawable.ic_add)
@@ -159,7 +166,8 @@ fun WhenChip(time: OffsetDateTime?, now: () -> OffsetDateTime, onPick: (OffsetDa
     ActionChip(label, onClick = { picking = true }, icon = R.drawable.ic_time, on = time != null)
     if (picking) {
         TimeDialog(
-            time = time ?: now(),
+            start = time ?: now(),
+            around = now(),
             now = now(),
             onPick = {
                 onPick(it)

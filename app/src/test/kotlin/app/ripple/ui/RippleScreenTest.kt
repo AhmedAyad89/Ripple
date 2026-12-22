@@ -2,6 +2,8 @@ package app.ripple.ui
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,6 +31,7 @@ import app.ripple.core.TimeFrom
 import app.ripple.data.CallPurpose
 import app.ripple.data.TokenUse
 import app.ripple.ui.entry.Unread
+import app.ripple.ui.today.PhotoSource
 import app.ripple.ui.today.TodayViewModel
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -44,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 
 /** Uses the app the way a day goes, and draws the screens to app/build/outputs/roborazzi so they can be looked at. */
 @OptIn(ExperimentalRoborazziApi::class)
@@ -152,6 +157,10 @@ class RippleScreenTest {
 
         app.today.pickTime(app.now.minusHours(20))
         compose.waitFor("Yesterday, 19:42")
+        compose.draw("composing-yesterday-light")
+        compose.onNodeWithText("Yesterday, 19:42").performClick()
+        compose.onAllNodesWithText("Yesterday, 19:42").assertCountEquals(2)
+        compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Save").performClick()
         compose.waitForTruth { app.today.isEmpty }
         val yesterday = app.logged(RippleDay.of(app.now.minusDays(1))).single()
@@ -162,8 +171,15 @@ class RippleScreenTest {
     fun `a draft survives the app being closed by Android`() = runBlocking {
         app.show(compose)
         compose.onNode(hasSetTextAction()).performTextInput("soup")
-        app.today.addPhotos(listOf({ picture() }, { "no photo".byteInputStream() }, { null }))
+        var cleared = 0
+        app.today.addPhotos(
+            listOf(
+                PhotoSource({ picture() }, onKept = { cleared++ }),
+                PhotoSource({ throw SecurityException("No longer yours") }, onKept = { cleared++ })
+            )
+        )
         compose.waitForTruth { app.today.photoNames.isNotEmpty() && app.today.canSave }
+        assertEquals("only what was kept is cleared away", 1, cleared)
         app.today.addWords("and bread")
         app.today.pickTime(app.now.minusHours(1))
         compose.waitForIdle()
@@ -177,6 +193,71 @@ class RippleScreenTest {
         compose.onNodeWithContentDescription("Remove photo").performClick()
         compose.waitForIdle()
         assertFalse(app.photos.file(back.photoNames.single()).exists())
+    }
+
+    @Test
+    fun `what is added while an entry is being saved is kept for the next`() = runBlocking {
+        app.show(compose)
+        app.today.addPhotos(listOf(PhotoSource({ picture() })))
+        compose.waitForTruth { app.today.canSave }
+        val photo = app.today.photoNames.single()
+        app.today.addWords("soup")
+        app.today.save()
+        app.today.addWords("coffee")
+        app.today.removePhoto(photo)
+        compose.waitForTruth { !app.today.isBusy }
+        assertEquals("coffee", app.today.text.text.toString())
+        assertEquals(EntryKind.Free("soup", listOf(photo)), app.logged().single().kind)
+        assertTrue(app.photos.file(photo).exists())
+    }
+
+    @Test
+    fun `when nothing can be written, the draft stays and the user is told`() = runBlocking {
+        app.show(compose)
+        app.today.addWords("soup")
+        app.refuseWrites()
+        app.today.save()
+        compose.waitForTruth { ShadowToast.getTextOfLatestToast() == "That could not be saved. Is the phone full?" }
+        assertEquals("soup", app.today.text.text.toString())
+        assertTrue("it can be tried again", app.today.canSave)
+
+        app.today.text.clearText()
+        compose.onNode(hasText("Bowel movement")).performClick()
+        compose.onNodeWithText("3").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForTruth { !app.today.isBusy }
+        compose.onNodeWithText("Type 3 · firm with cracks").assertExists()
+        Unit
+    }
+
+    @Test
+    fun `a new day starts afresh, on Overview too`() = runBlocking {
+        app.show(compose)
+        app.today.tapLevel(Axis.Gut, Level.Bad)
+        compose.waitForTruth { !app.today.isBusy }
+        compose.onNode(hasText("Overview") and isSelectable()).performClick()
+        repeat(3) { compose.onNodeWithContentDescription("Day before").performClick() }
+        compose.onNode(hasText("Today") and isSelectable()).performClick()
+        compose.waitForIdle()
+
+        app.clock.now += Duration.ofDays(1)
+        app.today.tapLevel(Axis.Gut, Level.Bad)
+        compose.waitForTruth { !app.today.isBusy }
+        assertEquals(EntryKind.DayTap(Axis.Gut, Level.Bad), app.logged().single().kind)
+        compose.onNode(hasText("Overview") and isSelectable()).performClick()
+        compose.waitFor("Yesterday")
+    }
+
+    @Test
+    fun `a symptom since the evening before says which day`() = runBlocking {
+        app.entries.save(EntryKind.Free("bloated since last night"), app.now)
+        app.claude.answers(
+            """{"title":"Bloating","occurredAt":null,"meal":null,"symptoms":[
+                {"name":"Bloating","axis":"gut","severity":"mild","startedAt":"2026-12-20T19:00"}]}"""
+        )
+        app.reader.catchUp()
+        app.show(compose)
+        compose.waitFor("Gut · mild · since Sunday 19:00")
     }
 
     @Test
