@@ -212,6 +212,18 @@ class RippleScreenTest {
     }
 
     @Test
+    fun `an entry moved to a day that has just begun is not said to be elsewhere`() = runBlocking {
+        app.entries.save(EntryKind.Free("soup"), app.now)
+        app.show(compose)
+        compose.waitFor("soup")
+        app.clock.now += Duration.ofHours(11)
+        app.entries.correct(app.logged(RippleDay.of(app.now.minusDays(1))).single().id, Change.Time(app.now))
+        compose.waitFor("Nothing logged yet today.")
+        compose.waitForTruth { app.today.gone.isEmpty() }
+        assertEquals(0, ShadowToast.shownToastCount())
+    }
+
+    @Test
     fun `an entry that is deleted goes without a word`() = runBlocking {
         app.show(compose)
         app.today.saveBowelMovement(BristolForm(4), urgent = false, time = null, onSaved = {})
