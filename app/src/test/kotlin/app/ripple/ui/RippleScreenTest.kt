@@ -309,6 +309,9 @@ class RippleScreenTest {
         assertEquals("coffee", app.today.text.text.toString())
         assertEquals(EntryKind.Free("soup", listOf(photo)), app.logged().single().kind)
         assertTrue(app.photos.file(photo).exists())
+
+        app.today.removePhoto(photo)
+        assertTrue("a tap that came too late", app.photos.file(photo).exists())
     }
 
     @Test

@@ -157,8 +157,8 @@ class TodayViewModel @Inject constructor(
     }
 
     fun removePhoto(name: String) {
-        // While the entry is being saved its photos are no longer the draft's to delete.
-        if (saving) return
+        // While an entry is being saved, and after, its photos are no longer the draft's to delete.
+        if (saving || name !in photoNames) return
         setPhotos(photoNames - name)
         photos.delete(name)
     }
