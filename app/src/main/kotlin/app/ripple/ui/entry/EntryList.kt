@@ -206,7 +206,7 @@ val Portion.label: Int
         Portion.Large -> R.string.portion_large
     }
 
-private val Severity.label: Int
+val Severity.label: Int
     @StringRes get() = when (this) {
         Severity.Good -> R.string.severity_good
         Severity.Mild -> R.string.severity_mild

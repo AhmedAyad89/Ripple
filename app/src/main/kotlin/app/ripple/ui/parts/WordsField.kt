@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +25,8 @@ fun WordsField(
     hint: String,
     description: String,
     modifier: Modifier = Modifier,
-    minHeight: Dp = 0.dp
+    minHeight: Dp = 0.dp,
+    isOneLine: Boolean = false
 ) {
     val style = MaterialTheme.typography.bodyMedium
     val colors = MaterialTheme.colorScheme
@@ -33,6 +35,7 @@ fun WordsField(
         modifier.heightIn(min = minHeight).semantics { contentDescription = description },
         textStyle = style.copy(color = colors.onSurface),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        lineLimits = if (isOneLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
         cursorBrush = SolidColor(colors.primary),
         decorator = { field ->
             Box {

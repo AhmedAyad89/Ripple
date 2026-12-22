@@ -36,7 +36,8 @@ renaming a meal earn their place?
 Built. Overview shows meals, symptoms, sleep, workouts and any glucose by day, week and month. Sleep and workouts come
 from Garmin through Health Connect, glucose from Juggluco, and the old record from old Ripple's export.
 
-- [ ] The old-Ripple release that exports the zip (in `AhmedAyad89/glucolens`): built, and waits for step 1 below
+- [x] The old-Ripple version that exports the zip (in `AhmedAyad89/glucolens`). He installed it from its build, so no
+      release is needed
 
 **Decided**, and still to do
 
@@ -55,9 +56,7 @@ from Garmin through Health Connect, glucose from Juggluco, and the old record fr
 In this order: about 20 minutes, a look the next morning, and an hour's wait if a sensor is worn. Tell Claude about
 anything that is not as described.
 
-1. **Publish old Ripple's update.** Signed in to GitHub, open [the prepared
-   release](https://github.com/AhmedAyad89/glucolens/releases/new?tag=v0.4.0&target=main&title=v0.4.0) and tap
-   "Publish release". Its APK appears some minutes later; go on meanwhile.
+1. **Install old Ripple's update.** Done on 22 December 2026.
 2. **Make a safety copy.** In Ripple's Settings tap "Export everything", and note how big the zip is; the phone's
    Files app shows it. Then install the [newest Ripple](https://github.com/AhmedAyad89/Ripple/releases/latest),
    v0.1.62 or later, over the one you have. Don't import with an earlier one.
@@ -70,11 +69,7 @@ anything that is not as described.
    day in the week, go back, tap "Month" and slide a finger across the chart: is a day easy to hit?
 6. **Export again, before the next step.** Is the zip more than about 10 MB bigger? Then heart rate needs a smaller
    form.
-7. **Move the old record over**, before 20 January 2027: meals older than 2 months come over without ingredients.
-   Install `Ripple-0.4.0.apk` from [old Ripple's releases](https://github.com/AhmedAyad89/glucolens/releases) over the
-   old app. If Android refuses, **don't uninstall it**: that deletes the old record. In old Ripple's settings tap
-   "Export for new Ripple", then in the new one "Import from old Ripple". Are the old meals and nights in Overview,
-   with their photos? Keep that zip.
+7. **Move the old record over.** Done on 22 December 2026: the old entries and nights are there. Keep the zip.
 8. **Glucose, only if a sensor is worn.** Switch on "Glucose sensor" in Ripple's Settings. In Juggluco tick app.ripple
    under Settings, Exchange data, Glucodata broadcast. Close Ripple for an hour: does Overview's day have that hour?
    If there are many gaps, Claude looks again at how to fetch missed readings.
@@ -90,7 +85,7 @@ anything that is not as described.
 - [x] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
 - [x] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [x] The six-month zoom
-- [ ] Search, and a page for any food, tag or symptom
+- [x] Search, and a page for any food, tag or symptom
 - [ ] The sleep level from the watch, against his usual. Until then it comes only from taps and words
 
 It can start before milestone 3's phone check is done: the day build is tested on made-up weeks. The rules for sleep are

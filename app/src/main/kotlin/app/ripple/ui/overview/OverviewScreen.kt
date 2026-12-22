@@ -2,6 +2,7 @@ package app.ripple.ui.overview
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +45,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 @Composable
-fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (EntryId) -> Unit) {
+fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (EntryId) -> Unit, onLookUp: () -> Unit) {
     LifecycleResumeEffect(model) {
         model.refresh()
         onPauseOrDispose {}
@@ -59,13 +60,23 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     Screen(
         stringResource(R.string.tab_overview),
         action = {
-            IconAction(
-                R.drawable.ic_calendar,
-                stringResource(R.string.jump),
-                onClick = { isJumping = true },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val round = MaterialTheme.colorScheme.surfaceVariant
+                IconAction(
+                    R.drawable.ic_search,
+                    stringResource(R.string.look_up),
+                    onLookUp,
+                    shape = CircleShape,
+                    color = round
+                )
+                IconAction(
+                    R.drawable.ic_calendar,
+                    stringResource(R.string.jump),
+                    onClick = { isJumping = true },
+                    shape = CircleShape,
+                    color = round
+                )
+            }
         }
     ) {
         val shown = latest ?: return@Screen
@@ -169,7 +180,7 @@ private fun JumpDialog(shown: Shown, onClose: () -> Unit, onPick: (RippleDay) ->
     val today = shown.today.date
     val state = rememberDatePickerState(
         initialDisplayedMonthMillis = minOf(shown.last, shown.today).date.toMillis(),
-        yearRange = FIRST_YEAR..today.year,
+        yearRange = RippleDay.FIRST.date.year..today.year,
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today.toMillis()
         }
@@ -191,6 +202,3 @@ private fun JumpDialog(shown: Shown, onClose: () -> Unit, onPick: (RippleDay) ->
 private fun LocalDate.toMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
 private fun Long.toDate() = Instant.ofEpochMilli(this).atOffset(ZoneOffset.UTC).toLocalDate()
-
-/** Before there was anything to look back on. */
-private const val FIRST_YEAR = 2024

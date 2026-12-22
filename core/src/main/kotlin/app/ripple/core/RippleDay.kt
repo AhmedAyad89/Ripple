@@ -23,6 +23,9 @@ value class RippleDay(val date: LocalDate) : Comparable<RippleDay> {
     companion object {
         private const val START_HOUR = 2L
 
+        /** Before there was anything to look back on. */
+        val FIRST = RippleDay(LocalDate.of(2024, 1, 1))
+
         /** The day [instant] falls in, using the [offset] that was in force where it was logged. */
         fun of(instant: Instant, offset: ZoneOffset): RippleDay =
             RippleDay(instant.atOffset(offset).minusHours(START_HOUR).toLocalDate())

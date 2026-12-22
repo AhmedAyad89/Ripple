@@ -40,6 +40,7 @@ suspend fun TestApp.fillTheDay() {
 /** Thirty days up to today, all made up by counting. */
 suspend fun TestApp.fillTheMonth() {
     val watch = mutableListOf<HealthEvent>()
+    val replies = mutableListOf<String>()
     for (ago in 0..29) {
         val day = now.minusDays(ago.toLong()).withHour(0).withMinute(0)
         if (ago % 11 != 4) {
@@ -66,7 +67,7 @@ suspend fun TestApp.fillTheMonth() {
                 day.plusHours(hour.toLong()).plusMinutes(ago * 11L % 60),
                 timeTapped = true
             )
-            claude.answers(SOUP_REPLY)
+            replies += SOUP_REPLY
         }
         if (ago % 3 !=
             2
@@ -76,11 +77,10 @@ suspend fun TestApp.fillTheMonth() {
         if (ago % 4 == 1) {
             entries.save(EntryKind.Free("bloated"), day.plusHours(15), timeTapped = true)
             val severity = listOf("mild", "moderate", "severe")[ago % 3]
-            claude.answers(
+            replies +=
                 """{"title":"Bloating","occurredAt":null,"meal":null,"symptoms":[
                     {"name":"Bloating","axis":"gut","severity":"$severity","startedAt":null},
                     {"name":"Tired","axis":"energy","severity":"mild","startedAt":null}]}"""
-            )
         }
         // One day has more than fit in a row, or in a lane of the usual height.
         val movements = if (ago == 2) 8 else 1 + ago % 2
@@ -91,6 +91,8 @@ suspend fun TestApp.fillTheMonth() {
         }
     }
     health.keep(watch)
+    // What was logged last is read first.
+    replies.asReversed().forEach { claude.answers(it) }
     reader.catchUp()
 }
 

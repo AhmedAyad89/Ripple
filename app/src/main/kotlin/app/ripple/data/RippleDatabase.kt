@@ -40,6 +40,8 @@ abstract class RippleDatabase : RoomDatabase() {
 
     internal abstract fun dayDao(): DayDao
 
+    internal abstract fun lookUpDao(): LookUpDao
+
     companion object {
         internal const val VERSION = 6
 
