@@ -23,13 +23,22 @@ class RoundsState(private val preferences: SharedPreferences) {
     var looked: RippleDay? by Day("looked")
 
     /** How often a [purpose] was begun for [day], which for a review is the Monday of its week. */
-    fun tries(purpose: CallPurpose, day: RippleDay): Int =
-        if (preferences.getString("$purpose day", null) == "$day") preferences.getInt("$purpose tries", 0) else 0
+    fun tries(purpose: CallPurpose, day: RippleDay): Int = count("$purpose", day)
 
-    /** Written at once, since Android may stop the job at any time. Only the last day of each [purpose] is kept. */
-    fun setTries(purpose: CallPurpose, day: RippleDay, tries: Int) = preferences.edit(commit = true) {
-        putString("$purpose day", "$day")
-        putInt("$purpose tries", tries)
+    fun setTries(purpose: CallPurpose, day: RippleDay, tries: Int) = setCount("$purpose", day, tries)
+
+    /** How often on [day] a look was put off for entries that had yet to be read. */
+    fun waits(day: RippleDay): Int = count(WAITING, day)
+
+    fun setWaits(day: RippleDay, waits: Int) = setCount(WAITING, day, waits)
+
+    private fun count(what: String, day: RippleDay): Int =
+        if (preferences.getString("$what day", null) == "$day") preferences.getInt("$what tries", 0) else 0
+
+    /** Written at once, since Android may stop the job at any time. Only the last day of each is kept. */
+    private fun setCount(what: String, day: RippleDay, count: Int) = preferences.edit(commit = true) {
+        putString("$what day", "$day")
+        putInt("$what tries", count)
     }
 
     private inner class Day(private val key: String) {
@@ -42,5 +51,6 @@ class RoundsState(private val preferences: SharedPreferences) {
 
     private companion object {
         const val ON = "looks_by_itself"
+        const val WAITING = "waiting"
     }
 }

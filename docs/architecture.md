@@ -43,27 +43,27 @@ flowchart TB
 An arrow means "may use". `ui` and `work` may also use `data` and `core` directly, `ui` also `claude`, and every
 part may use `core`; those arrows are left out to keep the picture readable.
 
-| Part | Holds | Milestone |
-| --- | --- | --- |
-| `core` | `RippleDay`, levels and axes, one type per kind of entry, what the AI read and how a tap corrects it, the day build. No Android, no database | 1 |
-| `data` | The Room database: tables, queries, looking up a food, tag or symptom, photo files, the conversation with the coach, its notebook and the trials, the record as the coach is given it, and the copy of it that runs its queries | 1 |
-| `claude` | The only code that talks to the network: the key store, one request for a JSON answer, a conversation in which Claude uses tools and searches the web, the `ai_call` cost log | 2 |
-| `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types | 2 |
-| `backup` | Export everything to a zip, restore from it | 2 |
-| `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import | 3 |
-| `days` | While the app is open, builds the levels of all days anew whenever the record changes: loads the evidence and the nights, calls the day build in `core`, stores what is different. So no day can be forgotten, and there is nothing to say which were touched. The coach doesn't depend on it, since it may run while the app is closed: `Records` builds the levels it is given | 4 |
-| `coach` | What the coach is told, its tools, answering what was said to it, and what it does by itself: the daily look and the weekly review | 5 |
-| `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The coach's job runs every three hours, and `Rounds` in `coach` knows whether anything is due | 2 |
-| `ui` | Screens and their view models, the theme, the shared parts. Composables hold no logic that a test would want to reach | 1 |
+| Part | Holds |
+| --- | --- |
+| `core` | `RippleDay`, levels and axes, one type per kind of entry, what the AI read and how a tap corrects it, the day build. No Android, no database |
+| `data` | The Room database, photo files, and the record as the coach is given it, with the copy that runs its queries |
+| `claude` | The only code that talks to the network: the key store, one request for a JSON answer, a conversation in which Claude uses tools and searches the web, the `ai_call` cost log |
+| `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types |
+| `backup` | Export everything to a zip, restore from it |
+| `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import |
+| `days` | While the app is open, builds the levels of all days anew whenever the record changes, and stores what is different. The coach doesn't depend on it, since it may run while the app is closed: `Records` builds the levels it is given |
+| `coach` | What the coach is told, its tools, answering what was said to it, and what it does by itself: the daily look and the weekly review |
+| `work` | The WorkManager jobs and the notification: a few lines each, deciding when things run, not what they do. The coach's job runs every three hours, and `Rounds` in `coach` knows whether anything is due |
+| `ui` | Screens and their view models, the theme, the shared parts. Composables hold no logic that a test would want to reach |
 
 ## Which may use which
 
 A habit, not a check. A part may use the parts below it, never one above it.
 
 1. `ui` and `work` may use everything below, except as in 3. `ui` may ask `work` to run a job now; `work` never uses `ui`.
-2. `reading`, `imports`, `days`, `coach` and `backup` never use each other. When one must follow another
-   (read, then the daily look), `work` runs them in that order. While the app is open, `days` needs
-   no order: it follows the record by itself.
+2. `reading`, `imports`, `days`, `coach` and `backup` never use each other. What passes from one to the next goes through
+   the record: `days` follows it while the app is open, and `coach` puts off what it does by itself, for about half an
+   hour at most, while an entry of those days still waits to be read.
 3. Only `reading`, `coach` and `ui` use `claude`: `ui` only to set and check the key. Nothing but `claude` opens a
    network connection.
 4. `data` uses only `core`. `core` uses nothing.

@@ -1,7 +1,7 @@
 # How a milestone is run
 
-The milestones are in [plan.md](plan.md). Each goes through these steps, in order. The coordinator is the Claude in
-the project chat: it starts every agent, each in its own thread. All agents run on Opus 5.6.
+All milestones so far are done; what is open is in [plan.md](plan.md). A milestone goes through these steps, in order. The
+coordinator is the Claude in the project chat: it starts every agent, each in its own thread. All agents run on Opus 5.6.
 
 1. **Build.** One milestone agent builds the whole milestone.
 2. **Code review, for every pull request.** A fresh agent reviews it. Fix agents handle the findings, and a deciding

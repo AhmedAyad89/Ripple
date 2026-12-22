@@ -94,6 +94,8 @@ class CoachScreenTest {
     @Test
     fun `the weekly note stands out, and offers to tell of the next`() = runBlocking {
         app.entries.save(EntryKind.Free("Quiche with onions"), app.now.minusDays(3))
+        app.claude.answers(ClaudeReply.Unusable)
+        app.reader.catchUp()
         app.messages.say("Hi")
         app.claude.says("Hello")
         app.coach.answer()

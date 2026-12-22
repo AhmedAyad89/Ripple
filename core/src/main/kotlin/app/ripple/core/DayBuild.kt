@@ -80,7 +80,7 @@ private fun levelsOf(nights: Map<RippleDay, Duration>): Map<RippleDay, Level> =
     usualSleep(nights, nights.keys).mapValues { (day, usual) ->
         val missing = usual - nights.getValue(day)
         when {
-            missing >= Duration.ofMinutes(90) -> Level.Bad
+            missing >= FAR_SHORT_OF_USUAL -> Level.Bad
             missing >= SHORT_OF_USUAL -> Level.Meh
             else -> Level.Fine
         }
@@ -88,6 +88,9 @@ private fun levelsOf(nights: Map<RippleDay, Duration>): Map<RippleDay, Level> =
 
 /** A night that is this much shorter than usual is no longer fine. */
 val SHORT_OF_USUAL: Duration = Duration.ofMinutes(45)
+
+/** A night that is this much shorter than usual is bad. */
+val FAR_SHORT_OF_USUAL: Duration = Duration.ofMinutes(90)
 
 private const val NIGHTS = 28
 private const val FEWEST_NIGHTS = 7

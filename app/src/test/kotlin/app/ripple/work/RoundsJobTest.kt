@@ -9,6 +9,7 @@ import androidx.work.ListenableWorker.Result
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import app.ripple.claude.ClaudeReply
 import app.ripple.core.EntryKind
 import app.ripple.ui.TestApp
 import java.time.Duration
@@ -31,6 +32,8 @@ class RoundsJobTest {
         app.claude.says("Hello")
         app.coach.answer()
         app.entries.save(EntryKind.Free("soup"), app.now.minusDays(3))
+        app.claude.answers(ClaudeReply.Unusable)
+        app.reader.catchUp()
         app.claude.says("A quiet week.")
         assertEquals(Result.success(), run())
         assertEquals("not allowed yet", 0, notifications.activeNotifications.size)
@@ -38,6 +41,8 @@ class RoundsJobTest {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         app.clock.now += Duration.ofDays(7)
         app.entries.save(EntryKind.Free("rice"), app.now.minusDays(3))
+        app.claude.answers(ClaudeReply.Unusable)
+        app.reader.catchUp()
         app.claude.says("A quiet week.")
         run()
         val shown = notifications.activeNotifications.single().notification

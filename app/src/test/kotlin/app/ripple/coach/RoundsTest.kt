@@ -68,8 +68,13 @@ class RoundsTest {
     @After
     fun close() = database.close()
 
-    private suspend fun log(text: String, daysAgo: Long = 1) =
+    private suspend fun log(text: String, daysAgo: Long = 1) {
         entries.save(EntryKind.Free(text), now.minusDays(daysAgo))
+        read()
+    }
+
+    /** As when Claude has read everything, and found nothing in it. */
+    private suspend fun read() = database.useWriterConnection { it.executeSQL("UPDATE entry SET status = 'ready'") }
 
     private fun line(text: String) = ToolCall("add_to_note", mapOf("title" to "Onions", "line" to text))
 
@@ -276,6 +281,34 @@ class RoundsTest {
         says("Done")
         rounds.run()
         assertTrue("the day it couldn't look at comes along", "“quiche”" in claude.talks.last().turns.single().text)
+    }
+
+    @Test
+    fun `it waits for entries that are still to be read, but not for ever`() = runBlocking {
+        weekIsReviewed()
+        entries.save(EntryKind.Free("quiche"), now.minusDays(1))
+        assertEquals(RoundOutcome.TryAgain, rounds.run())
+        read()
+        entries.save(EntryKind.Free("coffee"), now)
+        says("Done")
+        assertEquals("today's don't matter yet", RoundOutcome.Nothing, rounds.run())
+        assertEquals(1, claude.talks.size)
+
+        clock.now += Duration.ofDays(1)
+        repeat(6) { assertEquals(RoundOutcome.TryAgain, rounds.run()) }
+        assertEquals(1, claude.talks.size)
+        says("Done")
+        assertEquals("one that never gets read", RoundOutcome.Nothing, rounds.run())
+        assertTrue("“coffee”" in claude.talks.last().turns.single().text)
+    }
+
+    @Test
+    fun `the review waits for them too`() = runBlocking {
+        entries.save(EntryKind.Free("soup"), now.minusDays(7))
+        assertEquals(RoundOutcome.TryAgain, rounds.run())
+        read()
+        says("A quiet week.")
+        assertEquals(RoundOutcome.WeeklyNote, rounds.run())
     }
 
     @Test
