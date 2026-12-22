@@ -259,6 +259,11 @@
     <string name="trial_call_off">Call off</string>
     <string name="trial_call_off_title">Call off “%1$s”?</string>
     <string name="trial_keep">Keep it</string>
+    <string name="weekly_note">Weekly note</string>
+    <string name="weekly_note_of">Weekly note · %1$s</string>
+    <string name="weekly_note_ready">Your weekly note is ready</string>
+    <string name="weekly_note_ready_detail">The coach looked back on last week.</string>
+    <string name="weekly_note_tell">Notify me when the next one is ready</string>
     <string name="conversation">Conversation</string>
     <string name="notebook">Notebook</string>
     <string name="notes_pinned">Pinned</string>
@@ -304,6 +309,8 @@
     <string name="key_out_of_credit_detail">The key works, but its account is out of credit or at its spending limit. Entries are read once that changes.</string>
     <string name="cost_this_month">Claude use this month</string>
     <string name="cost_this_month_detail">Reading entries and talking with the coach.</string>
+    <string name="coach_looks">Weekly note</string>
+    <string name="coach_looks_detail">The coach looks at what is new each morning and writes a note once a week, with one notification. Uses your Claude key.</string>
     <string name="share_glucose">Share glucose with the coach</string>
     <string name="share_glucose_detail">Daily summaries only, never single readings.</string>
     <string name="glucose_sensor">Glucose sensor</string>

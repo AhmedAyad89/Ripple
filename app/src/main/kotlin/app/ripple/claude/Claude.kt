@@ -38,7 +38,9 @@ class TalkRequest(
     /** How many times it may search the web. */
     val searches: Int,
     /** How many times it may use its tools, some of them together, before it has to answer. */
-    val steps: Int
+    val steps: Int,
+    /** Whether what it says on the way, between its look-ups, belongs to the answer. */
+    val keepsAll: Boolean = true
 ) {
     class Turn(val byUser: Boolean, val text: String)
 

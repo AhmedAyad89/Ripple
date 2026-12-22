@@ -52,6 +52,10 @@ class Pages(open: List<Page> = emptyList()) {
         return true
     }
 
+    fun closeAll() {
+        open = emptyList()
+    }
+
     companion object {
         val Saver = Saver<Pages, String>(
             save = { Json.encodeToString(it.open) },

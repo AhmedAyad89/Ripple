@@ -7,19 +7,33 @@ import app.ripple.core.RippleDay
 import app.ripple.data.Message
 import app.ripple.data.Note
 import app.ripple.data.Notebook
+import app.ripple.data.Pinned
 import app.ripple.data.Work
 import kotlinx.coroutines.flow.first
 
 /** What the coach can do with its notebook. [notes] is how it read when the coach was asked, the pinned ones in full. */
-internal class NoteTools(private val notebook: Notebook, notes: List<Note>, private val today: RippleDay) {
+internal class NoteTools(
+    private val notebook: Notebook,
+    notes: List<Note>,
+    private val today: RippleDay,
+    private val occasion: Occasion = Occasion.Conversation
+) : ToolSet {
+    /** How far the coach may go. How it counts and judges is only changed with the user there. */
+    enum class Occasion {
+        /** It can only add lines, and write in what an entry says about the user. */
+        DailyLook,
+        WeeklyReview,
+        Conversation
+    }
+
     /** What the coach saw of each note in full, so that it can't write over anything it doesn't know of. */
     private val seen = notes.filter { it.isPinned }.associate { it.id to it.body }.toMutableMap()
 
-    /** The notes it wrote in so far. */
-    var written = emptyList<Work.WrittenNote>()
-        private set
+    private var written = emptyList<Work.WrittenNote>()
 
-    val all: List<Tool> = listOf(
+    override fun addTo(work: Work) = work.copy(notes = written)
+
+    override val all: List<Tool> = listOf(
         Tool(
             READ,
             "Reads one note of your notebook in full.",
@@ -34,8 +48,10 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
         ),
         Tool(
             WRITE,
-            "Writes a whole note in place of what it said, or starts one. The earlier version is kept, and the user " +
-                "can bring it back. Read the note first, and keep the lines under “$DAY_BY_DAY” unless you sum them up.",
+            (if (occasion == Occasion.DailyLook) "Only for “${Pinned.AboutMe.title}” this time. " else "") +
+                "Writes a whole note in place of what it said, or starts one. The earlier version is kept, and the " +
+                "user can bring it back. Read the note first, and keep the lines under “$DAY_BY_DAY” unless you " +
+                "sum them up.",
             mapOf(
                 "title" to text("A food or a subject, such as Onions."),
                 "body" to text("The whole note, in Markdown.")
@@ -43,8 +59,7 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
         )
     )
 
-    /** Null when [call] is for another tool. */
-    suspend fun use(call: ToolCall): ToolResult? {
+    override suspend fun use(call: ToolCall): ToolResult? {
         val title = call.text("title").trim()
         return when (call.name) {
             READ -> read(title)
@@ -84,6 +99,9 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
 
     private suspend fun write(title: String, body: String): ToolResult {
         if (body.isEmpty()) return problem("A note can't be empty.")
+        if (occasion == Occasion.DailyLook && !title.equals(Pinned.AboutMe.title, ignoreCase = true)) {
+            return problem("Not in a daily look. Add a line to it instead.")
+        }
         val note = find(title)
         return if (note != null && seen[note.id] != note.body) unseen(note) else save(note, title, body, sawAll = true)
     }
@@ -94,6 +112,10 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
     }
 
     private suspend fun save(note: Note?, title: String, body: String, sawAll: Boolean): ToolResult {
+        if (title.equals(Notebook.WEEKLY_TITLE, ignoreCase = true)) return problem("The app writes that one.")
+        if (note?.id == Pinned.Conventions.id && occasion != Occasion.Conversation) {
+            return problem("That one only changes in a conversation, when the user agrees.")
+        }
         if (title.isEmpty() || title.length > MOST_TITLE) return problem("Give it a title of a few words.")
         if (body.length > MOST_BODY) {
             return problem("That makes ${body.length} characters. A note has at most $MOST_BODY, so write it shorter.")

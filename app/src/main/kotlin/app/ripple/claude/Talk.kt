@@ -39,14 +39,14 @@ internal suspend fun converse(
     var searches = 0L
     for (step in 0..request.steps) {
         // Its searches are only limited within one request, so that it could make as many again in the next one.
-        val mayUseTools = step < request.steps && searches < 2 * request.searches
+        val mayUseTools = step < request.steps && (request.searches == 0 || searches < 2 * request.searches)
         val message = send(request.toParams(messages, mayUseTools))
         val content = message.content().withoutDeclined()
         said += content
         val before = searches
         searches += message.usage().serverToolUse().map { it.webSearchRequests() }.orElse(0)
         when (message.stopReason().orElse(null)) {
-            BetaStopReason.END_TURN -> return said.toSaid().takeIf { it.text.isNotBlank() }
+            BetaStopReason.END_TURN -> return said.toSaid(request.keepsAll).takeIf { it.text.isNotBlank() }
 
             // It has searched for long, and goes on when it is sent the same again.
             BetaStopReason.PAUSE_TURN -> messages += content.toMessage()
@@ -84,18 +84,18 @@ private fun TalkRequest.toParams(messages: List<BetaMessageParam>, mayUseTools: 
         // The conversation too, so that the next step doesn't pay for all of it again.
         .cacheControl(BetaCacheControlEphemeral.builder().build())
         .apply { tools.forEach { addTool(it.toParam()) } }
-        .addTool(
-            BetaWebSearchTool20260318.builder()
-                .maxUses(searches.toLong())
-                // Otherwise it would sift the results with code, in a container that every later step has to name.
-                .allowedCallers(listOf(BetaWebSearchTool20260318.AllowedCaller.DIRECT))
-                .build()
-        )
+        .apply { if (searches > 0) addTool(webSearch(searches)) }
         .apply { if (!mayUseTools) toolChoice(BetaToolChoiceNone.builder().build()) }
         .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.MEDIUM).build())
         .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
         .fallbacksDefault()
         .build()
+
+private fun webSearch(most: Int) = BetaWebSearchTool20260318.builder()
+    .maxUses(most.toLong())
+    // Otherwise it would sift the results with code, in a container that every later step has to name.
+    .allowedCallers(listOf(BetaWebSearchTool20260318.AllowedCaller.DIRECT))
+    .build()
 
 private fun TalkRequest.Tool.toParam(): BetaTool = BetaTool.builder()
     .name(name)
@@ -123,11 +123,12 @@ private fun List<BetaContentBlock>.withoutDeclined(): List<BetaContentBlock> {
     return filterIndexed { index, block -> index >= mark || block.isText() || block.isFallback() }
 }
 
-private fun List<BetaContentBlock>.toSaid(): Said {
+private fun List<BetaContentBlock>.toSaid(keepsAll: Boolean): Said {
+    val lastLook = indexOfLast { it.isToolUse() || it.isServerToolUse() || it.isWebSearchToolResult() }
     val text = StringBuilder()
     val sources = mutableListOf<Said.Source>()
     forEachIndexed { index, block ->
-        val part = block.text().orElse(null) ?: return@forEachIndexed
+        val part = block.text().orElse(null)?.takeIf { keepsAll || index > lastLook } ?: return@forEachIndexed
         // Text that names its sources comes in pieces that belong together. After anything else a new paragraph starts.
         if (text.isNotEmpty() && !get(index - 1).isText()) text.append("\n\n")
         text.append(part.text())

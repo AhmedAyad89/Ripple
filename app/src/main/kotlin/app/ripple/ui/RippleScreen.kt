@@ -17,6 +17,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,7 +61,9 @@ fun RippleScreen(
     notebook: NotebookViewModel,
     lookUp: LookUpViewModel,
     entry: EntryViewModel,
-    settings: SettingsViewModel
+    settings: SettingsViewModel,
+    isCoachWanted: Boolean = false,
+    onAtCoach: () -> Unit = {}
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     val pages = rememberPages()
@@ -73,6 +76,14 @@ fun RippleScreen(
         if (!pages.close(page)) return
         kept.removeState(page.key)
         if (page == Page.LookUp) lookUp.clear()
+    }
+
+    LaunchedEffect(isCoachWanted) {
+        if (!isCoachWanted) return@LaunchedEffect
+        // Not forgotten as when the user closes them, since something may be half written there.
+        pages.closeAll()
+        tab = Tab.Coach
+        onAtCoach()
     }
 
     val page = pages.top

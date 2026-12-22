@@ -19,6 +19,8 @@ import app.ripple.claude.ClaudeApi
 import app.ripple.claude.testKeys
 import app.ripple.coach.Coach
 import app.ripple.coach.GlucoseSharing
+import app.ripple.coach.Rounds
+import app.ripple.coach.RoundsState
 import app.ripple.core.Entry
 import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
@@ -98,17 +100,10 @@ class TestApp {
     val sharing = GlucoseSharing(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
     val notes = Notebook(database, clock)
     val trials = Trials(database)
-    val coach =
-        Coach(
-            claude,
-            messages,
-            Records(database, entries, days, health, glucose),
-            entries,
-            notes,
-            trials,
-            sharing,
-            clock
-        )
+    private val records = Records(database, entries, days, health, glucose)
+    val coach = Coach(claude, messages, records, entries, notes, trials, sharing, clock)
+    val roundsState = RoundsState(context.getSharedPreferences("coach", Context.MODE_PRIVATE))
+    val rounds = Rounds(claude, messages, records, notes, trials, sharing, roundsState, clock)
     val unanswered = MutableStateFlow(Unread.Reading)
     val coachModel by lazy { CoachViewModel(messages, coach, clock, unanswered, saved) }
     private val notebook by lazy { NotebookViewModel(notes, trials, clock) }
@@ -135,13 +130,20 @@ class TestApp {
         // Nobody listens on this port, so it is as good as offline.
         return SettingsViewModel(
             keys, claude, calls, clock, catchUp, answering, backup, healthSource, ImportJobs(workManager), health,
-            glucoseSwitch, sharing, oldRipple
+            glucoseSwitch, sharing, roundsState, oldRipple
         )
     }
 
-    fun show(compose: ComposeContentTestRule, dark: Boolean = false, buildsDays: Boolean = true) = compose.setContent {
+    fun show(
+        compose: ComposeContentTestRule,
+        dark: Boolean = false,
+        buildsDays: Boolean = true,
+        isCoachWanted: Boolean = false
+    ) = compose.setContent {
         if (buildsDays) LaunchedEffect(Unit) { DayBuild(days, health).keepUp() }
-        RippleTheme(dark) { RippleScreen(today, overview, coachModel, notebook, lookUp, entry, settings) }
+        RippleTheme(dark) {
+            RippleScreen(today, overview, coachModel, notebook, lookUp, entry, settings, isCoachWanted)
+        }
     }
 
     /** Whether the job that has the AI read was asked for. */

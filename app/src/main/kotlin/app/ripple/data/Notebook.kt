@@ -12,6 +12,7 @@ import androidx.room3.withWriteTransaction
 import java.time.Clock
 import java.time.OffsetDateTime
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** A note of the coach's, in Markdown, as it reads now. */
@@ -62,7 +63,7 @@ class Notebook(private val database: RippleDatabase, private val clock: Clock) {
 
     /** Starts a note. Null when there is one of that title. */
     suspend fun start(title: String, body: String, by: Message.By): Note.Id? = database.withWriteTransaction {
-        val titles = Pinned.entries.map { it.title } + dao.titles()
+        val titles = Pinned.entries.map { it.title } + WEEKLY_TITLE + dao.titles()
         if (titles.any { it.equals(title, ignoreCase = true) }) return@withWriteTransaction null
         val id = maxOf(dao.lastId() ?: 0, LAST_RESERVED) + 1
         dao.insert(NoteRow(id, title))
@@ -88,6 +89,15 @@ class Notebook(private val database: RippleDatabase, private val clock: Clock) {
         true
     }
 
+    /** The last weekly note, or null before the first. */
+    suspend fun weekly(): Version? = history(WEEKLY).first().firstOrNull()
+
+    /** Puts a new weekly note in place of the last one, which stays in its history. */
+    suspend fun writeWeekly(body: String) = database.withWriteTransaction {
+        dao.insert(NoteRow(WEEKLY.value, WEEKLY_TITLE))
+        add(WEEKLY.value, body, Message.By.Coach)
+    }
+
     private suspend fun add(id: Long, body: String, by: Message.By) {
         val now = OffsetDateTime.now(clock)
         val at = now.toInstant().toEpochMilli()
@@ -96,9 +106,13 @@ class Notebook(private val database: RippleDatabase, private val clock: Clock) {
         )
     }
 
-    private companion object {
+    companion object {
+        /** One note, rewritten each week. */
+        val WEEKLY = Note.Id(3)
+        const val WEEKLY_TITLE = "Weekly note"
+
         /** Leaves room for more notes that are always there. */
-        const val LAST_RESERVED = 100L
+        private const val LAST_RESERVED = 100L
     }
 }
 

@@ -86,6 +86,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the coach looks by itself until the user switches it off`() = runBlocking {
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Weekly note")
+        assertTrue(app.roundsState.isOn.value)
+        compose.onNodeWithText("Weekly note").performClick()
+        compose.waitForIdle()
+        assertFalse(app.roundsState.isOn.value)
+    }
+
+    @Test
     fun `Settings says where the import from Garmin stands`() = runBlocking {
         app.healthSource.isThere = false
         app.show(compose)

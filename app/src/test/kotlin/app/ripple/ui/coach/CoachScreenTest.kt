@@ -92,6 +92,22 @@ class CoachScreenTest {
     }
 
     @Test
+    fun `the weekly note stands out, and offers to tell of the next`() = runBlocking {
+        app.entries.save(EntryKind.Free("Quiche with onions"), app.now.minusDays(3))
+        app.claude.says(
+            "A mostly steady week: **gut fine on four days**, meh on one, and two I can't tell.\n\n" +
+                "- You slept shorter on Thursday and Friday, and wrote that you were tired both times\n" +
+                "- Onions came up twice. One of those evenings was meh, which says little yet\n\n" +
+                "If you want to know more about onions, two weeks without them would tell more than another week like this."
+        )
+        app.rounds.run()
+        app.show(compose, isCoachWanted = true)
+        compose.waitFor("Weekly note · 14 – 20 Dec")
+        compose.onNodeWithText("Notify me when the next one is ready").assertExists()
+        compose.draw("weekly-note-light")
+    }
+
+    @Test
     fun `an answer comes with what it rests on and what it saved`() = runBlocking {
         talk()
         openCoach()
