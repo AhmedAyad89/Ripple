@@ -175,14 +175,20 @@ private fun Gut(shown: Shown) {
     }
 }
 
-/** In a week a day's five strongest fit, and in a month only the strongest. The line under the card says so. */
+/** In a week a day's five strongest fit, and in a month only the strongest. */
+private val Shown.ticksThatFit get() = if (isWeek) 5 else 1
+
+/** Whether a day has more symptoms than are drawn, which the line under the card then says. */
+val Shown.leavesSymptomsOut: Boolean
+    get() = days.any { maxOf(it.gut.size, it.otherSymptoms.size) > ticksThatFit }
+
 @Composable
 private fun Ticks(name: String, shown: Shown, of: (DaySummary) -> List<Moment<Severity>>) {
     val color = MaterialTheme.colorScheme.onSurface
     Lane(name, 20.dp) {
         eachDay(shown.days) { x, day ->
             val all = of(day).map { it.what }
-            val fitting = all.sortedByDescending { it.strength }.take(if (shown.isWeek) 5 else 1).toMutableList()
+            val fitting = all.sortedByDescending { it.strength }.take(shown.ticksThatFit).toMutableList()
             // Those that fit, in the order they came.
             val drawn = all.filter { fitting.remove(it) }
             drawn.forEachIndexed { index, severity ->

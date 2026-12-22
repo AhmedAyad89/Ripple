@@ -9,9 +9,8 @@ the project chat: it starts every agent, each in its own thread. All agents run 
 3. **Merge.** When the review is clean and the checks pass, before the next pull request is reviewed.
 4. **Two reviews, side by side.** Big picture and product owner, once, when the whole milestone is merged.
 5. **Cleanup.** Threads fix what those two found. Their pull requests go through steps 2 and 3 too, but not step 4.
+   The milestone is then closed in [plan.md](plan.md), as described at the end of this page.
 6. **Go or wait.** The product owner says whether the next milestone starts now or needs Ahmed first.
-
-After milestone 2 we stop, so that Ahmed can use the app.
 
 ## Who does what
 
@@ -45,6 +44,10 @@ In [plan.md](plan.md), under the milestone it belongs to, in one line each:
 - **Decided by Ahmed:** his answers. Agents don't change these.
 - **Decided:** product choices made without Ahmed, with the reason.
 - **For Ahmed:** open questions, with what was assumed meanwhile, and phone checks. Delete each once he has answered.
+
+**When a milestone is closed**, shorten it to its results, what Ahmed decided, his open questions and the phone checks he
+has not done. A decision made without him that still matters moves to the design document it belongs to. Delete the rest;
+git keeps it.
 
 Add these lists only when there is something to put in them. A decision that changes a rule, the architecture or a
 design document is also corrected there. Technical choices go in the pull request description. This repository is
