@@ -4,8 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DatePicker
@@ -56,12 +58,19 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     val latest by model.shown.collectAsStateWithLifecycle()
     var isJumping by rememberSaveable { mutableStateOf(false) }
 
-    /** The day under the finger, or the first of the week, while it slides across the columns. A new span forgets it. */
+    /** The day that is marked, or the first of the week, until a second tap opens it. A new span forgets it. */
     var picked by remember(latest?.first, latest?.last) { mutableStateOf<RippleDay?>(null) }
+    val swipe = rememberSwipe(
+        content = latest?.let { it.zoom to it.first },
+        canGoLater = latest?.canGoLater == true,
+        onEarlier = model::earlier,
+        onLater = model::later
+    )
     BackHandler(enabled = latest?.canGoBack == true, onBack = model::back)
 
     Screen(
         stringResource(R.string.tab_overview),
+        Modifier.takesSwipes(swipe),
         action = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val round = MaterialTheme.colorScheme.surfaceVariant
@@ -84,51 +93,69 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     ) {
         val shown = latest ?: return@Screen
         Column {
-            SegmentedControl(Zoom.entries, shown.zoom, model::show, label = { stringResource(it.label) })
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SegmentedControl(Zoom.entries, shown.zoom, { model.show(it, picked) }, label = { stringResource(it.label) })
+            // As high as the button that comes with a mark, so that marking moves nothing.
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.earlier), model::earlier)
-                Text(
-                    picked?.let { shown.titleOf(it) } ?: shown.title(),
+                // In large text the button goes below the date.
+                FlowRow(
                     Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleLarge
-                )
+                    horizontalArrangement = Arrangement.Center,
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        picked?.let { shown.titleOf(it) } ?: shown.title(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    picked?.let {
+                        QuietButton(stringResource(R.string.open_picked), onClick = { model.open(it, shown.zoom) })
+                    }
+                }
                 IconAction(
                     R.drawable.ic_forward,
                     stringResource(R.string.later),
                     model::later,
-                    enabled = shown.last < shown.today
+                    enabled = shown.canGoLater
                 )
             }
         }
-        if (shown.zoom == Zoom.Day) {
-            OneDay(shown, entry, onOpen)
-        } else {
-            if (shown.zoom == Zoom.HalfYear) {
-                HalfYearCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
+        Column(Modifier.movesWith(swipe), Arrangement.spacedBy(12.dp)) {
+            if (shown.zoom == Zoom.Day) {
+                OneDay(shown, entry, onOpen)
             } else {
-                SpanCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
-            }
-            val hint = stringResource(
-                when (shown.zoom) {
-                    Zoom.HalfYear -> R.string.pick_week
-                    Zoom.Month -> R.string.pick_day
-                    else -> R.string.open_day
+                // The columns of a week are wide enough to hit, so that one tap will do.
+                val onPick = { day: RippleDay ->
+                    if (shown.zoom == Zoom.Week || day == picked) model.open(day, shown.zoom) else picked = day
                 }
-            )
-            val leftOut = if (shown.leavesSymptomsOut) " " + stringResource(R.string.strongest_drawn) else ""
-            Text(
-                hint + leftOut,
-                Modifier.padding(horizontal = 8.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
+                if (shown.zoom == Zoom.HalfYear) {
+                    HalfYearCard(shown, picked, onPick)
+                } else {
+                    SpanCard(shown, picked, onPick)
+                }
+                val hint = stringResource(
+                    when (shown.zoom) {
+                        Zoom.HalfYear -> R.string.pick_week
+                        Zoom.Month -> R.string.pick_day
+                        else -> R.string.open_day
+                    }
+                )
+                val leftOut = if (shown.leavesSymptomsOut) " " + stringResource(R.string.strongest_drawn) else ""
+                Text(
+                    hint + leftOut,
+                    Modifier.padding(horizontal = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
         if (isJumping) {
             JumpDialog(shown, onClose = { isJumping = false }, onPick = model::jumpTo)
         }
     }
 }
+
+private val Shown.canGoLater get() = last < today
 
 @Composable
 private fun Shown.titleOf(picked: RippleDay) =

@@ -60,7 +60,8 @@ anything that is not as described.
 4. **Connect Garmin.** In Garmin Connect, turn on sharing with Health Connect. In Ripple's Settings tap Garmin and
    allow everything, past data and background access too. After a minute or so the row says when it last read.
 5. **Compare.** Overview shows last night's sleep and the recent workouts, with the times Garmin Connect shows. Tap a
-   day in the week, go back, tap "Month" and slide a finger across the chart: is a day easy to hit?
+   day in the week, go back, tap "Month" and open three days: is a day easy to hit? Swipe
+   between weeks: does one ever change when you only meant to scroll?
 6. **Export again, before the next step.** Is the zip more than about 10 MB bigger? Then heart rate needs a smaller
    form.
 7. **Move the old record over.** Done on 22 December 2026: the old entries and nights are there. Keep the zip.
@@ -90,6 +91,11 @@ against a picture of Overview's month. Words on sleep written late in the evenin
 count for the day that is ending, and only after midnight for the coming morning: is that ever wrong?
 If Garmin hands over a night in pieces, one that ends between midnight and 02:00 counts for the day before, so the
 morning after would wrongly look short.
+
+**Decided by Ahmed**
+
+- In Overview a swipe goes to the earlier or later day, week, month or half year, and lifting the finger never opens
+  anything. A tap opens a day in a week. In a month and in six months it marks one, and a second tap opens it.
 
 **Decided**, and still to do
 

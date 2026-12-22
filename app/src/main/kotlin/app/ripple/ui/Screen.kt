@@ -27,13 +27,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Screen(
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     titleStyle: TextStyle = MaterialTheme.typography.headlineLarge,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {

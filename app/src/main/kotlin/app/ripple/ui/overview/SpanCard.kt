@@ -30,11 +30,10 @@ import java.time.Duration
 
 /**
  * A week or a month, with a column for each day, so that what happened on a day stands under one another. A tap on a
- * column opens the day. So does sliding across them, which says through [onPick] which day the finger is on: it is then
- * [picked].
+ * column picks its day.
  */
 @Composable
-fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay?) -> Unit, onOpen: (RippleDay) -> Unit) {
+fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
     RippleCard(padding = PaddingValues(12.dp)) {
         Box {
             Column {
@@ -57,8 +56,8 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay?) -> Unit, onO
                 shown.days.map { it.day },
                 last = shown.today,
                 picked,
+                canMark = !shown.isWeek,
                 onPick,
-                onOpen,
                 inWords = { shown.days[it].inWords(shown.today) },
                 Modifier.matchParentSize().padding(start = LaneNames)
             )
