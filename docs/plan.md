@@ -97,14 +97,14 @@ week or two.
 
 - [ ] Show the Coach tab, which is hidden until it works
 - [ ] Choose the coach's model by trying a few real questions
-- [ ] The read-only views it queries. Only entries have one today
+- [x] What it queries: a copy of the record with tables made for it, never the database itself
 - [ ] The conversation, with the read-only tools (`get_days`, `run_query`, web search)
 - [ ] `log_entry`, which passes on Ahmed's own words as a new entry
 - [ ] The setting that keeps glucose from the coach
-- [ ] A test that throws hostile queries at `run_query`: none may write
+- [x] A test that throws hostile queries at `run_query`: none may write
 - [ ] The notebook: notes with history, and the two pinned ones
 - [ ] Trials, and their spans on Overview
-- [ ] Building the days while the app is closed, which the daily look needs first
+- [x] The levels of the days when the app was closed: they are built anew whenever the coach is given the record
 - [ ] The daily look, the weekly review and the one weekly notification
 
 **Decided**

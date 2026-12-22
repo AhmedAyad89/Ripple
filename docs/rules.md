@@ -17,7 +17,7 @@ design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
 - **AI reads an entry when it is saved or corrected in words, and tags a food added by tap; code builds the days.**
   The day build makes no AI call, and neither does Overview.
 - **The coach changes nothing in the record.** It writes only its notebook, trials and messages, and can pass
-  on the user's own words as a new entry. Its queries run read-only.
+  on the user's own words as a new entry. Its queries run on a copy.
 - **Calm rules.** No warning, score or flag when food is logged. Tags stay off Today and
   the check sheet, where they would read as one. Neutral words: never "trigger", "suspect" or
   "culprit". No red. Never ask "any symptoms?". At most one notification a week.
