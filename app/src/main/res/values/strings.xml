@@ -256,6 +256,10 @@
     <string name="note_by_coach">Written by the coach · %1$s</string>
     <string name="note_by_you">Written by you · %1$s</string>
     <string name="note_text">What the note says</string>
+    <string name="note_changed">The coach wrote in this note meanwhile. This is what it says now. Take over what you want to keep: saving puts your text in its place, and this version stays in the history.</string>
+    <string name="note_discard_title">Discard what you wrote?</string>
+    <string name="note_discard">Discard</string>
+    <string name="note_keep_writing">Keep writing</string>
     <string name="note_talk">Talk about this note</string>
     <string name="note_talk_start">About your note “%1$s”: </string>
     <string name="note_history">History</string>

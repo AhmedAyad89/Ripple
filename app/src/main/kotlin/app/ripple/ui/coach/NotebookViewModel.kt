@@ -33,10 +33,19 @@ class NotebookViewModel @Inject constructor(private val notebook: Notebook, priv
 
     fun today(): RippleDay = RippleDay.of(OffsetDateTime.now(clock))
 
-    /** Writes what the user made of the note. [onDone] is only called when that worked. */
-    fun write(id: Note.Id, body: String, onDone: () -> Unit) {
+    /**
+     * Writes what the user made of the note when it said [was]. [onDone] is only called when that worked, and not when
+     * the coach has written there since.
+     */
+    fun write(id: Note.Id, body: String, was: String, onDone: () -> Unit) {
         viewModelScope.launch {
-            if (finish { notebook.write(id, body.trim(), Message.By.User) }) onDone() else problem = R.string.not_saved
+            var isWritten = false
+            val worked = finish { isWritten = notebook.write(id, body.trim(), was, Message.By.User) }
+            if (isWritten) {
+                onDone()
+            } else if (!worked) {
+                problem = R.string.not_saved
+            }
         }
     }
 

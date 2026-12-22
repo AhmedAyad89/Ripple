@@ -1,5 +1,6 @@
 package app.ripple.ui.coach
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -128,34 +131,36 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
     var showsHistory by rememberSaveable { mutableStateOf(false) }
     SayOnce(model.problem, model::problemShown)
     val note = notes?.find { it.id == id } ?: return
+    // What the note said when the user began to change it.
+    var before by rememberSaveable { mutableStateOf("") }
+    var asksToDiscard by rememberSaveable { mutableStateOf(false) }
+    val leaveEditing = {
+        if (text.text.toString() == before) isEditing = false else asksToDiscard = true
+    }
+    BackHandler(enabled = isEditing, onBack = leaveEditing)
     Screen(
         note.title,
         subtitle = note.version.at?.let { note.version.writtenBy(RippleDay.of(it).spoken(today)) },
         titleStyle = MaterialTheme.typography.headlineMedium,
-        action = { IconAction(R.drawable.ic_close, stringResource(R.string.close), onBack) }
+        action = {
+            IconAction(
+                R.drawable.ic_close,
+                stringResource(R.string.close),
+                onClick = if (isEditing) leaveEditing else onBack
+            )
+        }
     ) {
         if (isEditing) {
-            val speak = rememberSpeech(text::addWords)
-            RippleCard {
-                WordsField(
-                    text,
-                    stringResource(if (id == Pinned.AboutMe.id) R.string.about_me_empty else R.string.note_text),
-                    stringResource(R.string.note_text),
-                    Modifier.fillMaxWidth(),
-                    minHeight = 160.dp
-                )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconAction(R.drawable.ic_mic, stringResource(R.string.speak), speak)
-                    Row(Modifier.weight(1f), Arrangement.End) {
-                        QuietButton(stringResource(R.string.cancel), onClick = { isEditing = false })
-                        PrimaryButton(
-                            stringResource(R.string.save),
-                            onClick = { model.write(id, text.text.toString()) { isEditing = false } },
-                            enabled = text.text.isNotBlank() || id == Pinned.AboutMe.id
-                        )
-                    }
-                }
-            }
+            if (note.body != before) ChangedMeanwhile(note.body)
+            NoteEditor(
+                text,
+                hint = stringResource(if (id == Pinned.AboutMe.id) R.string.about_me_empty else R.string.note_text),
+                // Only About me may be left empty.
+                canSave = text.text.isNotBlank() || id == Pinned.AboutMe.id,
+                onCancel = leaveEditing,
+                // By now the user has seen what it says.
+                onSave = { model.write(id, text.text.toString(), was = note.body) { isEditing = false } }
+            )
             return@Screen
         }
         RippleCard {
@@ -171,6 +176,7 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
                 stringResource(R.string.edit),
                 onClick = {
                     text.setTextAndPlaceCursorAtEnd(note.body)
+                    before = note.body
                     isEditing = true
                 },
                 icon = R.drawable.ic_edit
@@ -189,9 +195,45 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
             )
         }
     }
+    if (asksToDiscard) {
+        AlertDialog(
+            onDismissRequest = { asksToDiscard = false },
+            confirmButton = {
+                QuietButton(stringResource(R.string.note_discard), onClick = {
+                    asksToDiscard = false
+                    isEditing = false
+                })
+            },
+            dismissButton = {
+                QuietButton(stringResource(R.string.note_keep_writing), onClick = { asksToDiscard = false })
+            },
+            title = { Text(stringResource(R.string.note_discard_title), style = MaterialTheme.typography.titleLarge) }
+        )
+    }
     if (showsHistory) {
         RippleSheet(onDismiss = { showsHistory = false }) {
-            History(model, note, today, onBringBack = { model.write(id, it) { showsHistory = false } })
+            History(model, note, today, onBringBack = { model.write(id, it, was = note.body) { showsHistory = false } })
+        }
+    }
+}
+
+@Composable
+private fun ChangedMeanwhile(body: String) = RippleCard {
+    Text(stringResource(R.string.note_changed), style = MaterialTheme.typography.bodyMedium)
+    Markdown(body, Modifier.padding(top = 12.dp))
+}
+
+@Composable
+private fun NoteEditor(text: TextFieldState, hint: String, canSave: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
+    val speak = rememberSpeech(text::addWords)
+    RippleCard {
+        WordsField(text, hint, stringResource(R.string.note_text), Modifier.fillMaxWidth(), minHeight = 160.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(R.drawable.ic_mic, stringResource(R.string.speak), speak)
+            Row(Modifier.weight(1f), Arrangement.End) {
+                QuietButton(stringResource(R.string.cancel), onCancel)
+                PrimaryButton(stringResource(R.string.save), onSave, enabled = canSave)
+            }
         }
     }
 }

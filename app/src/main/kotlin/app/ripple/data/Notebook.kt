@@ -60,25 +60,39 @@ class Notebook(private val database: RippleDatabase, private val clock: Clock) {
     /** Every version of a note, the latest first. */
     fun history(id: Note.Id): Flow<List<Version>> = dao.versions(id.value).map { rows -> rows.map { it.toVersion() } }
 
-    /** Starts a note. If there is one of that title, writes in it. */
-    suspend fun start(title: String, body: String, by: Message.By): Note.Id = database.withWriteTransaction {
-        val there = Pinned.entries.find { it.title.equals(title, ignoreCase = true) }?.id
-            ?: dao.titles().find { it.title.equals(title, ignoreCase = true) }?.let { Note.Id(it.id) }
-        val id = there ?: Note.Id(maxOf(dao.lastId() ?: 0, LAST_RESERVED) + 1)
-        if (there == null) dao.insert(NoteRow(id.value, title))
-        write(id, body, by)
-        id
+    /** Starts a note. Null when there is one of that title. */
+    suspend fun start(title: String, body: String, by: Message.By): Note.Id? = database.withWriteTransaction {
+        val titles = Pinned.entries.map { it.title } + dao.titles()
+        if (titles.any { it.equals(title, ignoreCase = true) }) return@withWriteTransaction null
+        val id = maxOf(dao.lastId() ?: 0, LAST_RESERVED) + 1
+        dao.insert(NoteRow(id, title))
+        add(id, body, by)
+        Note.Id(id)
     }
 
-    /** Writes [body] in place of what the note said, unless it says that already. */
-    suspend fun write(id: Note.Id, body: String, by: Message.By): Unit = database.withWriteTransaction {
+    /**
+     * Writes [body] in place of [was], which is what the writer saw. When the note says something else by now, nothing is
+     * written and this is false, so that nobody replaces what they have not seen.
+     */
+    suspend fun write(id: Note.Id, body: String, was: String, by: Message.By): Boolean = database.withWriteTransaction {
         val pinned = Pinned.entries.find { it.id == id }
-        if (body == (dao.body(id.value) ?: pinned?.atFirst)) return@withWriteTransaction
-        if (pinned != null) dao.insert(NoteRow(id.value, pinned.title))
+        val written = dao.body(id.value)
+        if (was != (written ?: pinned?.atFirst)) return@withWriteTransaction false
+        if (body == was) return@withWriteTransaction true
+        if (pinned != null && written == null) {
+            dao.insert(NoteRow(id.value, pinned.title))
+            // So that it can be brought back too.
+            if (was.isNotEmpty()) add(id.value, was, Message.By.Coach)
+        }
+        add(id.value, body, by)
+        true
+    }
+
+    private suspend fun add(id: Long, body: String, by: Message.By) {
         val now = OffsetDateTime.now(clock)
         val at = now.toInstant().toEpochMilli()
         dao.insert(
-            NoteVersionRow(noteId = id.value, body = body, by = by.stored, at = at, utcOffset = now.offset.totalSeconds)
+            NoteVersionRow(noteId = id, body = body, by = by.stored, at = at, utcOffset = now.offset.totalSeconds)
         )
     }
 
@@ -128,8 +142,8 @@ internal interface NoteDao {
     @Query("SELECT MAX(id) FROM note")
     suspend fun lastId(): Long?
 
-    @Query("SELECT * FROM note")
-    suspend fun titles(): List<NoteRow>
+    @Query("SELECT title FROM note")
+    suspend fun titles(): List<String>
 
     @Query("SELECT body FROM note_version WHERE note_id = :noteId ORDER BY id DESC LIMIT 1")
     suspend fun body(noteId: Long): String?

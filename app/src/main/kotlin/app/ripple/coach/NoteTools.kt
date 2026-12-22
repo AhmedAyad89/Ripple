@@ -10,10 +10,10 @@ import app.ripple.data.Notebook
 import app.ripple.data.Work
 import kotlinx.coroutines.flow.first
 
-/** What the coach can do with its notebook. [notes] is how it read when the coach was asked. */
+/** What the coach can do with its notebook. [notes] is how it read when the coach was asked, the pinned ones in full. */
 internal class NoteTools(private val notebook: Notebook, notes: List<Note>, private val today: RippleDay) {
-    /** How each note read when the coach last saw it, so that it can't write over what the user changed since. */
-    private val seen = notes.associate { it.id to it.body }.toMutableMap()
+    /** What the coach saw of each note in full, so that it can't write over anything it doesn't know of. */
+    private val seen = notes.filter { it.isPinned }.associate { it.id to it.body }.toMutableMap()
 
     /** The notes it wrote in so far. */
     var written = emptyList<Work.WrittenNote>()
@@ -68,26 +68,22 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
         val body = note?.body.orEmpty()
         val dated = "- $today: ${line.replace(Regex("\\s+"), " ")}"
         // An answer that starts over after trouble with the connection says the same again.
-        if (dated in body.lines()) return ToolResult("It is there already.")
-        val start = when {
-            DAY_BY_DAY_HEADING in body.lines() -> body.trimEnd() + "\n"
-            body.isBlank() -> "$DAY_BY_DAY_HEADING\n"
-            else -> body.trimEnd() + "\n\n$DAY_BY_DAY_HEADING\n"
+        if (note != null && dated in body.lines()) {
+            written(note.id, note.title)
+            return ToolResult("It is there already.")
         }
-        val sawAll = note == null || seen[note.id] == note.body
-        return save(note, title, start + dated, sawAll)
+        return save(note, title, body.withLine(dated), sawAll = note == null || seen[note.id] == body)
     }
 
     private suspend fun write(title: String, body: String): ToolResult {
         if (body.isEmpty()) return problem("A note can't be empty.")
         val note = find(title)
-        if (note != null && seen[note.id] != note.body) {
-            seen[note.id] = note.body
-            return problem(
-                "This note reads differently from what you saw. Nothing was written. It says now:\n\n${note.body}"
-            )
-        }
-        return save(note, title, body, sawAll = true)
+        return if (note != null && seen[note.id] != note.body) unseen(note) else save(note, title, body, sawAll = true)
+    }
+
+    private fun unseen(note: Note): ToolResult {
+        seen[note.id] = note.body
+        return problem("Nothing was written, since you haven't seen what this note says now:\n\n${note.body}")
     }
 
     private suspend fun save(note: Note?, title: String, body: String, sawAll: Boolean): ToolResult {
@@ -98,11 +94,15 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
         val id = if (note == null) {
             notebook.start(title, body, Message.By.Coach)
         } else {
-            note.id.also { notebook.write(it, body, Message.By.Coach) }
-        }
+            note.id.takeIf { notebook.write(it, body, was = note.body, Message.By.Coach) }
+        } ?: return problem("The user wrote in this note just now. Read it and try again.")
         if (sawAll) seen[id] = body
-        written = (written + Work.WrittenNote(id.value, note?.title ?: title)).distinct()
+        written(id, note?.title ?: title)
         return ToolResult("Written.")
+    }
+
+    private fun written(id: Note.Id, title: String) {
+        written = (written + Work.WrittenNote(id.value, title)).distinct()
     }
 
     private companion object {
@@ -113,6 +113,18 @@ internal class NoteTools(private val notebook: Notebook, notes: List<Note>, priv
         const val DAY_BY_DAY_HEADING = "## $DAY_BY_DAY"
         const val MOST_TITLE = 60
         const val MOST_BODY = 10_000
+
+        /** With [line] as the last one under "Day by day", which need not be the last part of the note. */
+        fun String.withLine(line: String): String {
+            val lines = trimEnd().lines()
+            val heading = lines.indexOfFirst { it.trimEnd() == DAY_BY_DAY_HEADING }
+            if (heading < 0) {
+                return listOf(trimEnd(), "$DAY_BY_DAY_HEADING\n$line").filter { it.isNotEmpty() }.joinToString("\n\n")
+            }
+            val part = lines.drop(heading + 1).takeWhile { !it.startsWith("#") }.dropLastWhile { it.isBlank() }
+            val end = heading + 1 + part.size
+            return (lines.take(end) + line + lines.drop(end)).joinToString("\n")
+        }
     }
 }
 

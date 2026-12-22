@@ -248,7 +248,7 @@ class CoachTest {
 
     @Test
     fun `it has the pinned notes in full before it, and how the others begin`() = runBlocking {
-        notebook.write(Pinned.AboutMe.id, "Magnesium at night.\nHives from hazelnuts.", Message.By.User)
+        notebook.write(Pinned.AboutMe.id, "Magnesium at night.\nHives from hazelnuts.", was = "", Message.By.User)
         notebook.start("Onions", "## How it looks now\nFine so far.\nMore below.", Message.By.Coach)
         val (onions, none) = results("Hi", read("onions"), read("Garlic"))
 
@@ -269,6 +269,7 @@ class CoachTest {
             write("About me", "Magnesium at night."),
             add("Sleep", "First night with\nmagnesium."),
             add("Sleep", "First night with magnesium."),
+            read("Sleep"),
             write("sleep", "## How it looks now\nToo early to say."),
             add("Sleep", "Slept well."),
             write("Empty", " ")
@@ -287,11 +288,44 @@ class CoachTest {
     }
 
     @Test
-    fun `it can't write over what the user changed meanwhile`() = runBlocking {
-        val onions = notebook.start("Onions", "Fine so far.", Message.By.Coach)
+    fun `how the coach counts at first can be brought back`() = runBlocking {
+        val id = Pinned.Conventions.id
+        val atFirst = note("How I count and judge").body
+        assertFalse(notebook.write(id, "Count weeks.", was = "Something else", Message.By.User))
+        assertTrue(notebook.write(id, "Count weeks.", was = atFirst, Message.By.User))
+        assertEquals(listOf("Count weeks.", atFirst), notebook.history(id).first().map { it.body })
+        assertEquals("no second one of a title", null, notebook.start("about ME", "Me", Message.By.Coach))
+    }
+
+    @Test
+    fun `a line goes to its part of the note, and is named again when the answer starts over`() = runBlocking {
+        notebook.start("Onions", "Fine.\n\n## Day by day\n- 2026-12-01: Soup.\n\n## Mine\nMy part.", Message.By.User)
+        claude.says { use ->
+            use(add("Onions", "Quiche."))
+            ClaudeReply.Offline
+        }
+        messages.say("Had quiche")
+        coach.answer()
+        claude.says { use ->
+            use(add("Onions", "Quiche."))
+            ok("Noted.")
+        }
+        coach.answer()
+        assertEquals(
+            "Fine.\n\n## Day by day\n- 2026-12-01: Soup.\n- 2026-12-21: Quiche.\n\n## Mine\nMy part.",
+            note("Onions").body
+        )
+        assertEquals(listOf("Onions"), talk().last().work.notes.map { it.title })
+    }
+
+    @Test
+    fun `it can't write over what it has not seen`() = runBlocking {
+        val onions = notebook.start("Onions", "Fine so far.\nMY OWN LINE", Message.By.User)!!
         val results = mutableListOf<ToolResult>()
         claude.says { use ->
-            notebook.write(onions, "Not fine at all.", Message.By.User)
+            results += use(write("Onions", "Fine."))
+            results += use(read("Onions"))
+            notebook.write(onions, "Not fine at all.", was = "Fine so far.\nMY OWN LINE", Message.By.User)
             results += use(add("Onions", "A quiet day."))
             results += use(write("Onions", "Fine."))
             results += use(write("Onions", "Not fine, they say."))
@@ -299,10 +333,11 @@ class CoachTest {
         }
         messages.say("Hi")
         coach.answer()
-        assertEquals(listOf(false, true, false), results.map { it.isError })
-        assertTrue("Not fine at all." in results[1].text)
+        assertEquals(listOf(true, false, false, true, false), results.map { it.isError })
+        assertTrue("MY OWN LINE" in results[0].text)
+        assertTrue("Not fine at all." in results[3].text)
         assertEquals(
-            listOf("Not fine, they say.", "Not fine at all.", "Fine so far."),
+            listOf("Not fine, they say.", "Not fine at all.", "Fine so far.\nMY OWN LINE"),
             notebook.history(onions).first().map { it.body }.filterNot { "Day by day" in it }
         )
     }

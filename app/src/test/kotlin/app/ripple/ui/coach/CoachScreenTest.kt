@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
 import app.ripple.claude.Said
 import app.ripple.claude.ToolCall
@@ -110,7 +111,7 @@ class CoachScreenTest {
     @Test
     fun `a note can be read, changed, brought back and talked about`() = runBlocking {
         app.clock.now -= Duration.ofDays(3)
-        val onions = app.notes.start("Onions", "## How it looks now\nToo early to say.", Message.By.Coach)
+        val onions = app.notes.start("Onions", "## How it looks now\nToo early to say.", Message.By.Coach)!!
         app.clock.now += Duration.ofDays(3)
         app.messages.say("Onions were fine again")
         val body = "## How it looks now\nGoing without trouble so far: gut was bad on **1 of 13** days with a level " +
@@ -122,7 +123,7 @@ class CoachScreenTest {
             ClaudeReply.Ok(Said("Good to hear."), "model")
         }
         app.coach.answer()
-        app.notes.write(Pinned.AboutMe.id, "Magnesium at night. No allergies.", Message.By.User)
+        app.notes.write(Pinned.AboutMe.id, "Magnesium at night. No allergies.", was = "", Message.By.User)
         openCoach()
         compose.waitFor("In the notebook · Onions")
         compose.onNodeWithText("Notebook").performClick()
@@ -149,6 +150,38 @@ class CoachScreenTest {
         compose.onNodeWithText("Talk about this note").performClick()
         compose.waitFor("Good to hear.")
         assertEquals("About your note “Onions”: ", app.coachModel.text.text.toString())
+    }
+
+    @Test
+    fun `an edit is not lost, nor what the coach wrote meanwhile`() = runBlocking {
+        openCoach()
+        compose.onNodeWithText("Notebook").performClick()
+        compose.waitFor("About me")
+        compose.onNodeWithText("About me").performClick()
+        compose.waitFor("Edit")
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Vitamin D")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitFor("Discard what you wrote?")
+        compose.onNodeWithText("Keep writing").performClick()
+
+        app.notes.write(Pinned.AboutMe.id, "Hives from hazelnuts.", was = "", Message.By.Coach)
+        compose.waitFor("Hives from hazelnuts.")
+        compose.draw("note-changed-light")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitFor("Written by you · Today")
+        assertEquals(
+            listOf("Vitamin D", "Hives from hazelnuts."),
+            app.notes.history(Pinned.AboutMe.id).first().map { it.body }
+        )
+
+        compose.onNodeWithText("Edit").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(" at noon")
+        Espresso.pressBack()
+        compose.waitFor("Discard what you wrote?")
+        compose.onNodeWithText("Discard").performClick()
+        compose.waitFor("Vitamin D")
+        assertEquals(2, app.notes.history(Pinned.AboutMe.id).first().size)
     }
 
     @Test
