@@ -25,6 +25,8 @@ renaming a meal earn their place?
 - Dictation listens inside Ripple until he taps Done, since the phone's own prompt stops at a pause. It may
   use the phone's speech service, also when that goes online.
 - Unattended backup does not have to come before the imports. Until it exists, his own export is the only copy.
+- How an earlier day was can be tapped too, the morning after or later, on Overview's day. Asked and decided on
+  22 December 2026, built in milestone 4.
 
 ## 3. Imports and Overview
 
@@ -75,7 +77,7 @@ anything that is not as described.
 - [x] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [x] The six-month zoom
 - [x] Search, and a page for any food, tag or symptom
-- [x] The taps of Today for earlier days too, on Overview's day. Decided by Ahmed on 22 December 2026
+- [x] The taps of Today for earlier days too, on Overview's day
 - [x] The sleep level from the watch, against the usual night. The numbers are a first guess, not yet tuned: 45 minutes
       under the median of the last 28 nights is meh, 90 is bad. Shipping them before trying them on his nights was Claude's
       choice, not Ahmed's. Levels are built anew from the record, so new numbers reach every old day too
