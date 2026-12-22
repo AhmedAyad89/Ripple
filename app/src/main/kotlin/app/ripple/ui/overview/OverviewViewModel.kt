@@ -40,6 +40,7 @@ data class Shown(
     /** What the user logged, but for six months, and what a watch recorded. */
     val entries: List<Entry>,
     val recorded: List<HealthEvent>,
+    /** Not for six months, and null when there are too few nights. */
     val usualSleep: ClosedRange<Duration>?,
     /** Every reading, for a single day. For more, each day's [DaySummary.glucose] has to do. */
     val readings: List<GlucoseReading>,
@@ -68,13 +69,14 @@ class OverviewViewModel @Inject constructor(
 
     private fun load(place: Place): Flow<Shown> {
         val (first, last) = place.span()
+        val isHalfYear = place.zoom == Zoom.HalfYear
         val nightsFrom = minOf(first, last - (NIGHTS - 1))
         val readings = if (place.zoom == Zoom.Day) glucose.on(first) else flowOf(emptyList())
         return combine(
-            // Six months show no single entry, and would be long to load.
-            if (place.zoom == Zoom.HalfYear) flowOf(emptyList()) else entries.between(first, last),
+            // Six months show no single entry and no glucose, and would be long to load.
+            if (isHalfYear) flowOf(emptyList()) else entries.between(first, last),
             health.sessions(nightsFrom, last),
-            glucose.days(first, last),
+            if (isHalfYear) flowOf(emptyMap()) else glucose.days(first, last),
             readings,
             levels.between(first, last)
         ) { entries, recorded, glucoseDays, readings, levels ->
@@ -87,7 +89,7 @@ class OverviewViewModel @Inject constructor(
                 summarize(first, last, entries, recorded, glucoseDays, levels),
                 entries,
                 recorded.filter { it.day >= first },
-                usualSleep(nights),
+                if (isHalfYear) null else usualSleep(nights),
                 readings,
                 canGoBack = place.cameFrom != null
             )

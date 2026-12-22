@@ -40,6 +40,10 @@ fun List<DaySummary>.meanSleep(): Duration? = mapNotNull {
     it.slept
 }.ifEmpty { null }?.let { nights -> nights.reduce(Duration::plus).dividedBy(nights.size.toLong()) }
 
+/** Each two that follow one another, for a line to join. It breaks where one is missing. */
+fun <T : Any> List<T?>.joined(): List<Pair<T, T>> =
+    zipWithNext { from, to -> if (from != null && to != null) from to to else null }.filterNotNull()
+
 /** Something at an [hour] of its day, counted from midnight, so that 01:30 the night after is 25.5. */
 data class Moment<out T>(val hour: Float, val what: T)
 

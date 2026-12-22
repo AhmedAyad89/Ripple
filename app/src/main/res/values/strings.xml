@@ -94,6 +94,8 @@
     <string name="how_weeks_went_note">days a week · pale = a guess</string>
     <string name="week_of">Week of %1$s</string>
     <string name="level_unknown">Unknown</string>
+    <string name="guess">Guess</string>
+    <string name="nothing_known">nothing known</string>
     <string name="dashed_is_a_guess">dashed = a guess</string>
     <string name="level_tapped">%1$s %2$s</string>
     <string name="level_guessed">%1$s perhaps %2$s</string>
@@ -124,6 +126,10 @@
     <string name="food">Food</string>
     <string name="other">Other</string>
     <string name="minutes">%1$d min</string>
+    <plurals name="guesses">
+        <item quantity="one">%1$d of them a guess</item>
+        <item quantity="other">%1$d of them guesses</item>
+    </plurals>
     <plurals name="entries">
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>

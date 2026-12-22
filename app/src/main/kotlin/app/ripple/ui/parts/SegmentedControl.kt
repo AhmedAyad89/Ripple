@@ -56,8 +56,8 @@ fun <T> SegmentedControl(
                 Text(
                     label(option),
                     color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-                    // A large font has to fit four of them beside each other.
-                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+                    // Four of them have to fit beside each other on a narrow phone, with its font at twice the size too.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 4.5.sp, maxFontSize = style.fontSize),
                     softWrap = false,
                     maxLines = 1,
                     style = style

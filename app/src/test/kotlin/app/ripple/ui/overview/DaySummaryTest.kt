@@ -7,6 +7,7 @@ import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
+import app.ripple.core.HealthEvent
 import app.ripple.core.Level
 import app.ripple.core.Meal
 import app.ripple.core.Reading
@@ -114,6 +115,18 @@ class DaySummaryTest {
             listOf(night("night", "2026-12-20T23:00+01:00", "2026-12-21T07:00+01:00"))
         )
         assertEquals(5 to 0, one.logged to two.logged)
+    }
+
+    @Test
+    fun `the line through the weeks breaks where one has no night`() {
+        // A week later each, and an hour longer.
+        fun night(week: Long): HealthEvent {
+            val asleep = OffsetDateTime.parse("2026-12-20T23:00+01:00").plusWeeks(week)
+            return night("night$week", "$asleep", "${asleep.plusHours(7 + week)}")
+        }
+        val means = summarize(monday, monday + 34, emptyList(), listOf(night(0), night(1), night(3), night(4)))
+            .chunked(7).map { it.meanSleep()?.toHours() }
+        assertEquals(listOf(7L to 8L, 10L to 11L), means.joined())
     }
 
     @Test

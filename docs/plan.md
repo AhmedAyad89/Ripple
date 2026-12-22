@@ -100,6 +100,11 @@ settled only once real nights have come in.
 "can't fall asleep" at 23:40, count for the day that is ending, and only after midnight for the coming morning: is that
 ever wrong?
 
+**For Ahmed**
+
+- The rules say that a guess is dashed. In six months the blocks are too small for dashes, so a guess is paler there.
+  Assumed: that is fine.
+
 ## 5. Coach
 
 **Done when** the coach has written a weekly note worth reading, and a trial has been started by talking to it.

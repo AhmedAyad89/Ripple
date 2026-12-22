@@ -69,15 +69,19 @@ fun LevelsCard(levels: Map<Axis, DayLevel>) {
 
 /** What the marks mean. */
 @Composable
-fun LevelLegend(modifier: Modifier = Modifier) = FlowRow(
+fun LevelLegend(
+    modifier: Modifier = Modifier,
+    levels: List<DayLevel?> = Level.entries.map { DayLevel(it, isTapped = true) } + null,
+    mark: @Composable (DayLevel?) -> Unit = { LevelMark(it) }
+) = FlowRow(
     modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     Arrangement.spacedBy(12.dp)
 ) {
-    (Level.entries + null).forEach { level ->
+    levels.forEach { level ->
         Row(Modifier, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-            LevelMark(level?.let { DayLevel(it, isTapped = true) })
+            mark(level)
             Text(
-                stringResource(level?.label ?: R.string.level_unknown),
+                stringResource(if (level?.isTapped == false) R.string.guess else level.label),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
