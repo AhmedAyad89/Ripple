@@ -492,6 +492,35 @@ class RippleScreenTest {
     }
 
     @Test
+    fun `only when symptoms are left out does Overview say which are drawn`() = runBlocking {
+        val week = "Tap a day to open it."
+        val month = "Tap or slide across the chart to open a day."
+        val note = " Where a day’s symptoms don’t fit, the strongest are drawn."
+
+        suspend fun symptoms(vararg axes: String) {
+            app.entries.save(EntryKind.Free("not well"), app.now.minusDays(1), timeTapped = true)
+            val all = axes.joinToString { """{"name":"Made up","axis":"$it","severity":"mild","startedAt":null}""" }
+            app.claude.answers("""{"title":"Not well","occurredAt":null,"meal":null,"symptoms":[$all]}""")
+            app.reader.catchUp()
+        }
+        symptoms("gut", "energy")
+        app.show(compose)
+        openOverview("Week")
+        compose.waitFor(week)
+        compose.onNodeWithText("Month").performClick()
+        compose.waitFor(month)
+        symptoms("energy")
+        compose.waitFor(month + note)
+        compose.onNodeWithText("Week").performClick()
+        compose.waitFor(week)
+        symptoms("gut", "gut", "gut", "gut")
+        compose.waitForTruth { app.overview.shown.value?.days?.maxOf { it.gut.size } == 5 }
+        compose.waitFor(week)
+        symptoms("gut")
+        compose.waitFor(week + note)
+    }
+
+    @Test
     fun `usual sleep needs seven nights, and a nap is none`() = runBlocking {
         fun night(day: Int) = night("night$day", "2026-12-${day}T00:00+01:00", "2026-12-${day}T07:00+01:00")
         app.health.keep((10..15).map(::night) + night("nap", "2026-12-16T15:00+01:00", "2026-12-16T15:20+01:00"))

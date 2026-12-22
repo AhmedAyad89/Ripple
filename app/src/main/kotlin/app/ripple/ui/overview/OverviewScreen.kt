@@ -92,8 +92,9 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
         } else {
             SpanCard(shown, picked, onPick = { picked = it }, onOpen = model::open)
             val hint = stringResource(if (shown.zoom == Zoom.Week) R.string.open_day else R.string.pick_day)
+            val leftOut = if (shown.leavesSymptomsOut) " " + stringResource(R.string.strongest_drawn) else ""
             Text(
-                hint + " " + stringResource(R.string.strongest_drawn),
+                hint + leftOut,
                 Modifier.padding(horizontal = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall

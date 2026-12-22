@@ -29,10 +29,8 @@ Delete code nothing uses, and trim what is copied from old Ripple.
 Stack, added when first needed: Compose, Room 3 (`androidx.room3`), WorkManager, Hilt, Health Connect,
 the Anthropic Java SDK. Tests use JUnit and Robolectric.
 
-Old Ripple is the `AhmedAyad89/glucolens` repository. For milestone 3, copy its Health Connect and
-Juggluco code and trim it to what is needed here; don't rebuild it from scratch.
-It is private, so a thread must add it to its session first. This repository is public, so check copied code and
-test data for personal data before committing.
+Old Ripple is the `AhmedAyad89/glucolens` repository. It is private, so a thread must add it to its session first. This
+repository is public, so check copied code and test data for personal data before committing.
 
 Colours, type, corners and the card shadow come from the theme in `ui/Theme.kt`. Never write a colour or font size in
 a screen. Build screens from the shared parts in `ui/parts` first; `PartsTest` draws them all, so add a new one there.

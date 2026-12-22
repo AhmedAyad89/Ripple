@@ -5,9 +5,10 @@ Read this before changing data, the AI calls, the coach or anything the user see
 design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
 
 - **The raw record is never rewritten.** A correction is a new row. What the AI read and the computed days
-  can always be rebuilt from it.
-- **Never lose an entry.** It is saved before anything touches the network. Once the app is in daily use,
-  every schema change has a tested migration; never use a destructive one.
+  can always be rebuilt from it. The one exception is what came through Health Connect: it is replaced or dropped when
+  Health Connect corrects or deletes it, or when another record takes its place.
+- **Never lose an entry.** It is saved before anything touches the network. Every schema change
+  has a tested migration; never use a destructive one.
 - **A day runs from 02:00 to 02:00**, by the entry's time in effect and its offset: use `RippleDay`, never a bare date.
   A night belongs to the morning it ends on. A day with nothing logged is a gap, never a fine day.
 - **The user's hand beats a guess**, also one made later from newer words, and the two look different: solid is the

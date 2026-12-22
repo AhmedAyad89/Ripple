@@ -8,28 +8,12 @@ What each part does is in the [concept](https://claude.ai/artifact/FtvHvjjh29NmX
 
 ## 1. Skeleton
 
-**Done when** a merge to `main` puts a signed APK on the Releases page and it opens on the phone.
-
-- [x] Project with `core` and `app`, the theme, the three tabs, the 02:00 day, CI
-- [x] The signing key and its four secrets (see the README)
-- [x] Database with the raw record: `entry`, `entry_photo`, `entry_edit`
-- [x] The first shared parts: card, entry row, chip, segmented control, sheet
-
-Checked on the phone: the APK installs, opens and updates over an older one.
+Done. A merge to `main` puts a signed APK on the Releases page.
 
 ## 2. Logging
 
-**Done when** a day can be logged entirely in Ripple, offline too, and the data can be saved and restored.
-Daily use starts here.
-
-- [x] Today: the one input (text, photos, dictation), saved at once, and the day's entries
-- [x] Settings with the Claude API key and this month's cost
-- [x] The AI reading, in the background: meals, ingredients, foods with tags, symptoms; retry on failure
-- [x] The check sheet and Entry detail: quick taps and corrections in words
-- [x] The time in effect, in the `entry_now` view, which every reader of time uses
-- [x] Earlier days: Overview shows one day's entries with arrows to the day before and after, nothing more yet
-- [x] The bowel movement sheet and the "how was today" taps
-- [x] Export everything to a zip, and restore from it, with a test that nothing changed on the way
+Done, and in daily use since 22 December 2026. A day can be logged entirely in Ripple, offline too: words, photos and
+dictation, read by Claude and corrected by tap or in words. Everything can be exported and restored.
 
 *Check on real use:* are readings right often enough that correcting them is rare? Do the check sheet, the mic and
 renaming a meal earn their place?
@@ -46,69 +30,56 @@ renaming a meal earn their place?
 - **After some weeks of use:** does he often want to tap how a day was on the morning after? Today only takes taps for
   today, and an earlier day's tap can be deleted but not set again. Assumed: rarely, and words will do ("yesterday was
   meh"). If often, the same taps go on Overview's day.
-- **Phone check:** dictate a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the
-  phone beep at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word.
-  Then dictate, press the power button and unlock: the green microphone dot must be gone, and the words still there.
-
-Checked on the phone by Ahmed on 22 December: everything on the phone check works, export and restore included.
 
 ## 3. Imports and Overview
 
-**Done when** the last weeks can be seen on one screen: meals, symptoms, sleep, workouts and any glucose.
+Built. Overview shows meals, symptoms, sleep, workouts and any glucose by day, week and month. Sleep and workouts come
+from Garmin through Health Connect, glucose from Juggluco, and the old record from old Ripple's export.
 
-- [x] First, a `day` column on `entry_now`, in the first database migration, tested against `RippleDay`
-- [x] A few made-up entries to re-run by hand, before the first change to the reading prompt (`ReadingExamples`)
-- [x] Garmin sleep and workouts through Health Connect, listed in Overview's day. Steps, heart rate, resting heart
-      rate and HRV are kept too, for later milestones
-- [x] Overview by day, week and month. No HRV line yet: it is worth adding only if Garmin turns out to write HRV
-- [x] Juggluco glucose, behind its switch. Only what Juggluco sends as it is measured: asking its web server for what
-      was missed would be a second network connection, which the rules don't allow
-- [x] The one-time import from old Ripple. Meals and notes of the last 2 months are read again. An older meal keeps its
-      name, words and photos, but has no ingredients. Left behind: walks that old Ripple found in the steps, calories,
-      nutrition figures, a workout's distance and heart rate figures, a night's title, the glucose trend, and which photo
-      a note was about
-- [ ] The old-Ripple release that exports the zip (in `AhmedAyad89/glucolens`)
+- [ ] The old-Ripple release that exports the zip (in `AhmedAyad89/glucolens`): built, and waits for step 1 below
 
-**Decided**
+**Decided**, and still to do
 
-- Reading Garmin data needs access in the background and to past data, not only to sleep and exercise. Without them
-  Health Connect leaves records out and doesn't say so, and Ripple would take what is missing for good.
-- Overview marks each day on which anything was logged, since an unread entry or a plain note leaves no other mark there.
-- A day with only a nap has no night: Overview counts sleep of 3 hours or more, or a shorter one that is partly between
-  00:00 and 06:00 and ends after 02:00, and adds naps to it.
-- Overview shows all glucose in the record. The switch only decides whether new readings are taken in, so switching it
-  off, or restoring on a new phone, hides nothing.
-- Each glucose reading keeps its sensor's name. While two are worn, the day shows a line for each, and a day's range and
-  mean count the readings of both.
-- The band in the glucose drawing, 3.9 to 7.8 mmol/L, is old Ripple's default range and only helps to read the height.
-  It isn't called a target, as on the canvas, since that would make it a score.
-- The import from old Ripple can be repeated, to finish one that broke off or to add what was logged since. What is here
-  already stays as it is, also if it was changed or deleted in old Ripple later: it is a move, not a sync.
-- A name the user gave a meal in old Ripple holds as a rename. What old Ripple took for no food comes over as an entry,
-  not as a meal.
-- A note on a night in old Ripple becomes an entry at the end of that night, so that it is on the night's day.
+- An HRV line in Overview only if Garmin turns out to write HRV to Health Connect.
+- "Import from old Ripple" leaves Settings, with its code, once Ahmed has moved over and stopped using old Ripple. The old
+  names and numbers stay with the entries.
 
 **For Ahmed**
 
-- A night or workout that vanishes from Health Connect stays in Ripple, unless Health Connect reports it deleted or
-  another record has taken its place. Assumed that keeping it is right.
+- Dictation sends what he says to the phone's speech service, which may use the internet, while the rules say that data
+  goes only to the Claude API. Is that service allowed, or must speech stay on the phone? Assumed: allowed, as with the
+  speech prompt before.
 
 **Phone check, for Ahmed**
 
-1. In Garmin Connect, let it write to Health Connect. Then in Ripple's Settings tap Garmin and allow everything asked,
-   past data and background access too. The row should say Connected, and within a minute or so when it last read. If
-   it says "Not available", Health Connect is missing, switched off or too old.
-2. Export just before connecting, and again after the first read. If the zip grew by more than about 10 MB, tell
-   Claude: heart rate then needs a smaller form.
-3. Overview shows last night's sleep and recent workouts, with the times Garmin Connect shows.
-4. In Health Connect, does Garmin Connect write "Heart rate variability"? Garmin's published list suggests it doesn't,
-   and then there is no HRV to show.
-5. How soon after waking does the night appear?
-6. If a sensor is worn: switch on Glucose sensor in Settings and tick app.ripple in Juggluco. Do readings arrive in
-   Overview's day, also while Ripple is closed?
-7. Update old Ripple, export from its settings, and import that zip in this app's Settings. Are the old meals and nights
-   in Overview, with their photos?
-8. Overview opens on a week. Tap a day in it, go back, and slide a finger across the month: is a day easy to hit?
+In this order: about 20 minutes, a look the next morning, and an hour's wait if a sensor is worn. Tell Claude about
+anything that is not as described.
+
+1. **Publish old Ripple's update.** Signed in to GitHub, open [the prepared
+   release](https://github.com/AhmedAyad89/glucolens/releases/new?tag=v0.4.0&target=main&title=v0.4.0) and tap
+   "Publish release". Its APK appears some minutes later; go on meanwhile.
+2. **Make a safety copy.** In Ripple's Settings tap "Export everything", and note how big the zip is; the phone's
+   Files app shows it. Then install the [newest Ripple](https://github.com/AhmedAyad89/Ripple/releases/latest),
+   v0.1.62 or later, over the one you have. Don't import with an earlier one.
+3. **Dictate** a few sentences with a pause of about 10 seconds. Are all the words there after Done? Does the phone
+   beep at the pause? Then its speech service ends there and Ripple starts it again, which can drop a word. Dictate
+   again, press the power button and unlock: the green microphone dot must be gone, and the words still there.
+4. **Connect Garmin.** In Garmin Connect, turn on sharing with Health Connect. In Ripple's Settings tap Garmin and
+   allow everything, past data and background access too. After a minute or so the row says when it last read.
+5. **Compare.** Overview shows last night's sleep and the recent workouts, with the times Garmin Connect shows. Tap a
+   day in the week, go back, tap "Month" and slide a finger across the chart: is a day easy to hit?
+6. **Export again, before the next step.** Is the zip more than about 10 MB bigger? Then heart rate needs a smaller
+   form.
+7. **Move the old record over**, before 20 January 2027: meals older than 2 months come over without ingredients.
+   Install `Ripple-0.4.0.apk` from [old Ripple's releases](https://github.com/AhmedAyad89/glucolens/releases) over the
+   old app. If Android refuses, **don't uninstall it**: that deletes the old record. In old Ripple's settings tap
+   "Export for new Ripple", then in the new one "Import from old Ripple". Are the old meals and nights in Overview,
+   with their photos? Keep that zip.
+8. **Glucose, only if a sensor is worn.** Switch on "Glucose sensor" in Ripple's Settings. In Juggluco tick app.ripple
+   under Settings, Exchange data, Glucodata broadcast. Close Ripple for an hour: does Overview's day have that hour?
+   If there are many gaps, Claude looks again at how to fetch missed readings.
+9. **Next morning.** How long after waking does the night appear? In Health Connect, does Garmin Connect write "Heart
+   rate variability"? If not, there is no HRV to show.
 
 ## 4. Days and the long view
 
@@ -120,6 +91,9 @@ Checked on the phone by Ahmed on 22 December: everything on the phone check work
 - [ ] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
 - [ ] The six-month zoom
 - [ ] Search, and a page for any food, tag or symptom
+
+It can start before milestone 3's phone check is done: the day build is tested on made-up weeks. The rules for sleep are
+settled only once real nights have come in.
 
 *Check on real use:* tune the rules against days tapped by hand.
 
