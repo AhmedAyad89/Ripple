@@ -159,7 +159,7 @@
     <string name="look_up">Look something up</string>
     <string name="look_up_hint">A food, tag or symptom</string>
     <string name="nothing_to_look_up">Foods, tags and symptoms appear here once entries have been read.</string>
-    <string name="not_found">Nothing by that name in your entries.</string>
+    <string name="not_found">No food, tag or symptom by that name.</string>
     <string name="foods">Foods</string>
     <string name="tag">Tag</string>
     <string name="symptom">Symptom or feeling</string>
@@ -171,7 +171,8 @@
     <string name="before">Before</string>
     <string name="that_day">Day</string>
     <string name="after">After</string>
-    <string name="show_all">Show all %1$d</string>
+    <string name="show_more">Show %1$d more</string>
+    <string name="and_more">%1$s and %2$d more</string>
 
     <!-- An entry -->
     <string name="photo">Photo</string>

@@ -1,19 +1,24 @@
 package app.ripple.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Query
+import app.ripple.core.Axis
 import app.ripple.core.EntryId
 import app.ripple.core.KnownTopic
 import app.ripple.core.Occurrence
 import app.ripple.core.RippleDay
 import app.ripple.core.Severity
 import app.ripple.core.Topic
+import app.ripple.core.titleOf
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** Finds foods, tags and symptoms in the whole record. An ingredient that was removed was never there. */
@@ -24,7 +29,7 @@ class LookUp(database: RippleDatabase) {
     val topics: Flow<List<KnownTopic>> = combine(dao.foods(), dao.symptoms()) { foods, symptoms ->
         (foods.toFoods() + foods.toTags() + symptoms.toSymptoms())
             .sortedWith(compareByDescending<KnownTopic> { it.times }.thenBy { it.topic.name })
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** Every entry it came up in, the latest first. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -32,16 +37,16 @@ class LookUp(database: RippleDatabase) {
         Topic.Kind.Food -> dao.eaten(listOf(topic.name)).map { it.toMeals() }
 
         Topic.Kind.Tag -> dao.foods().map { foods ->
-            foods.filter { topic.name in it.tagList }.map { it.food }.distinct()
+            foods.filter { it.tagList.any(topic::goesBy) }.map { it.food }.distinct()
         }
             .distinctUntilChanged()
             .flatMapLatest(dao::eaten)
             .map { it.toMeals() }
 
         Topic.Kind.Symptom -> dao.felt().map { rows ->
-            rows.filter { sameName(it.name, topic.name) }.toSymptomEntries()
+            rows.filter { topic.goesBy(it.name) }.toSymptomEntries()
         }
-    }
+    }.flowOn(Dispatchers.Default)
 }
 
 /** A food by one of the names that meals give it. */
@@ -54,7 +59,16 @@ internal data class SymptomUseRow(val name: String, val times: Int)
 /** One ingredient of a meal. */
 internal data class EatenRow(val id: Long, val day: String, val title: String, val called: String, val maybe: Boolean)
 
-internal data class FeltRow(val id: Long, val day: String, val title: String, val name: String, val severity: String)
+internal data class FeltRow(
+    val id: Long,
+    val day: String,
+    val meal: String?,
+    val text: String?,
+    @ColumnInfo(name = "read_title") val readTitle: String?,
+    val name: String,
+    val axis: String,
+    val severity: String
+)
 
 private fun List<FoodUseRow>.toFoods() = groupBy { it.food }.map { (food, uses) ->
     KnownTopic(
@@ -65,11 +79,13 @@ private fun List<FoodUseRow>.toFoods() = groupBy { it.food }.map { (food, uses) 
     )
 }
 
-private fun List<FoodUseRow>.toTags() = flatMap { use -> use.tagList.distinct().map { it to use } }
-    .groupBy({ it.first }, { it.second })
-    .map { (tag, uses) ->
-        val foods = uses.sortedByDescending { it.times }.map { it.food }.distinct()
-        KnownTopic(Topic(Topic.Kind.Tag, tag), uses.sumOf { it.times }, related = foods)
+/** Those that differ only in capitals are one, as with symptoms. */
+private fun List<FoodUseRow>.toTags() = flatMap { use -> use.tagList.distinctBy { it.lowercase() }.map { it to use } }
+    .groupBy { (tag, _) -> tag.lowercase() }
+    .map { (_, tagged) ->
+        val mostUsed = tagged.sortedByDescending { (_, use) -> use.times }
+        val foods = mostUsed.map { (_, use) -> use.food }.distinct()
+        KnownTopic(Topic(Topic.Kind.Tag, mostUsed.first().first), tagged.sumOf { it.second.times }, related = foods)
     }
 
 /** Those that differ only in capitals are one. */
@@ -77,20 +93,29 @@ private fun List<SymptomUseRow>.toSymptoms() = groupBy { it.name.lowercase() }.m
     KnownTopic(Topic(Topic.Kind.Symptom, uses.maxBy { it.times }.name), uses.sumOf { it.times })
 }
 
-private fun sameName(one: String, other: String) = one.lowercase() == other.lowercase()
-
 private fun dayOf(stored: String) = RippleDay(LocalDate.parse(stored))
 
+/** Names what was in it for sure, and the guesses only if there is nothing else. */
 private fun List<EatenRow>.toMeals() = groupBy { it.id }.map { (id, rows) ->
     val first = rows.first()
-    val names = rows.map { it.called }.distinct()
-    Occurrence(EntryId(id), dayOf(first.day), first.title, ingredients = names, maybe = rows.all { it.maybe })
+    val sure = rows.filterNot { it.maybe }
+    val names = sure.ifEmpty { rows }.map { it.called }.distinct()
+    Occurrence(EntryId(id), dayOf(first.day), first.title, ingredients = names, maybe = sure.isEmpty())
 }
 
 private fun List<FeltRow>.toSymptomEntries() = groupBy { it.id }.map { (id, rows) ->
     val first = rows.first()
-    Occurrence(EntryId(id), dayOf(first.day), first.title, severity = rows.maxOf { fromStored<Severity>(it.severity) })
+    val title = titleOf(first.meal, first.text.orEmpty(), first.readTitle) ?: first.name
+    Occurrence(
+        EntryId(id),
+        dayOf(first.day),
+        title.replace(LineBreaks, " "),
+        severity = rows.maxOf { fromStored<Severity>(it.severity) },
+        axis = fromStored<Axis>(first.axis)
+    )
 }
+
+private val LineBreaks = Regex("\\s*\\R\\s*")
 
 @Dao
 internal interface LookUpDao {
@@ -119,8 +144,8 @@ internal interface LookUpDao {
 
     /** All of them, since SQLite tells only plain letters from their capitals. */
     @Query(
-        """SELECT e.id, e.day, COALESCE(NULLIF(TRIM(e.text), ''), e.read_title, s.name) AS title, s.name, s.severity
-        FROM symptom s JOIN entry_now e ON e.id = s.entry_id
+        """SELECT e.id, e.day, m.name AS meal, e.text, e.read_title, s.name, s.axis, s.severity
+        FROM symptom s JOIN entry_now e ON e.id = s.entry_id LEFT JOIN meal m ON m.entry_id = e.id
         ORDER BY e.occurred_at DESC, e.id DESC, s.id"""
     )
     fun felt(): Flow<List<FeltRow>>

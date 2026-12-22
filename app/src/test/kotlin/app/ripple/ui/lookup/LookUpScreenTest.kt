@@ -1,9 +1,12 @@
 package app.ripple.ui.lookup
 
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -11,12 +14,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
+import app.ripple.core.EntryKind
 import app.ripple.ui.TestApp
 import app.ripple.ui.draw
+import app.ripple.ui.fillTheDay
 import app.ripple.ui.fillTheMonth
 import app.ripple.ui.openOverview
 import app.ripple.ui.waitFor
+import java.time.Duration
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -33,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h844dp-xxhdpi")
 class LookUpScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = TestApp()
 
     private fun lookUp() {
@@ -61,20 +68,74 @@ class LookUpScreenTest {
         compose.onNodeWithText("Overall").performClick()
         compose.waitFor(hasContentDescription("Day: overall fine"))
 
-        assertEquals(10, compose.onAllNodesWithText("Lentil soup, sourdough").fetchSemanticsNodes().size)
-        compose.onNodeWithText("Show all 78").performScrollTo().performClick()
+        assertEquals(10, countMeals())
+        compose.onNodeWithText("Show 50 more").performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(78, compose.onAllNodesWithText("Lentil soup, sourdough").fetchSemanticsNodes().size)
+        assertEquals(60, countMeals())
+        compose.onNodeWithText("Show 18 more").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(78, countMeals())
+        compose.onNodeWithText("Show", substring = true).assertDoesNotExist()
 
-        compose.onAllNodesWithText("Lentil soup, sourdough")[0].performScrollTo().performClick()
+        compose.onAllNodesWithText("Lentil soup, sourdough")[77].performScrollTo().performClick()
         compose.waitFor("What Ripple understood")
         Espresso.pressBack()
+        // The page is as it was left.
         compose.waitFor("Food · Pulses (GOS)")
+        compose.onAllNodesWithText("Lentil soup, sourdough")[77].assertIsDisplayed()
+        compose.onAllNodes(hasContentDescription("Day: overall fine"))[0].assertExists()
+        Espresso.pressBack()
+        // Opened from the list, it starts afresh.
+        compose.waitFor("Red lentil")
+        compose.onNodeWithText("Red lentil").performClick()
+        compose.waitFor(hasContentDescription("Before: gut perhaps fine"))
+        assertEquals(10, countMeals())
+        compose.onNodeWithText("Food · Pulses (GOS)").assertIsDisplayed()
         Espresso.pressBack()
         compose.waitFor("Red lentil")
         compose.onNodeWithText("lentils").assertExists()
         Espresso.pressBack()
         compose.waitFor("14 – 20 Dec")
+        compose.onNodeWithContentDescription("Look something up").performClick()
+        compose.waitFor("Sourdough bread")
+        compose.onNodeWithText("lentils").assertDoesNotExist()
+    }
+
+    private fun countMeals() = compose.onAllNodesWithText("Lentil soup, sourdough").fetchSemanticsNodes().size
+
+    @Test
+    fun `a page that is still open the next day counts from that day`() = runBlocking {
+        app.fillTheDay()
+        app.show(compose)
+        lookUp()
+        compose.waitFor("Red lentil")
+        compose.onNodeWithText("Red lentil").performClick()
+        compose.waitFor("Food · Pulses (GOS)")
+        compose.onNodeWithText("Today").assertExists()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        app.clock.now += Duration.ofDays(1)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitFor("Yesterday")
+        compose.onNodeWithText("Today").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tag with many foods names the first few`() = runBlocking {
+        app.entries.save(EntryKind.Free("a big buffet"), app.now)
+        val ingredients = (1..100).joinToString {
+            """{"name":"Dish $it","food":"dish $it","tags":["Buffet"],"maybe":false}"""
+        }
+        app.claude.answers(
+            """{"title":"Buffet","occurredAt":null,"meal":{"name":"Big buffet","eatenOut":true,"portion":null,
+                "ingredients":[$ingredients],"leftOut":[]},"symptoms":[]}"""
+        )
+        app.reader.catchUp()
+        app.show(compose, dark = true)
+        lookUp()
+        compose.waitFor("Buffet")
+        compose.onNodeWithText("Buffet").performClick()
+        compose.waitFor("Tag · dish 1, dish 2, dish 3, dish 4, dish 5 and 95 more")
+        compose.draw("topic-tag-dark")
     }
 
     @Test
@@ -91,6 +152,11 @@ class LookUpScreenTest {
         compose.onNodeWithText("Bloating").performClick()
         compose.waitFor("bloated · severe")
         compose.draw("topic-symptom-dark")
+        Espresso.pressBack()
+        compose.waitFor("Tired")
+        compose.onNodeWithText("Tired").performClick()
+        // Its own, and not the gut's.
+        compose.waitFor(hasContentDescription("Day: energy", substring = true))
     }
 
     @Test
@@ -99,11 +165,26 @@ class LookUpScreenTest {
         lookUp()
         compose.waitFor("Foods, tags and symptoms appear here once entries have been read.")
         compose.onNode(hasSetTextAction()).performTextReplacement("beet")
-        compose.waitFor("Nothing by that name in your entries.")
+        compose.waitFor("No food, tag or symptom by that name.")
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    @Config(qualifiers = "w320dp-h320dp-xxhdpi")
+    fun `back from a page leads to the same place in the list`() = runBlocking<Unit> {
+        app.fillTheMonth()
+        app.show(compose)
+        lookUp()
+        compose.waitFor("Bloating")
+        compose.onNodeWithText("Bloating").assertIsNotDisplayed()
+        compose.onNodeWithText("Bloating").performScrollTo().performClick()
+        compose.waitFor("Symptom or feeling")
+        Espresso.pressBack()
+        compose.waitFor("Bloating")
+        compose.onNodeWithText("Bloating").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
     fun `a page in large text on a small phone`() = runBlocking {
         RuntimeEnvironment.setFontScale(2f)
         app.fillTheMonth()

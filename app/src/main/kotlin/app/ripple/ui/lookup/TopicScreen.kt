@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
 import app.ripple.core.Axis
@@ -60,12 +62,16 @@ import app.ripple.ui.spoken
  */
 @Composable
 fun TopicScreen(model: LookUpViewModel, topic: Topic, onOpen: (EntryId) -> Unit, onBack: () -> Unit) {
+    LifecycleResumeEffect(model) {
+        model.refresh()
+        onPauseOrDispose {}
+    }
     val latest by remember(topic) { model.page(topic) }.collectAsStateWithLifecycle(null)
     val page = latest ?: return
     val kind = stringResource(topic.kind.label)
     Screen(
         topic.title,
-        subtitle = if (page.related.isEmpty()) kind else "$kind · ${page.related.joinToString()}",
+        subtitle = if (page.related.isEmpty()) kind else "$kind · ${page.related.firstFew()}",
         titleStyle = MaterialTheme.typography.headlineMedium,
         action = { IconAction(R.drawable.ic_close, stringResource(R.string.close), onBack) }
     ) {
@@ -83,6 +89,13 @@ private val Topic.Kind.label: Int
         Topic.Kind.Tag -> R.string.tag
         Topic.Kind.Symptom -> R.string.symptom
     }
+
+/** A tag can have a hundred foods, the most usual first. */
+@Composable
+private fun List<String>.firstFew(): String {
+    val first = take(FEW_RELATED).joinToString()
+    return if (size <= FEW_RELATED) first else stringResource(R.string.and_more, first, size - FEW_RELATED)
+}
 
 private val TopicPage.firstDrawn get() = today - (DAYS_DRAWN - 1)
 
@@ -120,8 +133,9 @@ private fun Timeline(page: TopicPage) {
 /** Each time, with the level of the day before, of the day itself and of the day after. */
 @Composable
 private fun Around(page: TopicPage, onOpen: (EntryId) -> Unit) {
-    var axis by rememberSaveable { mutableStateOf(Axis.Gut) }
-    var all by rememberSaveable { mutableStateOf(false) }
+    // A symptom's own, as it was read the last time.
+    var axis by rememberSaveable { mutableStateOf(page.occurrences.first().axis ?: Axis.Gut) }
+    var most by rememberSaveable { mutableIntStateOf(FEW) }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     RippleCard(padding = PaddingValues(vertical = 12.dp)) {
@@ -153,15 +167,16 @@ private fun Around(page: TopicPage, onOpen: (EntryId) -> Unit) {
                 )
             }
         }
-        val shown = if (all) page.occurrences else page.occurrences.take(FEW)
+        val shown = page.occurrences.take(most)
         shown.forEachIndexed { index, occurrence ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
             OccurrenceRow(occurrence, page, axis, onClick = { onOpen(occurrence.entry) })
         }
-        if (shown.size < page.occurrences.size) {
+        val left = page.occurrences.size - shown.size
+        if (left > 0) {
             QuietButton(
-                stringResource(R.string.show_all, page.occurrences.size),
-                onClick = { all = true },
+                stringResource(R.string.show_more, minOf(left, MORE)),
+                onClick = { most += MORE },
                 Modifier.padding(horizontal = 4.dp)
             )
         }
@@ -171,25 +186,27 @@ private fun Around(page: TopicPage, onOpen: (EntryId) -> Unit) {
 
 @Composable
 private fun OccurrenceRow(occurrence: Occurrence, page: TopicPage, axis: Axis, onClick: () -> Unit) {
-    Row(
+    Column(
         Modifier.fillMaxWidth().clickable(
             onClick = onClick
         ).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        Arrangement.spacedBy(2.dp)
     ) {
-        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Text(occurrence.day.spoken(page.today), style = MaterialTheme.typography.labelLarge)
+        // Over the whole width, since beside the marks a large font would break inside a word.
+        Text(occurrence.day.spoken(page.today), style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 occurrence.detail(page.topic),
+                Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 2,
                 style = MaterialTheme.typography.bodySmall
             )
+            Mark(R.string.before, occurrence.day - 1, page, axis)
+            Mark(R.string.that_day, occurrence.day, page, axis)
+            Mark(R.string.after, occurrence.day + 1, page, axis)
         }
-        Mark(R.string.before, occurrence.day - 1, page, axis)
-        Mark(R.string.that_day, occurrence.day, page, axis)
-        Mark(R.string.after, occurrence.day + 1, page, axis)
     }
 }
 
@@ -215,4 +232,6 @@ private fun Occurrence.detail(topic: Topic): String = listOfNotNull(
 /** As six months in Overview. */
 private const val DAYS_DRAWN = 26 * 7
 private const val FEW = 10
+private const val MORE = 50
+private const val FEW_RELATED = 5
 private val MarkWidth = 48.dp

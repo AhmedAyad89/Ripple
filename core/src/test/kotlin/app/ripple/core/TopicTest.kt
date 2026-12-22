@@ -14,4 +14,15 @@ class TopicTest {
         assertEquals(all, all.matching(" "))
         assertEquals(emptyList<KnownTopic>(), all.matching("beet"))
     }
+
+    @Test
+    fun `accents make no difference to what is found`() {
+        val cream = KnownTopic(Topic(Topic.Kind.Food, "crème fraîche"), 2)
+        val muesli = KnownTopic(Topic(Topic.Kind.Food, "muesli"), 1, calledToo = setOf("Müsli"))
+        val all = listOf(cream, muesli)
+        assertEquals(listOf(cream), all.matching("creme"))
+        assertEquals(listOf(cream), all.matching("Crème"))
+        assertEquals(listOf(muesli), all.matching("musli"))
+        assertEquals(listOf(muesli), all.matching("mùesli"))
+    }
 }

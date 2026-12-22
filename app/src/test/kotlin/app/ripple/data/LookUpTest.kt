@@ -79,16 +79,41 @@ class LookUpTest {
             listOf(
                 Occurrence(pizza, today, "Pizza", listOf("Garlic"), maybe = true),
                 Occurrence(salad, today - 1, "Salad", listOf("Onion")),
-                Occurrence(soup, today - 3, "Soup", listOf("Red onion", "Garlic"))
+                Occurrence(soup, today - 3, "Soup", listOf("Red onion"))
             ),
             lookUp.occurrences(Topic(Topic.Kind.Tag, "Onion family")).first()
         )
         assertEquals(
             listOf(
-                Occurrence(again, today, "so bloated", severity = Severity.Severe),
-                Occurrence(bloated, today - 2, "bloated after lunch", severity = Severity.Mild)
+                Occurrence(again, today, "so bloated", severity = Severity.Severe, axis = Axis.Gut),
+                Occurrence(bloated, today - 2, "bloated after lunch", severity = Severity.Mild, axis = Axis.Gut)
             ),
             lookUp.occurrences(Topic(Topic.Kind.Symptom, "Bloating")).first()
+        )
+    }
+
+    @Test
+    fun `tags that differ only in capitals are one`() = runBlocking {
+        val soup = log("soup", 1, meal("Soup", redOnion))
+        val again = log("soup", 0, meal("Soup", redOnion))
+        val leek = Ingredient("Leek", FoodName.of("leek"), listOf("onion family"))
+        val pie = log("leek pie", 2, meal("Leek pie", leek))
+        val tag = Topic(Topic.Kind.Tag, "Onion family")
+        assertEquals(
+            listOf(KnownTopic(tag, 3, related = listOf("onion", "leek"))),
+            lookUp.topics.first().filter { it.topic.kind == Topic.Kind.Tag }
+        )
+        assertEquals(listOf(again, soup, pie), lookUp.occurrences(tag).first().map { it.entry })
+    }
+
+    @Test
+    fun `a symptom's entry goes by its meal, or else by the words on one line`() = runBlocking {
+        val bloating = felt("Bloating", Severity.Mild)
+        log("lentil soup\nbloated after", 0, bloating.copy(meal = meal("Lentil soup", redOnion).meal))
+        log("bloated\n\nsince noon\n", 1, bloating)
+        assertEquals(
+            listOf("Lentil soup", "bloated since noon"),
+            lookUp.occurrences(Topic(Topic.Kind.Symptom, "Bloating")).first().map { it.title }
         )
     }
 

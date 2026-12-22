@@ -1,6 +1,7 @@
 package app.ripple.ui.lookup
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -18,10 +19,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.OffsetDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,14 +58,27 @@ class LookUpViewModel @Inject constructor(
         combine(lookUp.topics, snapshotFlow { sought.text.toString() }) { all, words -> all.matching(words) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun page(topic: Topic): Flow<TopicPage> {
-        val today = RippleDay.of(OffsetDateTime.now(clock))
+    private val today = MutableStateFlow(today())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun page(topic: Topic): Flow<TopicPage> = today.flatMapLatest { today ->
         // All of them, since it may have come up on any day.
         val levels = days.between(RippleDay.FIRST, today)
-        return combine(lookUp.topics, lookUp.occurrences(topic), levels) { topics, occurrences, levels ->
-            TopicPage(topic, topics.find { it.topic == topic }?.related.orEmpty(), occurrences, levels, today)
+        combine(lookUp.topics, lookUp.occurrences(topic), levels) { topics, occurrences, levels ->
+            val known = topics.find { it.topic.kind == topic.kind && topic.goesBy(it.topic.name) }
+            TopicPage(topic, known?.related.orEmpty(), occurrences, levels, today)
         }
     }
+
+    private fun today() = RippleDay.of(OffsetDateTime.now(clock))
+
+    /** Call when a page comes back, since it may be another day. */
+    fun refresh() {
+        today.value = today()
+    }
+
+    /** Call when the search is closed. The next one starts empty. */
+    fun clear() = sought.clearText()
 
     private companion object {
         const val SOUGHT = "sought"

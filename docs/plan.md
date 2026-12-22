@@ -99,6 +99,8 @@ ever wrong?
 
 - The rules say that a guess is dashed. In six months the blocks are too small for dashes, so a guess is paler there.
   Assumed: that is fine.
+- Old meals that came over without ingredients aren't found by search, since it looks for foods, tags and symptoms.
+  Should it also find meals by their name?
 
 ## 5. Coach
 

@@ -46,6 +46,8 @@ private enum class Tab(@param:StringRes val title: Int, @param:DrawableRes val i
     Overview(R.string.tab_overview, R.drawable.ic_overview)
 }
 
+private const val LOOK_UP = "look up"
+
 @Composable
 fun RippleScreen(
     today: TodayViewModel,
@@ -61,15 +63,27 @@ fun RippleScreen(
     // Its kind and its name, which can be kept while Android has the app closed.
     var openTopic by rememberSaveable { mutableStateOf<Pair<Topic.Kind, String>?>(null) }
     SayOnce(entry.problem, entry::problemShown)
-    // Remembers how far a tab was scrolled while something is open over it.
-    val tabs = rememberSaveableStateHolder()
+    // Remembers how far a tab, the search or a page was scrolled while something is open over it.
+    val kept = rememberSaveableStateHolder()
+
+    // Once closed they are forgotten, so that they open afresh.
+    fun closeTopic() {
+        openTopic?.let(kept::removeState)
+        openTopic = null
+    }
+
+    fun closeLookUp() {
+        kept.removeState(LOOK_UP)
+        lookUp.clear()
+        isLookingUp = false
+    }
     val covered = inSettings || openEntry != null || isLookingUp
     BackHandler(enabled = covered || tab != Tab.Today) {
         when {
             inSettings -> inSettings = false
             openEntry != null -> openEntry = null
-            openTopic != null -> openTopic = null
-            isLookingUp -> isLookingUp = false
+            openTopic != null -> closeTopic()
+            isLookingUp -> closeLookUp()
             else -> tab = Tab.Today
         }
     }
@@ -81,26 +95,26 @@ fun RippleScreen(
     }) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             val id = openEntry
-            val topic = openTopic?.let { (kind, name) -> Topic(kind, name) }
+            val topic = openTopic
             when {
                 inSettings -> SettingsScreen(settings, onBack = { inSettings = false })
 
                 id != null -> EntryScreen(entry, EntryId(id), onBack = { openEntry = null })
 
-                topic != null -> TopicScreen(
-                    lookUp,
-                    topic,
-                    onOpen = { openEntry = it.value },
-                    onBack = { openTopic = null }
-                )
+                topic != null -> kept.SaveableStateProvider(topic) {
+                    TopicScreen(
+                        lookUp,
+                        Topic(topic.first, topic.second),
+                        onOpen = { openEntry = it.value },
+                        onBack = ::closeTopic
+                    )
+                }
 
-                isLookingUp -> LookUpScreen(
-                    lookUp,
-                    onOpen = { openTopic = it.kind to it.name },
-                    onBack = { isLookingUp = false }
-                )
+                isLookingUp -> kept.SaveableStateProvider(LOOK_UP) {
+                    LookUpScreen(lookUp, onOpen = { openTopic = it.kind to it.name }, onBack = ::closeLookUp)
+                }
 
-                else -> tabs.SaveableStateProvider(tab) {
+                else -> kept.SaveableStateProvider(tab) {
                     when (tab) {
                         Tab.Today -> TodayScreen(
                             today,
