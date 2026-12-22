@@ -71,11 +71,12 @@ internal data class EntryEditRow(
 /**
  * Every entry that is not deleted, with its time in effect: the last time tapped as a correction, else the entry's own
  * if it was tapped while composing, else the time the AI read from the words, else the entry's own.
- * Whatever needs an entry's time reads it here.
+ * Whatever needs an entry's time or its day reads it here.
  */
 @DatabaseView(
     viewName = "entry_now",
     value = """
+        SELECT *, date(occurred_at / 1000 + utc_offset - 7200, 'unixepoch') AS day FROM (
         SELECT e.id, e.kind, e.created_at, e.status, e.text, e.bristol_form, e.urgent, e.tap_axis, e.tap_level,
             CASE WHEN t.id IS NOT NULL THEN t.occurred_at
                 WHEN e.time_tapped = 0 AND r.occurred_at IS NOT NULL THEN r.occurred_at
@@ -91,7 +92,7 @@ internal data class EntryEditRow(
         LEFT JOIN entry_edit t ON t.id =
             (SELECT MAX(id) FROM entry_edit WHERE entry_id = e.id AND occurred_at IS NOT NULL)
         LEFT JOIN reading r ON r.entry_id = e.id AND r.current = 1
-        WHERE e.deleted_at IS NULL"""
+        WHERE e.deleted_at IS NULL)"""
 )
 internal data class EntryNow(
     val id: Long,
@@ -108,7 +109,9 @@ internal data class EntryNow(
     /** tapped, words or saved. */
     @ColumnInfo(name = "time_from") val timeFrom: String,
     /** Null until the entry has been read. */
-    @ColumnInfo(name = "read_title") val readTitle: String?
+    @ColumnInfo(name = "read_title") val readTitle: String?,
+    /** The `RippleDay` it belongs to, such as 2026-12-21. `EntriesTest` checks that both count alike. */
+    val day: String
 )
 
 /** An entry with everything that hangs off it. */
@@ -143,10 +146,9 @@ internal interface EntryDao {
 
     @Transaction
     @Query(
-        "SELECT * FROM entry_now WHERE occurred_at >= :from AND occurred_at < :until " +
-            "ORDER BY occurred_at DESC, id DESC"
+        "SELECT * FROM entry_now WHERE day BETWEEN :first AND :last ORDER BY occurred_at DESC, id DESC"
     )
-    fun between(from: Long, until: Long): Flow<List<WholeEntry>>
+    fun between(first: String, last: String): Flow<List<WholeEntry>>
 
     @Transaction
     @Query("SELECT * FROM entry_now WHERE id = :id")
@@ -160,8 +162,8 @@ internal interface EntryDao {
     @Query("SELECT * FROM entry_now WHERE status = 'pending' ORDER BY id DESC")
     suspend fun pending(): List<WholeEntry>
 
-    @Query("SELECT * FROM entry_now WHERE kind = 'day_tap' AND tap_axis = :axis")
-    suspend fun dayTaps(axis: String): List<EntryNow>
+    @Query("SELECT id FROM entry_now WHERE kind = 'day_tap' AND tap_axis = :axis AND day = :day")
+    suspend fun dayTaps(axis: String, day: String): List<Long>
 
     @Query("SELECT bristol_form FROM entry_now WHERE kind = 'bowel' ORDER BY occurred_at DESC LIMIT :count")
     suspend fun lastBristolForms(count: Int): List<Int>

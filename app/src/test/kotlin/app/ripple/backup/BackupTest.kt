@@ -9,6 +9,7 @@ import app.ripple.core.Change
 import app.ripple.core.EntryKind
 import app.ripple.core.Level
 import app.ripple.core.Portion
+import app.ripple.core.RippleDay
 import app.ripple.data.AiCalls
 import app.ripple.data.CallPurpose
 import app.ripple.data.Entries
@@ -18,6 +19,7 @@ import app.ripple.data.RecordSummary
 import app.ripple.data.RippleDatabase
 import app.ripple.data.TestClock
 import app.ripple.data.TokenUse
+import app.ripple.data.writeVersion1
 import app.ripple.reading.FakeClaude
 import app.ripple.reading.Reader
 import app.ripple.ui.SOUP_REPLY
@@ -33,6 +35,7 @@ import java.time.OffsetDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,6 +106,23 @@ class BackupTest {
 
         startAgain()
         assertEquals("starting once more changes nothing", before, everything())
+    }
+
+    @Test
+    fun `an export from the first version can still be restored`() = runBlocking {
+        val old = File(context.cacheDir, "old.db").also(::writeVersion1)
+        val zip = zipOf("photos/soup.jpg" to byteArrayOf(1, 2, 3), "ripple.db" to old.readBytes())
+
+        val holds = RecordSummary(entries = 3, latest = Instant.ofEpochMilli(1_797_861_600_000))
+        assertEquals(Found.Export(holds), backup.look { ByteArrayInputStream(zip) })
+        backup.replace()
+        startAgain()
+
+        val soup = entries.on(RippleDay(LocalDate.parse("2026-12-20"))).first().single()
+        assertEquals(EntryKind.Free("lentil soup last night", listOf("soup.jpg")), soup.kind)
+        assertTrue(photos.file("soup.jpg").exists())
+        // Written by this version now, so it can be exported and restored again.
+        assertEquals(Found.Export(holds), export().let { again -> backup.look { ByteArrayInputStream(again) } })
     }
 
     @Test
