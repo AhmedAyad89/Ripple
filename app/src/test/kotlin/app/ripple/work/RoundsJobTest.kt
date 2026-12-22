@@ -27,6 +27,9 @@ class RoundsJobTest {
 
     @Test
     fun `a new weekly note is told of once, if the user lets it`() = runBlocking {
+        app.messages.say("Hi")
+        app.claude.says("Hello")
+        app.coach.answer()
         app.entries.save(EntryKind.Free("soup"), app.now.minusDays(3))
         app.claude.says("A quiet week.")
         assertEquals(Result.success(), run())

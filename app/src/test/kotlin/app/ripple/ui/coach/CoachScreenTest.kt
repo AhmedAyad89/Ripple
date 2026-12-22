@@ -94,6 +94,9 @@ class CoachScreenTest {
     @Test
     fun `the weekly note stands out, and offers to tell of the next`() = runBlocking {
         app.entries.save(EntryKind.Free("Quiche with onions"), app.now.minusDays(3))
+        app.messages.say("Hi")
+        app.claude.says("Hello")
+        app.coach.answer()
         app.claude.says(
             "A mostly steady week: **gut fine on four days**, meh on one, and two I can't tell.\n\n" +
                 "- You slept shorter on Thursday and Friday, and wrote that you were tired both times\n" +
@@ -262,7 +265,7 @@ class CoachScreenTest {
         app.claude.says { use ->
             use(ToolCall("run_query", mapOf("sql" to "SELECT 1")))
             goOn.await()
-            ClaudeReply.Unusable
+            ClaudeReply.Refused("Web search is not enabled for this organization.")
         }
         app.unanswered.value = Unread.NoKey
         openCoach()
@@ -278,6 +281,7 @@ class CoachScreenTest {
         goOn.complete(Unit)
         answering.join()
         compose.waitFor("The coach could not answer this.")
+        compose.onNodeWithText("Claude’s reason: Web search is not enabled for this organization.").assertExists()
         compose.draw("coach-failed-light")
         compose.onNodeWithText("Try again").performClick()
         compose.waitForTruth { runBlocking { app.messages.all.first().single().state } == Message.State.Waiting }

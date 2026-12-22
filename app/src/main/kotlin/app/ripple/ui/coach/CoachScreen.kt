@@ -179,7 +179,7 @@ private fun Conversation(
                         }
                     }
                 }
-                if (message.state == Message.State.Failed) Failed(onRetry = { onRetry(message) })
+                if (message.state == Message.State.Failed) Failed(message.work.refusal, onRetry = { onRetry(message) })
             }
         }
     }
@@ -326,15 +326,20 @@ private fun Progress(text: String) = Text(
 )
 
 @Composable
-private fun Failed(onRetry: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.coach_failed),
-            Modifier.weight(1f, fill = false),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        QuietButton(stringResource(R.string.try_again), onRetry)
+private fun Failed(refusal: String?, onRetry: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val small = MaterialTheme.typography.bodySmall
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.coach_failed),
+                Modifier.weight(1f, fill = false),
+                color = muted,
+                style = small
+            )
+            QuietButton(stringResource(R.string.try_again), onRetry)
+        }
+        if (refusal != null) Text(stringResource(R.string.coach_refusal, refusal), color = muted, style = small)
     }
 }
 

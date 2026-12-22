@@ -66,8 +66,11 @@ data class Said(val text: String, val searches: List<String> = emptyList(), val 
 sealed interface ClaudeReply<out T> {
     data class Ok<T>(val answer: T, val model: String) : ClaudeReply<T>
 
-    /** Claude declined, or the request or its reply was no good. Asking the same again is unlikely to help. */
+    /** Claude declined, or its reply was no good. Asking the same again is unlikely to help. */
     data object Unusable : ClaudeReply<Nothing>
+
+    /** The API would not take the request, and gave this [reason]. Asking the same again is unlikely to help. */
+    data class Refused(val reason: String) : ClaudeReply<Nothing>
 
     /** There was no connection, and nothing was paid for. */
     data object Offline : ClaudeReply<Nothing>

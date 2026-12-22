@@ -48,7 +48,9 @@ data class Work(
     /** It asked this by itself, and hopes for an answer. */
     val isQuestion: Boolean = false,
     /** This is the weekly note on the week from this Monday, as 2026-12-21. */
-    val week: String? = null
+    val week: String? = null,
+    /** Why the API would not take the message, in its own words. Only on a message that failed. */
+    val refusal: String? = null
 ) {
     /** A look into the record: the days from [first] to [last], or else a [query]. [rows] is null when it failed. */
     @Serializable
@@ -114,8 +116,12 @@ class Messages(private val database: RippleDatabase, private val clock: Clock, p
     suspend fun lastWeekly(): RippleDay? =
         all.first().mapNotNull { it.work.week }.maxOrNull()?.let { RippleDay(LocalDate.parse(it)) }
 
-    /** There will be no answer to these, unless the user asks to [retry] one. */
-    suspend fun fail(messages: List<Message>) = dao.set(messages.map { it.id }, Message.State.Failed.stored)
+    /** Whether the coach has ever answered the user. */
+    suspend fun isAnyAnswered(): Boolean = dao.isAny(Message.By.User.stored, Message.State.Said.stored)
+
+    /** There will be no answer to these, for the reason in [refusal] if any, unless the user asks to [retry] one. */
+    suspend fun fail(messages: List<Message>, refusal: String? = null) =
+        dao.fail(messages.map { it.id }, Message.State.Failed.stored, Json.encodeToString(Work(refusal = refusal)))
 
     /** Asks again for an answer to one that failed to get it. */
     suspend fun retry(message: Message) {
@@ -167,6 +173,12 @@ internal interface MessageDao {
 
     @Query("UPDATE coach_message SET state = :state WHERE id IN (:ids)")
     suspend fun set(ids: List<Long>, state: String)
+
+    @Query("UPDATE coach_message SET state = :state, work = :work WHERE id IN (:ids)")
+    suspend fun fail(ids: List<Long>, state: String, work: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM coach_message WHERE `by` = :by AND state = :state)")
+    suspend fun isAny(by: String, state: String): Boolean
 
     @Query("SELECT * FROM coach_message WHERE state = :state ORDER BY id")
     suspend fun withState(state: String): List<MessageRow>

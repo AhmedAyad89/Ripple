@@ -130,7 +130,9 @@ class ClaudeApiTest {
             assertEquals(ClaudeReply.Busy, ask())
         }
         answer(400, error("invalid_request_error", "Could not process image"))
-        assertEquals(ClaudeReply.Unusable, ask())
+        assertEquals("its reason is passed on", ClaudeReply.Refused("Could not process image"), ask())
+        answer(413, "<html>Too large</html>")
+        assertEquals(ClaudeReply.Refused("HTTP 413"), ask())
         assertEquals(KeyState.Working, keys.state.value)
 
         server.shutdown()
@@ -178,7 +180,7 @@ class ClaudeApiTest {
         )
     )
 
-    private suspend fun cost() = calls.costSince(Instant.EPOCH).first()
+    private suspend fun cost() = calls.costSince(Instant.EPOCH).first().values.sum()
 
     /** The same answer to every request from here on. */
     private fun answer(status: Int, body: String) {

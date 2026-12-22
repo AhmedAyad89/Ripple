@@ -72,7 +72,7 @@ class ReadingExamples {
             val said = (reply as? ClaudeReply.Ok)?.answer ?: reply.toString()
             "## ${example.words}\n\nExpected: ${example.expect}\n\n```json\n$said\n```\n"
         }
-        val cost = calls.costSince(Instant.EPOCH).first() / 1e6
+        val cost = calls.costSince(Instant.EPOCH).first().values.sum() / 1e6
         File("build/reading-examples.md").writeText(
             "# Prompt version $PROMPT_VERSION, $cost dollars\n\n${replies.joinToString("\n")}"
         )

@@ -105,6 +105,11 @@ class Coach(
                 AnswerOutcome.Done
             }
 
+            is ClaudeReply.Refused -> {
+                messages.fail(waiting, answer.reason)
+                AnswerOutcome.Done
+            }
+
             ClaudeReply.Offline -> {
                 // Without a connection it may wait for as long as it takes.
                 messages.countTry(waiting, by = -1)

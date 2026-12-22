@@ -109,7 +109,8 @@ week or two.
 
 **Decided**
 
-- The conversation comes first and is released on its own, so that Ahmed can talk to the coach before it runs by itself.
+- The conversation comes first and is released on its own, so that Ahmed can talk to the coach before it runs by itself. It
+  does nothing by itself until it has answered him once.
 - It starts with the model that reads entries. Trying others takes his key and his record, so he does that on his phone.
 - What the coach is given says which levels are guesses, and which entries from old Ripple were never read. Otherwise it
   would take a food as not eaten in those months.
@@ -131,9 +132,9 @@ About 10 minutes, in the Coach tab, with your own record.
 6. How long did an answer take, and what does Settings say Claude has cost? Each message was guessed at 10 to 20 cents.
 7. **After a few mornings,** look in the Notebook. Did the coach add lines, and are they worth keeping? If it left a
    question in the conversation, was it a good one?
-8. **The weekly note.** The first, about last week, comes a few minutes after you first open this version (after 7:00),
-   and then one every Monday. Is it worth reading? Tap "Notify me when the next one is ready" under it, and see next
-   Monday whether the notification comes and opens the Coach tab.
+8. **The weekly note.** The first, about last week, comes within about three hours of the coach's first answer, or the
+   next morning after 7:00, and then one every Monday. Is it worth reading? Tap "Notify me when the next one is ready"
+   under it, and see next Monday whether the notification comes and opens the Coach tab.
 
 ## Not in these milestones
 
