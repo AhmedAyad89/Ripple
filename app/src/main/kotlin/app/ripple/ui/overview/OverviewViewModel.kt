@@ -6,6 +6,7 @@ import app.ripple.core.Entry
 import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthEvent
 import app.ripple.core.RippleDay
+import app.ripple.core.usualSleep
 import app.ripple.data.Days
 import app.ripple.data.Entries
 import app.ripple.data.Glucose
@@ -18,6 +19,7 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 enum class Zoom(val days: Int) { Day(1), Week(7), Month(30), HalfYear(26 * 7) }
@@ -40,8 +43,8 @@ data class Shown(
     /** What the user logged, but for six months, and what a watch recorded. */
     val entries: List<Entry>,
     val recorded: List<HealthEvent>,
-    /** Not for six months, and null when there are too few nights. */
-    val usualSleep: ClosedRange<Duration>?,
+    /** A usual night, for each day that has one. Not for six months. */
+    val usualSleep: Map<RippleDay, Duration>,
     /** Every reading, for a single day. For more, each day's [DaySummary.glucose] has to do. */
     val readings: List<GlucoseReading>,
     /** The day or week was picked in a longer span, which back returns to. */
@@ -62,7 +65,7 @@ class OverviewViewModel @Inject constructor(
 
     private val place = MutableStateFlow(start())
 
-    /** Null until it has loaded. Always whole: the days, and what is said about them, change together. */
+    /** Null until it has loaded. The days change together with their entries; the usual sleep may follow a moment later. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val shown: StateFlow<Shown?> = place.flatMapLatest(::load)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -70,17 +73,17 @@ class OverviewViewModel @Inject constructor(
     private fun load(place: Place): Flow<Shown> {
         val (first, last) = place.span()
         val isHalfYear = place.zoom == Zoom.HalfYear
-        val nightsFrom = minOf(first, last - (NIGHTS - 1))
+        // Only where it is drawn, since it takes all nights there are.
+        val nights = if (isHalfYear || place.zoom == Zoom.Day) flowOf(emptyMap()) else health.nights
         val readings = if (place.zoom == Zoom.Day) glucose.on(first) else flowOf(emptyList())
         return combine(
             // Six months show no single entry and no glucose, and would be long to load.
             if (isHalfYear) flowOf(emptyList()) else entries.between(first, last),
-            health.sessions(nightsFrom, last),
+            health.sessions(first, last),
             if (isHalfYear) flowOf(emptyMap()) else glucose.days(first, last),
             readings,
             levels.between(first, last)
         ) { entries, recorded, glucoseDays, readings, levels ->
-            val nights = summarize(last - (NIGHTS - 1), last, emptyList(), recorded).mapNotNull { it.slept }
             Shown(
                 place.zoom,
                 first,
@@ -88,12 +91,14 @@ class OverviewViewModel @Inject constructor(
                 place.today,
                 summarize(first, last, entries, recorded, glucoseDays, levels),
                 entries,
-                recorded.filter { it.day >= first },
-                if (isHalfYear) null else usualSleep(nights),
+                recorded,
+                usualSleep = emptyMap(),
                 readings,
                 canGoBack = place.cameFrom != null
             )
-        }
+        }.combine(nights) { shown, nights ->
+            shown.copy(usualSleep = usualSleep(nights, shown.days.map { it.day }))
+        }.flowOn(Dispatchers.Default)
     }
 
     /**
@@ -169,10 +174,5 @@ class OverviewViewModel @Inject constructor(
         val now = place.value
         if (by > 0 && now.span().second >= now.today) return
         place.value = now.copy(day = minOf(now.day + by * now.zoom.days, now.today))
-    }
-
-    private companion object {
-        /** Your usual is taken from this many nights, up to the last day that is shown. */
-        const val NIGHTS = 28
     }
 }

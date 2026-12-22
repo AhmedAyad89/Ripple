@@ -156,6 +156,16 @@ class DayBuildTest {
     }
 
     @Test
+    fun `a day without a night of its own has a usual one too`() {
+        val nights = nights(480, 470, 490, 480, 300, 600, 480)
+        val usual = Duration.ofMinutes(480)
+        assertEquals(
+            mapOf(monday + 7 to usual, monday + 20 to usual),
+            usualSleep(nights, listOf(monday, monday + 6, monday + 7, monday + 20))
+        )
+    }
+
+    @Test
     fun `the usual night is the median of the last 28, and gaps don't count`() {
         // Long ago it was nine hours, and since then seven.
         val changed = nights(*LongArray(30) { 540 }, *LongArray(28) { 420 }, 420)

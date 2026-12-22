@@ -63,22 +63,31 @@ private fun Evidence.guess(): Pair<Axis, Level>? = when (this) {
 }
 
 /**
- * How each night was against the usual one: the median of up to 28 recorded nights before it. The first few have none.
- * The numbers were chosen before there were real nights to try them on.
+ * How long a usual night is on each of [days]: the median of up to 28 recorded [nights] before it. The first few days
+ * have none.
  */
-private fun levelsOf(nights: Map<RippleDay, Duration>): Map<RippleDay, Level> {
-    val inOrder = nights.toSortedMap().toList()
-    return inOrder.withIndex().drop(FEWEST_NIGHTS).associate { (index, night) ->
-        val before = inOrder.subList(maxOf(0, index - NIGHTS), index).map { it.second }.sorted()
-        val usual = (before[(before.size - 1) / 2] + before[before.size / 2]).dividedBy(2)
-        val missing = usual - night.second
-        night.first to when {
+fun usualSleep(nights: Map<RippleDay, Duration>, days: Iterable<RippleDay>): Map<RippleDay, Duration> {
+    val inOrder = nights.toSortedMap()
+    return days.mapNotNull { day ->
+        val before = inOrder.headMap(day).values.toList().takeLast(NIGHTS).sorted()
+        if (before.size < FEWEST_NIGHTS) return@mapNotNull null
+        day to (before[(before.size - 1) / 2] + before[before.size / 2]).dividedBy(2)
+    }.toMap()
+}
+
+/** How each night was against the usual one. The numbers were chosen before there were real nights to try them on. */
+private fun levelsOf(nights: Map<RippleDay, Duration>): Map<RippleDay, Level> =
+    usualSleep(nights, nights.keys).mapValues { (day, usual) ->
+        val missing = usual - nights.getValue(day)
+        when {
             missing >= Duration.ofMinutes(90) -> Level.Bad
-            missing >= Duration.ofMinutes(45) -> Level.Meh
+            missing >= SHORT_OF_USUAL -> Level.Meh
             else -> Level.Fine
         }
     }
-}
+
+/** A night that is this much shorter than usual is no longer fine. */
+val SHORT_OF_USUAL: Duration = Duration.ofMinutes(45)
 
 private const val NIGHTS = 28
 private const val FEWEST_NIGHTS = 7

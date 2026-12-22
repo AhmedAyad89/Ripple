@@ -74,7 +74,6 @@
 
     <!-- Overview -->
     <string name="nothing_that_day">Nothing logged.</string>
-    <string name="nothing_that_day_detail">The day simply stays unknown; it never counts as a good day.</string>
 
     <string name="day_before">Day before</string>
     <string name="day_after">Day after</string>

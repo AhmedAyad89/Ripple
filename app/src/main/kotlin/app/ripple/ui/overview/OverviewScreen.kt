@@ -31,14 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
+import app.ripple.core.DayLevel
 import app.ripple.core.EntryId
 import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
 import app.ripple.core.tappedLevels
 import app.ripple.ui.Screen
+import app.ripple.ui.entry.AllLevels
 import app.ripple.ui.entry.EntryList
 import app.ripple.ui.entry.EntryViewModel
-import app.ripple.ui.entry.LevelTaps
 import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.QuietButton
 import app.ripple.ui.parts.RippleCard
@@ -179,11 +180,12 @@ private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Uni
     // The taps have their own place here, as on Today.
     val logged = shown.entries.filterNot { it.kind is EntryKind.DayTap }
     // Garmin alone doesn't make it a logged day.
-    if (shown.entries.isEmpty()) NothingLogged(isUnknown = day.levels.isEmpty())
-    if (shown.entries.isNotEmpty() || day.levels.isNotEmpty()) LevelsCard(day.levels)
-    LevelTaps(
+    if (shown.entries.isEmpty()) NothingLogged()
+    AllLevels(
         stringResource(if (day.day == shown.today) R.string.how_was_today else R.string.how_was_this_day),
-        shown.entries.tappedLevels(),
+        // The taps straight from the record, since the levels take a moment to follow.
+        day.levels.filterValues { !it.isTapped } +
+            shown.entries.tappedLevels().mapValues { DayLevel(it.value, isTapped = true) },
         onTap = { axis, level -> entry.tapLevel(day.day, axis, level) }
     )
     if (logged.isNotEmpty() || shown.recorded.isNotEmpty() || shown.readings.isNotEmpty()) {
@@ -196,18 +198,8 @@ private fun OneDay(shown: Shown, entry: EntryViewModel, onOpen: (EntryId) -> Uni
 
 /** A day can be known without an entry of its own: a note on sleep after midnight tells of the next one. */
 @Composable
-private fun NothingLogged(isUnknown: Boolean) {
-    RippleCard {
-        Text(stringResource(R.string.nothing_that_day), style = MaterialTheme.typography.titleLarge)
-        if (isUnknown) {
-            Text(
-                stringResource(R.string.nothing_that_day_detail),
-                Modifier.padding(top = 4.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
+private fun NothingLogged() = RippleCard {
+    Text(stringResource(R.string.nothing_that_day), style = MaterialTheme.typography.titleLarge)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

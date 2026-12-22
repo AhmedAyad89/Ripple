@@ -19,10 +19,6 @@ import app.ripple.ui.LevelColors
 import app.ripple.ui.LocalLevelColors
 import kotlin.math.PI
 
-/** The mark of a [level] that is the user's to choose. */
-@Composable
-fun LevelMark(level: Level, modifier: Modifier = Modifier) = LevelMark(DayLevel(level, isTapped = true), modifier)
-
 /** A level's mark, or that of a day whose level is not known. */
 @Composable
 fun LevelMark(level: DayLevel?, modifier: Modifier = Modifier, size: Dp = 9.dp) {
