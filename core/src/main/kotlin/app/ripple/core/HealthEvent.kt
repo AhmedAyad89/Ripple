@@ -56,6 +56,20 @@ const val GARMIN = "com.garmin.android.apps.connectmobile"
 
 private val BY_INSTANT = OffsetDateTime.timeLineOrder()
 
+/**
+ * How long the user slept, by day. Naps are added to the night they come after, and a day with only a nap has none, as
+ * when the watch was off at night.
+ */
+fun List<HealthEvent>.nights(): Map<RippleDay, Duration> = filter { it.data is HealthData.Sleep }
+    .groupBy { it.day }
+    .filter { (_, sleep) -> sleep.any { it.isNight } }
+    .mapValues { (_, sleep) -> sleep.map { it.asleep }.reduce(Duration::plus) }
+
+/** It is long, or partly between midnight and six. */
+private val HealthEvent.isNight: Boolean
+    get() = asleep >= Duration.ofHours(3) ||
+        (start.toLocalDateTime() < day.date.atTime(6, 0) && end.toLocalDateTime() > day.date.atStartOfDay())
+
 /** Which of two that are the same counts: Garmin's, or else the longest. The rest only makes it always the same one. */
 private val BEST_FIRST = compareByDescending<HealthEvent> { it.app == GARMIN }
     .thenByDescending { it.duration }

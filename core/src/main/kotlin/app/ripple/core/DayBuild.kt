@@ -1,5 +1,6 @@
 package app.ripple.core
 
+import java.time.Duration
 import java.time.OffsetDateTime
 
 /** Something in the record that says how a day went. */
@@ -18,18 +19,24 @@ sealed interface Evidence {
 data class DayLevel(val level: Level, val isTapped: Boolean)
 
 /**
- * The levels of every day that [evidence] says something about. The same evidence always gives the same days. An axis
- * nothing is known of is left out, and so is a day without any: that is a gap, not a fine day.
+ * The levels of every day that [evidence] or the [nights] on the watch say something about. The same record always gives
+ * the same days. An axis nothing is known of is left out, and so is a day without any: that is a gap, not a fine day.
  *
  * The rules are a first guess, to be tuned against days that were tapped by hand. A tap sets its axis, whatever else
  * there is; of two for the same axis the later in the list counts. Without one, the worst that is known of the day does.
  */
-fun buildDays(evidence: List<Evidence>): Map<RippleDay, Map<Axis, DayLevel>> =
-    evidence.groupBy { it.day }.mapValues { (_, all) -> buildDay(all) }
+fun buildDays(
+    evidence: List<Evidence>,
+    nights: Map<RippleDay, Duration> = emptyMap()
+): Map<RippleDay, Map<Axis, DayLevel>> {
+    val evidenceOf = evidence.groupBy { it.day }
+    val sleepOf = levelsOf(nights)
+    return (evidenceOf.keys + sleepOf.keys).associateWith { buildDay(evidenceOf[it].orEmpty(), sleepOf[it]) }
+}
 
-private fun buildDay(evidence: List<Evidence>): Map<Axis, DayLevel> {
+private fun buildDay(evidence: List<Evidence>, sleep: Level?): Map<Axis, DayLevel> {
     val tapped = evidence.filterIsInstance<Evidence.Tapped>().associate { it.tap.axis to it.tap.level }
-    val guesses = evidence.mapNotNull { it.guess() }
+    val guesses = (evidence.mapNotNull { it.guess() } + listOfNotNull(sleep?.let { Axis.Sleep to it }))
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, levels) -> levels.max() }
     // A day that was fine all in all, with no word of the gut, was fine for the gut too.
@@ -54,6 +61,27 @@ private fun Evidence.guess(): Pair<Axis, Level>? = when (this) {
         Severity.Moderate, Severity.Severe -> Level.Bad
     }
 }
+
+/**
+ * How each night was against the usual one: the median of up to 28 recorded nights before it. The first few have none.
+ * The numbers were chosen before there were real nights to try them on.
+ */
+private fun levelsOf(nights: Map<RippleDay, Duration>): Map<RippleDay, Level> {
+    val inOrder = nights.toSortedMap().toList()
+    return inOrder.withIndex().drop(FEWEST_NIGHTS).associate { (index, night) ->
+        val before = inOrder.subList(maxOf(0, index - NIGHTS), index).map { it.second }.sorted()
+        val usual = (before[(before.size - 1) / 2] + before[before.size / 2]).dividedBy(2)
+        val missing = usual - night.second
+        night.first to when {
+            missing >= Duration.ofMinutes(90) -> Level.Bad
+            missing >= Duration.ofMinutes(45) -> Level.Meh
+            else -> Level.Fine
+        }
+    }
+}
+
+private const val NIGHTS = 28
+private const val FEWEST_NIGHTS = 7
 
 /** A note on sleep from after midnight is about the night that has begun, which belongs to the morning it ends on. */
 private val Evidence.day: RippleDay

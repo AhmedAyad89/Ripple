@@ -7,6 +7,7 @@ import app.ripple.core.Axis.Sleep
 import app.ripple.core.Level.Bad
 import app.ripple.core.Level.Fine
 import app.ripple.core.Level.Meh
+import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import kotlin.random.Random
@@ -130,6 +131,58 @@ class DayBuildTest {
             listOf(tapped("2026-12-14T20:00+01:00", Gut, Bad), tapped("2026-12-14T09:00+01:00", Gut, Meh))
         )
         assertEquals(mapOf(Gut to tap(Meh)), days.values.single())
+    }
+
+    private val monday = day("2026-12-14")
+
+    /** Nights of so many minutes, one a day from Monday on. */
+    private fun nights(vararg minutes: Long) =
+        minutes.withIndex().associate { (index, it) -> monday + index to Duration.ofMinutes(it) }
+
+    private fun sleepOf(nights: Map<RippleDay, Duration>) = buildDays(emptyList(), nights).mapValues { (_, levels) ->
+        assertEquals(setOf(Sleep), levels.keys)
+        assertEquals(false, levels.getValue(Sleep).isTapped)
+        levels.getValue(Sleep).level
+    }
+
+    @Test
+    fun `a night is held against the usual one, once seven are known`() {
+        val week = longArrayOf(480, 470, 490, 480, 300, 600, 480)
+        assertEquals(emptyMap<RippleDay, Level>(), sleepOf(nights(*week)))
+        val levels = listOf(700L to Fine, 480L to Fine, 436L to Fine, 435L to Meh, 391L to Meh, 390L to Bad)
+        for ((minutes, level) in levels) {
+            assertEquals("$minutes", mapOf(monday + 7 to level), sleepOf(nights(*week, minutes)))
+        }
+    }
+
+    @Test
+    fun `the usual night is the median of the last 28, and gaps don't count`() {
+        // Long ago it was nine hours, and since then seven.
+        val changed = nights(*LongArray(30) { 540 }, *LongArray(28) { 420 }, 420)
+        assertEquals(Fine, sleepOf(changed).getValue(monday + 58))
+        assertEquals(Bad, sleepOf(changed).getValue(monday + 30))
+        val withGaps = changed.mapKeys { (day, _) ->
+            monday +
+                3 * (day.date.toEpochDay() - monday.date.toEpochDay()).toInt()
+        }
+        assertEquals(sleepOf(changed).values.toList(), sleepOf(withGaps).values.toList())
+        // Of the last 28, half are nine hours and half are seven, so it is eight. One night more or less would tip it.
+        val tipping = nights(*LongArray(15) { 540 }, *LongArray(14) { 420 }, 435)
+        assertEquals(Meh, sleepOf(tipping).getValue(monday + 29))
+        // Of an even number, the middle between both: 450, so 400 is 50 short.
+        val even = nights(420, 420, 420, 420, 480, 480, 480, 480, 400)
+        assertEquals(Meh, sleepOf(even).getValue(monday + 8))
+    }
+
+    @Test
+    fun `of the watch and words the worse counts, and a tap goes before both`() {
+        val nights = nights(480, 480, 480, 480, 480, 480, 480, 420)
+        val good = felt("2026-12-21T08:00+01:00", Sleep, Severity.Good)
+        val poor = felt("2026-12-21T08:00+01:00", Sleep, Severity.Severe)
+        val tap = tapped("2026-12-21T09:00+01:00", Sleep, Fine)
+        assertEquals(mapOf(Sleep to guess(Meh)), buildDays(listOf(good), nights)[monday + 7])
+        assertEquals(mapOf(Sleep to guess(Bad)), buildDays(listOf(poor), nights)[monday + 7])
+        assertEquals(mapOf(Sleep to tap(Fine)), buildDays(listOf(poor, tap), nights)[monday + 7])
     }
 
     // What must hold for any days at all, tried on many that are made up by chance, always the same ones.
