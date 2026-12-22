@@ -27,10 +27,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Screen(
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     titleStyle: TextStyle = MaterialTheme.typography.headlineLarge,
     action: (@Composable () -> Unit)? = null,
-    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(

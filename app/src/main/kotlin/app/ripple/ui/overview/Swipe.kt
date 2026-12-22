@@ -1,21 +1,30 @@
 package app.ripple.ui.overview
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -32,7 +41,11 @@ fun rememberSwipe(content: Any?, canGoLater: Boolean, onEarlier: () -> Unit, onL
         swipe.onEarlier = onEarlier
         swipe.onLater = onLater
     }
-    LaunchedEffect(content) { swipe.arrive() }
+    // Not a LaunchedEffect, which would come only after the new content was drawn in the old one's place.
+    DisposableEffect(content) {
+        swipe.arrive()
+        onDispose {}
+    }
     return swipe
 }
 
@@ -42,23 +55,29 @@ class Swipe(private val scope: CoroutineScope) {
     var onLater = {}
 
     /** How far what is shown is from its place. */
-    val offset = Animatable(0f)
+    var offset by mutableFloatStateOf(0f)
+        private set
 
-    /** The finger's way, which [offset] follows. */
+    /** The finger's own way. What it caught while still moving started from [caughtAt]. */
     private var way = 0f
+    private var caughtAt = 0f
+    private var isHeld = false
 
-    /** The side the next content comes in from, times the width, or 0 when none is awaited. */
+    /** How far aside the next content starts, or 0 when none is awaited. */
     private var awaited = 0f
+    private var settling: Job? = null
 
     fun start() {
-        way = offset.value
+        settling?.cancel()
+        isHeld = true
+        way = 0f
+        caughtAt = offset
     }
 
     fun dragBy(distance: Float) {
         way += distance
         // Nothing is later than now, so it only gives a little.
-        val shown = if (way < 0 && !canGoLater) way * GIVE else way
-        scope.launch { offset.snapTo(shown) }
+        offset = caughtAt + if (way < 0 && !canGoLater) way * GIVE else way
     }
 
     /** The finger was lifted at this [velocity]. A [flick] is at least so fast, both in pixels a second. */
@@ -71,46 +90,59 @@ class Swipe(private val scope: CoroutineScope) {
             awaited = width.toFloat()
             onLater()
         }
-        goBack()
+        settle()
     }
 
-    /** Should nothing arrive, it must not stay aside. */
-    fun goBack() {
-        scope.launch {
-            offset.animateTo(0f)
+    /** To its place, also when nothing arrives. */
+    fun settle() {
+        isHeld = false
+        settling?.cancel()
+        settling = scope.launch {
+            Animatable(offset).animateTo(0f) { offset = value }
             awaited = 0f
         }
     }
 
-    suspend fun arrive() {
-        val from = awaited
-        if (from == 0f) return
+    fun arrive() {
+        if (awaited == 0f) return
+        offset += awaited
+        caughtAt += awaited
         awaited = 0f
-        offset.snapTo(offset.value + from)
-        offset.animateTo(0f)
+        if (!isHeld) settle()
     }
 }
 
 /** For the whole screen, so that a swipe also works below a short day. */
 fun Modifier.takesSwipes(swipe: Swipe) = pointerInput(swipe) {
-    val velocity = VelocityTracker()
-    detectHorizontalDragGestures(
-        onDragStart = {
-            velocity.resetTracking()
-            swipe.start()
-        },
-        onDragCancel = swipe::goBack,
-        onDragEnd = { swipe.lift(velocity.calculateVelocity().x, FLICK.toPx(), size.width) },
-        onHorizontalDrag = { change, distance ->
-            velocity.addPointerInputChange(change)
+    awaitEachGesture {
+        val velocity = VelocityTracker()
+        val down = awaitFirstDown(requireUnconsumed = false)
+        velocity.addPointerInputChange(down)
+        var beyond = 0f
+        val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
             change.consume()
-            swipe.dragBy(distance)
+            beyond = overSlop
+        } ?: return@awaitEachGesture
+        velocity.addPointerInputChange(first)
+        swipe.start()
+        swipe.dragBy(beyond)
+        val isLifted = horizontalDrag(first.id) {
+            velocity.addPointerInputChange(it)
+            swipe.dragBy(it.positionChange().x)
+            it.consume()
         }
-    )
+        if (isLifted) {
+            // Lifting counts too: after a pause the finger has no speed left.
+            currentEvent.changes.find { it.changedToUpIgnoreConsumed() }?.let(velocity::addPointerInputChange)
+            swipe.lift(velocity.calculateVelocity().x, FLICK.toPx(), size.width)
+        } else {
+            swipe.settle()
+        }
+    }
 }
 
 /** For what a swipe moves. */
-fun Modifier.movesWith(swipe: Swipe) = graphicsLayer { translationX = swipe.offset.value }
+fun Modifier.movesWith(swipe: Swipe) = graphicsLayer { translationX = swipe.offset }
 
 /** Of the width. */
 private const val FAR_ENOUGH = 0.3f

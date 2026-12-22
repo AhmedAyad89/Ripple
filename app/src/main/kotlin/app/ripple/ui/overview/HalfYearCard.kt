@@ -36,7 +36,7 @@ import app.ripple.ui.shortMonth
 import app.ripple.ui.spanOf
 import java.time.Duration
 
-/** Six months, with a column for each week. A tap on a column, or sliding to it, opens the week. */
+/** Six months, with a column for each week. A tap on a column picks its week. */
 @Composable
 fun HalfYearCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
     // The rest of this week has nothing to show yet.
@@ -58,6 +58,7 @@ fun HalfYearCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) 
                 weeks.map { it.first().day },
                 last = shown.today,
                 picked,
+                canMark = true,
                 onPick,
                 inWords = { weeks[it].inWords(shown.today) },
                 Modifier.matchParentSize().padding(start = LaneNames)

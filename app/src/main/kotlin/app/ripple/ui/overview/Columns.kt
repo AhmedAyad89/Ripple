@@ -18,13 +18,15 @@ import app.ripple.core.RippleDay
 
 /**
  * Lies over a whole card and takes the taps: a column for each of [starts], which is a day or the first of a week. Those
- * after [last] can't be picked, and [picked] is marked. [inWords] is what a screen reader says of one, by its place.
+ * after [last] can't be picked, and [picked] is marked, if
+ * a tap [canMark] at all. [inWords] is what a screen reader says of one, by its place.
  */
 @Composable
 fun Columns(
     starts: List<RippleDay>,
     last: RippleDay,
     picked: RippleDay?,
+    canMark: Boolean,
     onPick: (RippleDay) -> Unit,
     inWords: @Composable (Int) -> String,
     modifier: Modifier
@@ -42,7 +44,7 @@ fun Columns(
                     .clickable(enabled = start <= last) { onPick(start) }
                     .semantics {
                         contentDescription = words
-                        selected = start == picked
+                        if (canMark) selected = start == picked
                     }
             )
         }

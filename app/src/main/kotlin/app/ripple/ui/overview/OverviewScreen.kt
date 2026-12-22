@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -69,6 +70,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
 
     Screen(
         stringResource(R.string.tab_overview),
+        Modifier.takesSwipes(swipe),
         action = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val round = MaterialTheme.colorScheme.surfaceVariant
@@ -87,8 +89,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
                     color = round
                 )
             }
-        },
-        modifier = Modifier.takesSwipes(swipe)
+        }
     ) {
         val shown = latest ?: return@Screen
         Column {
@@ -96,13 +97,21 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
             // As high as the button that comes with a mark, so that marking moves nothing.
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.earlier), model::earlier)
-                Text(
-                    picked?.let { shown.titleOf(it) } ?: shown.title(),
+                // In large text the button goes below the date.
+                FlowRow(
                     Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                picked?.let { QuietButton(stringResource(R.string.open_picked), onClick = { model.open(it) }) }
+                    horizontalArrangement = Arrangement.Center,
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        picked?.let { shown.titleOf(it) } ?: shown.title(),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    picked?.let {
+                        QuietButton(stringResource(R.string.open_picked), onClick = { model.open(it, shown.zoom) })
+                    }
+                }
                 IconAction(
                     R.drawable.ic_forward,
                     stringResource(R.string.later),
@@ -117,7 +126,7 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
             } else {
                 // The columns of a week are wide enough to hit, so that one tap will do.
                 val onPick = { day: RippleDay ->
-                    if (shown.zoom == Zoom.Week || day == picked) model.open(day) else picked = day
+                    if (shown.zoom == Zoom.Week || day == picked) model.open(day, shown.zoom) else picked = day
                 }
                 if (shown.zoom == Zoom.HalfYear) {
                     HalfYearCard(shown, picked, onPick)

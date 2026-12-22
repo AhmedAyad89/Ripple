@@ -86,7 +86,7 @@ anything that is not as described.
 *Check on real use:* tune the rules against days tapped by hand, and the sleep numbers (in `core`, `DayBuild.kt`)
 against a picture of Overview's month. Words on sleep written late in the evening, such as "can't fall asleep" at 23:40,
 count for the day that is ending, and only after midnight for the coming morning: is that ever wrong?
-Does Garmin ever hand over a night in pieces? One that ends between midnight and 02:00 counts for the day before, so the
+If Garmin hands over a night in pieces, one that ends between midnight and 02:00 counts for the day before, so the
 morning after would wrongly look short.
 
 **Decided by Ahmed**
@@ -94,12 +94,29 @@ morning after would wrongly look short.
 - In Overview a swipe goes to the earlier or later day, week, month or half year, and lifting the finger never opens
   anything. A tap opens a day in a week. In a month and in six months it marks one, and a second tap opens it.
 
-**For Ahmed**
+**Decided**, and still to do
 
-- The rules say that a guess is dashed. In six months the blocks are too small for dashes, so a guess is paler there.
-  Assumed: that is fine.
-- Old meals that came over without ingredients aren't found by search, since it looks for foods, tags and symptoms.
-  Should it also find meals by their name?
+- Search stays with foods, tags and symptoms, as in the concept. Meals by name can wait for the coach, which can search the
+  words of any entry.
+- Meals from more than two months before the move were never read, by Ahmed's own choice, so a page for a food, tag or
+  symptom misses them, and its timeline looks as if he had not eaten it. The page has to say so. Their words and photos
+  are kept, so they can still be read later if he misses them.
+- A page for a food, tag or symptom gets one row for each day, not for each meal. A common tag comes up several times a
+  day, and the same three marks were repeated each time.
+- Nights that come in pieces are left as they are until one shows up.
+
+**Phone check, for Ahmed**
+
+With the [newest Ripple](https://github.com/AhmedAyad89/Ripple/releases/latest), about 5 minutes, and once more after a
+week or two.
+
+1. **Levels.** Open a few days you remember in Overview. Do the levels match how they felt? Where one is wrong, tap the
+   right one.
+2. **Six months.** A guess is paler here instead of dashed, since the blocks are too small for dashes. Can you tell it from
+   your own taps? If so, the rule on dashes gets this exception.
+3. **Look something up**, such as a food you eat often. Is the page of use?
+4. **After a week or two of nights**, send Claude a picture of Overview's month, to tune the sleep numbers. Is any
+   night much shorter than Garmin Connect shows? Then it may have come in pieces.
 
 ## 5. Coach
 
@@ -112,6 +129,13 @@ morning after would wrongly look short.
 - [ ] The notebook: notes with history, and the two pinned ones
 - [ ] Trials, and their spans on Overview
 - [ ] The daily look, the weekly review and the one weekly notification
+
+**Decided**
+
+- The conversation comes first and is released on its own, so that Ahmed can talk to the coach before it runs by itself.
+- It starts with the model that reads entries. Trying others takes his key and his record, so he does that on his phone.
+- What the coach is given says which levels are guesses, and which entries from old Ripple were never read. Otherwise it
+  would take a food as not eaten in those months.
 
 ## Not in these milestones
 

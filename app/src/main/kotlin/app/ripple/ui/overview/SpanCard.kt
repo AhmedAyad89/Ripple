@@ -56,6 +56,7 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
                 shown.days.map { it.day },
                 last = shown.today,
                 picked,
+                canMark = !shown.isWeek,
                 onPick,
                 inWords = { shown.days[it].inWords(shown.today) },
                 Modifier.matchParentSize().padding(start = LaneNames)

@@ -424,9 +424,9 @@ class OverviewScreenTest {
         // Without a tap to open it, the zoom above leads to it too.
         compose.openOverview("Month")
         compose.waitFor(title("22 Nov – 21 Dec"))
-        column("Thursday 3 Dec").performClick()
+        column("Monday 23 Nov").performClick()
         compose.openOverview("Week")
-        compose.waitFor(title("30 Nov – 6 Dec"))
+        compose.waitFor(title("23 – 29 Nov"))
         compose.openOverview("Month")
         compose.waitFor(title("22 Nov – 21 Dec"))
         compose.onNodeWithContentDescription("Earlier").performClick()
@@ -585,6 +585,38 @@ class OverviewScreenTest {
         compose.waitFor(title("Saturday 19 Dec"))
         compose.waitForIdle()
         for (daysAgo in 0..2) assertEquals(emptyList<Any>(), app.logged(RippleDay.of(app.now) - daysAgo))
+    }
+
+    @Test
+    fun `one tap too many opens nothing more`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("Month")
+        compose.waitFor(title("22 Nov – 21 Dec"))
+        val day = app.overview.shown.value!!.first + 3
+        compose.runOnIdle { repeat(2) { app.overview.open(day, from = Zoom.Month) } }
+        compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Day }
+        Espresso.pressBack()
+        compose.waitFor(title("22 Nov – 21 Dec"))
+
+        compose.openOverview("6 months")
+        compose.waitFor(title("29 Jun – 27 Dec"))
+        val week = app.overview.shown.value!!.first
+        compose.runOnIdle { repeat(2) { app.overview.open(week, from = Zoom.HalfYear) } }
+        compose.waitFor(title("29 Jun – 5 Jul"))
+        compose.onNodeWithText("Week").assertIsSelected()
+        Unit
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    fun `a marked day in large text on a very narrow phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        app.show(compose)
+        compose.openOverview("Month")
+        compose.waitFor(title("22 Nov – 21 Dec"))
+        compose.onNode(hasContentDescription("Wednesday 2 Dec", substring = true)).performClick()
+        compose.waitFor("Open")
+        compose.draw("overview-month-marked-large-text-light")
     }
 
     @Test

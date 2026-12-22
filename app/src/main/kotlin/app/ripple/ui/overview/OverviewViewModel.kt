@@ -146,9 +146,13 @@ class OverviewViewModel @Inject constructor(
         place.value = place.value.copy(day = day, cameFrom = null)
     }
 
-    /** Opens a [day] that was picked in a week or month, or the week of one that was picked in six months. */
-    fun open(day: RippleDay) {
-        val zoom = if (place.value.zoom == Zoom.HalfYear) Zoom.Week else Zoom.Day
+    /**
+     * Opens a [day] that was picked in a week or month, or the week of one that was picked in six months. One tap too
+     * many still comes [from] the zoom that was just left, and does nothing.
+     */
+    fun open(day: RippleDay, from: Zoom) {
+        if (from != place.value.zoom) return
+        val zoom = if (from == Zoom.HalfYear) Zoom.Week else Zoom.Day
         place.value = place.value.copy(zoom = zoom, day = day, cameFrom = place.value)
     }
 
