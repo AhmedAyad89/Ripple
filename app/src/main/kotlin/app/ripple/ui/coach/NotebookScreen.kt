@@ -158,23 +158,24 @@ private fun Trial.inWords(today: RippleDay): String {
 }
 
 @Composable
-private fun TrialCard(trial: Trial, today: RippleDay, onEnd: () -> Unit, onGoOn: () -> Unit) = RippleCard {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_trial), contentDescription = null, Modifier.size(20.dp))
-        Column(Modifier.weight(1f)) {
-            Text(trial.what, style = MaterialTheme.typography.titleMedium)
-            Muted(trial.inWords(today))
-        }
-        when {
-            // Only on the same day, in case it was a slip of the finger. Later a new trial is clearer.
-            trial.last != null -> if (trial.last >= today) QuietButton(stringResource(R.string.trial_go_on), onGoOn)
+private fun TrialCard(trial: Trial, today: RippleDay, onEnd: () -> Unit, onGoOn: () -> Unit, onCallOff: () -> Unit) =
+    RippleCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_trial), contentDescription = null, Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(trial.what, style = MaterialTheme.typography.titleMedium)
+                Muted(trial.inWords(today))
+            }
+            when {
+                // Only on the same day, in case it was a slip of the finger. Later a new trial is clearer.
+                trial.last != null -> if (trial.last >= today) QuietButton(stringResource(R.string.trial_go_on), onGoOn)
 
-            trial.isRunning(today) -> QuietButton(stringResource(R.string.trial_end), onEnd)
+                trial.isRunning(today) -> QuietButton(stringResource(R.string.trial_end), onEnd)
 
-            else -> QuietButton(stringResource(R.string.trial_call_off), onEnd)
+                else -> QuietButton(stringResource(R.string.trial_call_off), onCallOff)
+            }
         }
     }
-}
 
 @Composable
 private fun Divider() =
@@ -193,6 +194,7 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
     val note = notes?.find { it.id == id } ?: return
     // What the note said when the user began to change it.
     var before by rememberSaveable { mutableStateOf("") }
+    var callingOff by rememberSaveable { mutableStateOf<Long?>(null) }
     var asksToDiscard by rememberSaveable { mutableStateOf(false) }
     val leaveEditing = {
         if (text.text.toString() == before) isEditing = false else asksToDiscard = true
@@ -224,7 +226,13 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
             return@Screen
         }
         trials.orEmpty().filter { it.note == id }.forEach { trial ->
-            TrialCard(trial, today, onEnd = { model.end(trial) }, onGoOn = { model.goOn(trial) })
+            TrialCard(
+                trial,
+                today,
+                onEnd = { model.end(trial) },
+                onGoOn = { model.goOn(trial) },
+                onCallOff = { callingOff = trial.id }
+            )
         }
         RippleCard {
             if (note.body.isBlank()) {
@@ -259,18 +267,21 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
         }
     }
     if (asksToDiscard) {
-        AlertDialog(
-            onDismissRequest = { asksToDiscard = false },
-            confirmButton = {
-                QuietButton(stringResource(R.string.note_discard), onClick = {
-                    asksToDiscard = false
-                    isEditing = false
-                })
-            },
-            dismissButton = {
-                QuietButton(stringResource(R.string.note_keep_writing), onClick = { asksToDiscard = false })
-            },
-            title = { Text(stringResource(R.string.note_discard_title), style = MaterialTheme.typography.titleLarge) }
+        AskFirst(
+            stringResource(R.string.note_discard_title),
+            yes = stringResource(R.string.note_discard),
+            no = stringResource(R.string.note_keep_writing),
+            onYes = { isEditing = false },
+            onClose = { asksToDiscard = false }
+        )
+    }
+    trials?.find { it.id == callingOff }?.let { trial ->
+        AskFirst(
+            stringResource(R.string.trial_call_off_title, trial.what),
+            yes = stringResource(R.string.trial_call_off),
+            no = stringResource(R.string.trial_keep),
+            onYes = { model.callOff(trial) },
+            onClose = { callingOff = null }
         )
     }
     if (showsHistory) {
@@ -279,6 +290,19 @@ fun NoteScreen(model: NotebookViewModel, id: Note.Id, onTalk: (String) -> Unit, 
         }
     }
 }
+
+@Composable
+private fun AskFirst(question: String, yes: String, no: String, onYes: () -> Unit, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    confirmButton = {
+        QuietButton(yes, onClick = {
+            onClose()
+            onYes()
+        })
+    },
+    dismissButton = { QuietButton(no, onClose) },
+    title = { Text(question, style = MaterialTheme.typography.titleLarge) }
+)
 
 @Composable
 private fun ChangedMeanwhile(body: String) = RippleCard {

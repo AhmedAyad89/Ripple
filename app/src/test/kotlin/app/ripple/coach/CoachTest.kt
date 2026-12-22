@@ -303,7 +303,7 @@ class CoachTest {
             start("Onions back", "tomorrow"),
             start("Onions back", "2026-12-22", "until" to "2026-12-01"),
             start("Onions back", "2026-12-22", "until" to "2027-01-05"),
-            start("onions back", "2026-12-22")
+            start("onions back", "2026-12-23")
         )
         assertEquals(listOf(true, true, false, true), started.map { it.isError })
         val trial = trials.all.first().single()
@@ -326,8 +326,47 @@ class CoachTest {
         )
         assertEquals("2026-12-23", trials.all.first().single().last.toString())
 
-        results("In fact I never began", change(trial.id, "last" to "2026-12-21"))
+        val wrong = results(
+            "Change it",
+            change(trial.id, "last" to "2025-12-23"),
+            change(trial.id, "first" to "2026-12-24"),
+            change(trial.id, "first" to "2020-01-01"),
+            change(trial.id, "until" to "2026-12-01"),
+            change(trial.id, "what" to "Bringing onions back in small and then larger amounts")
+        )
+        assertTrue(wrong.all { it.isError })
+        assertEquals("2026-12-22 to 2026-12-23", trials.all.first().single().let { "${it.first} to ${it.last}" })
+
+        val never = ToolCall("change_trial", mapOf("trial" to "${trial.id}", "never_began" to true))
+        assertTrue("Taken out" in results("In fact I never began", never).single().text)
         assertEquals(emptyList<Trial>(), trials.all.first())
+    }
+
+    @Test
+    fun `a trial that can't be noted is not started`() = runBlocking {
+        notebook.start("Onions", "x".repeat(9_990), Message.By.User)
+        val (refused) = results("Yes", start("Onions back", "2026-12-22"))
+        assertTrue(refused.isError)
+        assertEquals(emptyList<Trial>(), trials.all.first())
+    }
+
+    @Test
+    fun `an answer that starts over names the trial it had started`() = runBlocking {
+        claude.says { use ->
+            use(start("Onions back", "2026-12-22"))
+            ClaudeReply.Busy
+        }
+        messages.say("Yes")
+        coach.answer()
+        claude.says { use ->
+            assertFalse(use(start("Onions back", "2026-12-22")).isError)
+            ok("Started.")
+        }
+        coach.answer()
+        val work = talk().last().work
+        assertEquals(listOf("Onions back" to true), work.trials.map { it.what to it.isNew })
+        assertEquals(listOf("Onions"), work.notes.map { it.title })
+        assertEquals(1, trials.all.first().size)
     }
 
     @Test

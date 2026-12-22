@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -203,6 +204,8 @@ class CoachScreenTest {
         compose.waitFor("Call off")
         compose.draw("note-trials-light")
         compose.onNodeWithText("Call off").performClick()
+        compose.waitFor("Call off “No coffee after noon”?")
+        compose.onAllNodesWithText("Call off").onLast().performClick()
         compose.waitForTruth { compose.onAllNodesWithText("Call off").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("End").performClick()
         compose.waitFor("Go on")

@@ -4,6 +4,7 @@ import app.ripple.claude.TalkRequest.Tool
 import app.ripple.claude.ToolCall
 import app.ripple.claude.ToolResult
 import app.ripple.core.RippleDay
+import app.ripple.data.Note
 import app.ripple.data.Trial
 import app.ripple.data.Trials
 import app.ripple.data.Work
@@ -38,9 +39,13 @@ internal class TrialTools(private val trials: Trials, private val notes: NoteToo
                 "what" to text("Other words for it."),
                 "first" to text("Another first day."),
                 "until" to text("Another day to look how it went."),
-                "last" to text("Ends it: its last day. Before its first day, it is taken as never begun and goes.")
+                "last" to text("Ends it: its last day."),
+                "never_began" to mapOf(
+                    "type" to "boolean",
+                    "description" to "True when they never did it at all. The trial is then taken out for good."
+                )
             ),
-            optional = setOf("what", "first", "until", "last")
+            optional = setOf("what", "first", "until", "last", "never_began")
         )
     )
 
@@ -61,36 +66,62 @@ internal class TrialTools(private val trials: Trials, private val notes: NoteToo
     }
 
     private suspend fun start(what: String, first: RippleDay, until: RippleDay?, note: String): ToolResult {
-        if (what.isEmpty() || what.length > MOST_WHAT) return problem("Say in two to four words what is tried.")
-        if (first < RippleDay.FIRST) return problem("That is before the record begins.")
-        if (until != null && until < first) return problem("It would end before it begins.")
-        // An answer that starts over after trouble with the connection says the same again.
-        trials.all.first().find { it.last == null && it.what.equals(what, ignoreCase = true) }?.let {
-            return problem("There is one called “$what” already, number ${it.id}.")
+        val title = note.trim()
+        val trial = Trial(id = 0, what, first, until, last = null, note = Note.Id(0))
+        whatIsWrong(trial)?.let { return problem(it) }
+        val before = trials.all.first().find { it.last == null && it.what.equals(what, ignoreCase = true) }
+        if (before != null) {
+            if (before.first != first) return problem("There is one called “$what” already, number ${before.id}.")
+            // An answer that starts over after trouble with the connection says the same again.
+            notes.named(before.note)
+            name(before, isNew = true)
+            return ToolResult("It is there already.")
         }
-        val written = notes.add(
-            note.trim(),
-            "Trial “$what” from $first" + until?.let { ", until about $it" }.orEmpty() + "."
-        )
-        val id = notes.idOf(note.trim()) ?: return written
+        val noted = notes.add(title, "Trial “$what” from $first" + until?.let { ", until about $it" }.orEmpty() + ".")
+        val id = notes.idOf(title)
+        if (noted.isError || id == null) return problem("Not started, since it can't be noted. ${noted.text}")
         trials.start(what, first, until, id)
-        changed = changed + Work.ChangedTrial(what, id.value, isNew = true)
-        return ToolResult("Started, and noted in “${note.trim()}”.")
+        name(trial.copy(note = id), isNew = true)
+        return ToolResult("Started, and noted in “$title”.")
     }
 
     private suspend fun change(call: ToolCall): ToolResult {
         val before = trials.all.first().find { it.id.toString() == call.text("trial").trim() }
             ?: return problem("There is no trial of that number.")
-        val after = before.copy(
-            what = call.text("what").trim().take(MOST_WHAT).ifEmpty { before.what },
-            first = call.day("first") ?: before.first,
-            until = call.day("until") ?: before.until
-        )
+        if (call.text("never_began").toBoolean()) {
+            trials.drop(before)
+            name(before, isNew = false)
+            return ToolResult("Taken out. If its note speaks of it, say there that it never began.")
+        }
         val last = call.day("last")
-        if (last != null && last > today) return problem("That day is still to come. Set “until” instead.")
-        if (last != null) trials.end(after, last) else trials.change(after)
-        changed = changed + Work.ChangedTrial(after.what, after.note.value, isNew = false)
+        val after = before.copy(
+            what = call.text("what").trim().ifEmpty { before.what },
+            first = call.day("first") ?: before.first,
+            until = call.day("until") ?: before.until,
+            last = last ?: before.last
+        )
+        whatIsWrong(after)?.let { return problem(it) }
+        trials.change(after)
+        name(after, isNew = false)
         return ToolResult(if (last == null) "Changed." else "Ended. Write in its note how it went.")
+    }
+
+    /** Null when everything about [trial] fits together. */
+    private fun whatIsWrong(trial: Trial): String? {
+        val (first, until, last) = Triple(trial.first, trial.until, trial.last)
+        return when {
+            trial.what.isEmpty() || trial.what.length > MOST_WHAT -> "Say in two to four words what is tried."
+            first < RippleDay.FIRST -> "That is before the record begins."
+            until != null && until < first -> "The day to look how it went would be before its first day, $first."
+            last != null && last < first -> "Its last day would be before its first day, $first."
+            last != null && last > today -> "The last day is still to come. Set “until” instead."
+            else -> null
+        }
+    }
+
+    private fun name(trial: Trial, isNew: Boolean) {
+        val named = Work.ChangedTrial(trial.what, trial.note.value, isNew)
+        if (named !in changed) changed = changed + named
     }
 
     private companion object {

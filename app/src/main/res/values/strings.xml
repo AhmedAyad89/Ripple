@@ -257,6 +257,8 @@
     <string name="trial_end">End</string>
     <string name="trial_go_on">Go on</string>
     <string name="trial_call_off">Call off</string>
+    <string name="trial_call_off_title">Call off “%1$s”?</string>
+    <string name="trial_keep">Keep it</string>
     <string name="conversation">Conversation</string>
     <string name="notebook">Notebook</string>
     <string name="notes_pinned">Pinned</string>

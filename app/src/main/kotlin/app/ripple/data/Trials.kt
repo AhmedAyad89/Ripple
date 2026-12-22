@@ -46,9 +46,8 @@ class Trials(database: RippleDatabase) {
 
     suspend fun change(trial: Trial) = dao.update(trial.toRow())
 
-    /** Ends it with [last]. One that had not begun by then never was. */
-    suspend fun end(trial: Trial, last: RippleDay) =
-        if (last < trial.first) dao.delete(trial.id) else change(trial.copy(last = last))
+    /** For one that never began. Its note stays. */
+    suspend fun drop(trial: Trial) = dao.delete(trial.id)
 }
 
 @Entity(tableName = "trial")

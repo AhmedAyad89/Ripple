@@ -39,8 +39,11 @@ class NotebookViewModel @Inject constructor(
     val trials: StateFlow<List<Trial>?> =
         tried.all.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Ends it today, or has it never begin if it was still to come. */
-    fun end(trial: Trial) = change { tried.end(trial, today()) }
+    /** Ends it with today. */
+    fun end(trial: Trial) = change { tried.change(trial.copy(last = today())) }
+
+    /** Takes out one that has not begun. */
+    fun callOff(trial: Trial) = change { tried.drop(trial) }
 
     /** Takes the end back. */
     fun goOn(trial: Trial) = change { tried.change(trial.copy(last = null)) }

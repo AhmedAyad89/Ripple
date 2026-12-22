@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,16 +29,17 @@ fun TrialLanes(shown: Shown, isFirst: Boolean = false) {
     shown.trials.forEach { trial ->
         Lane("", 24.dp) {
             fun edge(day: RippleDay) = size.width * (trial.dayNumber(day) - 1 - offset(trial, shown)) / shown.days.size
-            val last = minOf(trial.last ?: shown.today, shown.today, shown.last)
-            val left = maxOf(0f, edge(trial.first))
-            val right = minOf(size.width, edge(last + 1))
+            val left = edge(trial.first)
+            val right = edge((trial.last ?: shown.today) + 1)
             val height = 5.dp.toPx()
-            drawRoundRect(
-                colors.primary,
-                Offset(left, size.height - height - 2.dp.toPx()),
-                Size(right - left, height),
-                CornerRadius(height / 2)
-            )
+            clipRect {
+                drawRoundRect(
+                    colors.primary,
+                    Offset(left, size.height - height - 2.dp.toPx()),
+                    Size(right - left, height),
+                    CornerRadius(height / 2)
+                )
+            }
             val name = measurer.measure(
                 trial.what,
                 small,
@@ -46,7 +48,7 @@ fun TrialLanes(shown: Shown, isFirst: Boolean = false) {
                 constraints = Constraints(maxWidth = size.width.toInt())
             )
             // Beside a short line near the right edge there is no room for a long name, so that it moves in.
-            drawText(name, colors.onSurface, Offset(minOf(left, size.width - name.size.width), 0f))
+            drawText(name, colors.onSurface, Offset(minOf(maxOf(left, 0f), size.width - name.size.width), 0f))
         }
     }
 }

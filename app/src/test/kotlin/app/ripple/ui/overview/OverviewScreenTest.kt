@@ -455,7 +455,7 @@ class OverviewScreenTest {
         app.trials.start("Onions back", today - 12, until = null, note)
         app.trials.start("No coffee after noon", today - 3, until = null, note)
         app.trials.start("Dairy off", today - 50, until = null, note)
-        app.trials.end(app.trials.all.first().last(), today - 20)
+        app.trials.change(app.trials.all.first().last().copy(last = today - 20))
         app.trials.start("Bed by eleven", today + 1, until = null, note)
         app.show(compose)
         compose.openOverview("Week")
