@@ -1,7 +1,13 @@
 package app.ripple.ui.overview
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
@@ -20,20 +26,27 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.espresso.Espresso
 import app.ripple.claude.ClaudeReply
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
+import app.ripple.core.DayLevel
 import app.ripple.core.EntryKind
 import app.ripple.core.GlucoseReading
 import app.ripple.core.HealthData
 import app.ripple.core.Level
 import app.ripple.imports.night
 import app.ripple.imports.workout
+import app.ripple.ui.LevelColors
 import app.ripple.ui.SOUP_REPLY
 import app.ripple.ui.TestApp
 import app.ripple.ui.draw
+import app.ripple.ui.fillHalfAYear
 import app.ripple.ui.fillTheDay
 import app.ripple.ui.fillTheMonth
 import app.ripple.ui.openOverview
@@ -341,6 +354,122 @@ class OverviewScreenTest {
         compose.waitFor("22 Nov – 21 Dec")
         compose.onNodeWithContentDescription("Earlier").performClick()
         compose.waitFor("23 Oct – 21 Nov")
+    }
+
+    @Test
+    fun `six months open a week, and back leads through it`() = runBlocking {
+        app.fillHalfAYear()
+        app.show(compose)
+        compose.openOverview("6 months")
+        compose.waitFor("29 Jun – 27 Dec")
+        compose.waitFor(
+            hasContentDescription(
+                "Week of 14 – 20 Dec, overall 1 fine, 3 meh, 1 bad, 2 unknown, gut 3 fine, 1 meh, 1 bad, 2 unknown, " +
+                    "4 of them guesses, Slept 7 h 30 on average"
+            )
+        )
+        // Of the running week only the days so far count.
+        compose.waitFor(
+            hasContentDescription("Week of 21 – 27 Dec, overall 1 fine, gut 1 fine, Slept 6 h 00 on average")
+        )
+        compose.waitFor(
+            hasContentDescription("Week of 30 Nov – 6 Dec", substring = true) and
+                hasContentDescription("on average, 2 workouts", substring = true)
+        )
+        compose.draw("overview-half-year-light")
+        val column = compose.onNode(hasContentDescription("Week of 9 – 15 Nov", substring = true))
+        column.slide(columns = 5)
+        compose.waitFor(title("14 – 20 Dec"))
+        column.performTouchInput { cancel() }
+
+        compose.onNode(hasContentDescription("Week of 7 – 13 Dec", substring = true)).performClick()
+        compose.waitFor(title("7 – 13 Dec"))
+        compose.onNodeWithText("Week").assertIsSelected()
+        compose.onNode(hasContentDescription("Tuesday 8 Dec", substring = true)).performClick()
+        compose.waitFor(title("Tuesday 8 Dec"))
+        Espresso.pressBack()
+        compose.waitFor(title("7 – 13 Dec"))
+        Espresso.pressBack()
+        compose.waitFor(title("29 Jun – 27 Dec"))
+
+        compose.onNodeWithContentDescription("Later").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Earlier").performClick()
+        compose.waitFor("29 Dec – 28 Jun")
+        compose.onNodeWithContentDescription("Later").performClick()
+        compose.waitFor("29 Jun – 27 Dec")
+    }
+
+    @Test
+    fun `each week of six months opens itself, by tap or where the finger lifts`() = runBlocking {
+        app.show(compose)
+        compose.openOverview("6 months")
+        compose.waitFor(title("29 Jun – 27 Dec"))
+        // The first and the last.
+        for (week in listOf("29 Jun – 5 Jul", "21 – 27 Dec")) {
+            compose.onNodeWithContentDescription("Week of $week, nothing known").performClick()
+            compose.waitFor(title(week))
+            compose.onNodeWithText("Week").assertIsSelected()
+            Espresso.pressBack()
+            compose.waitFor(title("29 Jun – 27 Dec"))
+        }
+        val column = compose.onNode(hasContentDescription("Week of 9 – 15 Nov", substring = true))
+        column.slide(columns = 5)
+        compose.waitFor(title("14 – 20 Dec"))
+        column.performTouchInput { up() }
+        compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Week }
+        compose.onNode(title("14 – 20 Dec")).assertExists()
+        Unit
+    }
+
+    @Test
+    fun `in six months a tap, a guess and a day that is not known differ, even without their colour`() {
+        val black = LevelColors(Color.Black, Color.Black, Color.Black)
+        val drawn = listOf(DayLevel(Level.Fine, isTapped = true), DayLevel(Level.Fine, isTapped = false), null).map {
+            val image = ImageBitmap(21, 15)
+            CanvasDrawScope().draw(Density(3f), LayoutDirection.Ltr, Canvas(image), Size(21f, 15f)) {
+                levelBlock(it, Offset.Zero, size, black, Color.Black)
+            }
+            image.toPixelMap()
+        }
+        assertEquals(3, drawn.distinctBy { it.buffer.toList() }.size)
+        // Only an outline, since anything filled looks like a guess.
+        assertEquals(Color.Transparent, drawn.last()[10, 7])
+    }
+
+    @Test
+    fun `six months in the dark`() = runBlocking {
+        app.fillHalfAYear()
+        app.show(compose, dark = true)
+        compose.openOverview("6 months")
+        compose.waitFor(hasContentDescription("Week of 14 – 20 Dec, overall", substring = true))
+        compose.draw("overview-half-year-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun `six months in large text on a small phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        app.fillHalfAYear()
+        app.show(compose)
+        compose.openOverview("6 months")
+        compose.waitFor(hasContentDescription("Week of 14 – 20 Dec, overall", substring = true))
+        compose.draw("overview-half-year-large-text-light")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
+    fun `no zoom's name is cut off in large text on a very narrow phone`() = runBlocking {
+        RuntimeEnvironment.setFontScale(2f)
+        app.fillHalfAYear()
+        app.show(compose)
+        compose.openOverview("6 months")
+        compose.waitFor(hasContentDescription("Week of 14 – 20 Dec, overall", substring = true))
+        compose.draw("overview-half-year-narrow-large-text-light")
+        for (zoom in listOf("Day", "Week", "Month", "6 months")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(zoom).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertFalse(zoom, layouts.single().hasVisualOverflow)
+        }
     }
 
     @Test

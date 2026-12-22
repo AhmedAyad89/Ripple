@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
-enum class Zoom(val days: Int) { Day(1), Week(7), Month(30) }
+enum class Zoom(val days: Int) { Day(1), Week(7), Month(30), HalfYear(26 * 7) }
 
 /** What Overview shows: the days from [first] to [last]. */
 data class Shown(
@@ -37,13 +37,14 @@ data class Shown(
     val last: RippleDay,
     val today: RippleDay,
     val days: List<DaySummary>,
-    /** What the user logged, and what a watch recorded. */
+    /** What the user logged, but for six months, and what a watch recorded. */
     val entries: List<Entry>,
     val recorded: List<HealthEvent>,
+    /** Not for six months, and null when there are too few nights. */
     val usualSleep: ClosedRange<Duration>?,
     /** Every reading, for a single day. For more, each day's [DaySummary.glucose] has to do. */
     val readings: List<GlucoseReading>,
-    /** The day was picked in a week or month, which back returns to. */
+    /** The day or week was picked in a longer span, which back returns to. */
     val canGoBack: Boolean
 )
 
@@ -68,12 +69,14 @@ class OverviewViewModel @Inject constructor(
 
     private fun load(place: Place): Flow<Shown> {
         val (first, last) = place.span()
+        val isHalfYear = place.zoom == Zoom.HalfYear
         val nightsFrom = minOf(first, last - (NIGHTS - 1))
         val readings = if (place.zoom == Zoom.Day) glucose.on(first) else flowOf(emptyList())
         return combine(
-            entries.between(first, last),
+            // Six months show no single entry and no glucose, and would be long to load.
+            if (isHalfYear) flowOf(emptyList()) else entries.between(first, last),
             health.sessions(nightsFrom, last),
-            glucose.days(first, last),
+            if (isHalfYear) flowOf(emptyMap()) else glucose.days(first, last),
             readings,
             levels.between(first, last)
         ) { entries, recorded, glucoseDays, readings, levels ->
@@ -86,19 +89,22 @@ class OverviewViewModel @Inject constructor(
                 summarize(first, last, entries, recorded, glucoseDays, levels),
                 entries,
                 recorded.filter { it.day >= first },
-                usualSleep(nights),
+                if (isHalfYear) null else usualSleep(nights),
                 readings,
                 canGoBack = place.cameFrom != null
             )
         }
     }
 
-    /** A week runs from Monday to Sunday. Months are the last 30 days, the 30 before those, and so on. */
+    /**
+     * A week runs from Monday to Sunday. Months are the last 30 days, the 30 before those, and so on. So are six months,
+     * in whole weeks up to this one.
+     */
     private fun Place.span(): Pair<RippleDay, RippleDay> = when (zoom) {
         Zoom.Day -> day to day
 
         Zoom.Week -> {
-            val monday = RippleDay(day.date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+            val monday = day.monday()
             monday to monday + (Zoom.Week.days - 1)
         }
 
@@ -107,7 +113,16 @@ class OverviewViewModel @Inject constructor(
             val last = today - back / Zoom.Month.days * Zoom.Month.days
             last - (Zoom.Month.days - 1) to last
         }
+
+        Zoom.HalfYear -> {
+            val sunday = today.monday() + 6
+            val back = ChronoUnit.DAYS.between(day.date, sunday.date).toInt()
+            val last = sunday - back / Zoom.HalfYear.days * Zoom.HalfYear.days
+            last - (Zoom.HalfYear.days - 1) to last
+        }
     }
+
+    private fun RippleDay.monday() = RippleDay(date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
 
     private fun start(): Place {
         val today = today()
@@ -130,12 +145,13 @@ class OverviewViewModel @Inject constructor(
         place.value = place.value.copy(day = day, cameFrom = null)
     }
 
-    /** Opens a [day] that was picked in a week or month. */
+    /** Opens a [day] that was picked in a week or month, or the week of one that was picked in six months. */
     fun open(day: RippleDay) {
-        place.value = place.value.copy(zoom = Zoom.Day, day = day, cameFrom = place.value)
+        val zoom = if (place.value.zoom == Zoom.HalfYear) Zoom.Week else Zoom.Day
+        place.value = place.value.copy(zoom = zoom, day = day, cameFrom = place.value)
     }
 
-    /** From an opened day to where it was picked. */
+    /** From an opened day or week to where it was picked. */
     fun back() {
         place.value = place.value.cameFrom ?: return
     }

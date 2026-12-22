@@ -1,30 +1,18 @@
 package app.ripple.ui.overview
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.ripple.R
 import app.ripple.core.Axis
@@ -65,7 +53,15 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay?) -> Unit, onO
                 HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 LevelLegend()
             }
-            Days(shown, picked, onPick, onOpen, Modifier.matchParentSize().padding(start = LaneNames))
+            Columns(
+                shown.days.map { it.day },
+                last = shown.today,
+                picked,
+                onPick,
+                onOpen,
+                inWords = { shown.days[it].inWords(shown.today) },
+                Modifier.matchParentSize().padding(start = LaneNames)
+            )
         }
     }
 }
@@ -126,12 +122,7 @@ private fun Logged(days: List<DaySummary>) {
 @Composable
 private fun Sleep(shown: Shown) {
     val nights = shown.days.mapNotNull { it.slept }
-    val average = if (nights.isEmpty()) {
-        null
-    } else {
-        val mean = nights.reduce(Duration::plus).dividedBy(nights.size.toLong())
-        stringResource(R.string.sleep_average, mean.hoursAndMinutes())
-    }
+    val average = shown.days.meanSleep()?.let { stringResource(R.string.sleep_average, it.hoursAndMinutes()) }
     SectionTitle(stringResource(R.string.sleep), average)
     val measurer = rememberChartMeasurer(cacheSize = 16)
     val colors = MaterialTheme.colorScheme
@@ -279,61 +270,6 @@ private fun Glucose(shown: Shown) {
     }
 }
 
-private val DaySummary.trained get() = workouts.sumOf { it.duration.toMinutes() }
-
-/** Lies over the whole card and takes the taps. Days to come can't be opened. */
-@Composable
-private fun Days(
-    shown: Shown,
-    picked: RippleDay?,
-    onPick: (RippleDay?) -> Unit,
-    onOpen: (RippleDay) -> Unit,
-    modifier: Modifier
-) {
-    val open by rememberUpdatedState(onOpen)
-    val pick by rememberUpdatedState(onPick)
-    val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-    Row(
-        modifier.pointerInput(shown.first, shown.last, shown.today) {
-            fun dayAt(x: Float): RippleDay {
-                val index = (x / size.width * shown.days.size).toInt().coerceIn(shown.days.indices)
-                return minOf(shown.days[index].day, shown.today)
-            }
-            // Kept here too, since the finger can lift before [picked] has come round.
-            var under = shown.today
-            fun slideTo(x: Float) {
-                under = dayAt(x)
-                pick(under)
-            }
-            detectHorizontalDragGestures(
-                onDragStart = { slideTo(it.x) },
-                onDragCancel = { pick(null) },
-                onDragEnd = {
-                    pick(null)
-                    open(under)
-                },
-                onHorizontalDrag = { change, _ ->
-                    change.consume()
-                    slideTo(change.position.x)
-                }
-            )
-        }
-    ) {
-        shown.days.forEach { day ->
-            val inWords = day.inWords(shown.today)
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(ColumnShape)
-                    .then(if (day.day == picked) Modifier.background(highlight) else Modifier)
-                    .clickable(enabled = day.day <= shown.today) { onOpen(day.day) }
-                    .semantics { contentDescription = inWords }
-            )
-        }
-    }
-}
-
 /** For a screen reader, which sees nothing of the drawing. */
 @Composable
 private fun DaySummary.inWords(today: RippleDay): String {
@@ -352,8 +288,6 @@ private fun DaySummary.inWords(today: RippleDay): String {
         glucose?.inWords()
     ).joinToString()
 }
-
-private val ColumnShape = RoundedCornerShape(6.dp)
 
 /** The bars reach at least this far up, so that a week of short nights looks short. */
 private val FULL_NIGHT = Duration.ofHours(8)

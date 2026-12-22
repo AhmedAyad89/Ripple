@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Picks one of a few [options]. With [selected] null, none is picked yet. A [mark] goes before the label. */
 @Composable
@@ -29,6 +31,7 @@ fun <T> SegmentedControl(
     mark: (@Composable (T) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.labelLarge
     Row(
         modifier
             .fillMaxWidth()
@@ -53,8 +56,11 @@ fun <T> SegmentedControl(
                 Text(
                     label(option),
                     color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                    // Four of them have to fit beside each other on a narrow phone, with its font at twice the size too.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 4.5.sp, maxFontSize = style.fontSize),
+                    softWrap = false,
                     maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge
+                    style = style
                 )
             }
         }

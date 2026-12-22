@@ -16,6 +16,7 @@ private val ClockTime = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 private val Weekday = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
 private val ShortDay = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val ShortWeekday = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+private val ShortMonth = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
 private val FullDay = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.ENGLISH)
 
 /** Follows a date that is not of this year. */
@@ -33,6 +34,9 @@ fun RippleDay.full(): String = FullDay.format(date)
 
 /** "Mon", over a column. */
 fun RippleDay.shortWeekday(): String = ShortWeekday.format(date)
+
+/** "Dec", over the week it begins in. */
+fun RippleDay.shortMonth(): String = ShortMonth.format(date)
 
 /** "30 Nov – 6 Dec", or "7 – 13 Dec" within a month. In another year than [today]'s, "1 – 7 Jan 2024". */
 fun spanOf(first: RippleDay, last: RippleDay, today: RippleDay): String {

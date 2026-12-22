@@ -89,7 +89,7 @@ anything that is not as described.
       An entry whose time is corrected to another day touches both days
 - [x] Tests for it: example weeks with known answers, and a few properties, such as "a tap always wins"
 - [x] Levels on Overview: solid for a tap, dashed for a guess, a gap for an unlogged day
-- [ ] The six-month zoom
+- [x] The six-month zoom
 - [ ] Search, and a page for any food, tag or symptom
 - [ ] The sleep level from the watch, against his usual. Until then it comes only from taps and words
 
@@ -99,6 +99,11 @@ settled only once real nights have come in.
 *Check on real use:* tune the rules against days tapped by hand. Words on sleep written late in the evening, such as
 "can't fall asleep" at 23:40, count for the day that is ending, and only after midnight for the coming morning: is that
 ever wrong?
+
+**For Ahmed**
+
+- The rules say that a guess is dashed. In six months the blocks are too small for dashes, so a guess is paler there.
+  Assumed: that is fine.
 
 ## 5. Coach
 
