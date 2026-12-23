@@ -42,10 +42,10 @@ import kotlin.math.round
 
 /**
  * A week or a month, with a column for each day, so that what happened on a day stands under one another. A tap on a
- * column picks its day.
+ * column opens the day, or in a month its week.
  */
 @Composable
-fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
+fun SpanCard(shown: Shown, onOpen: (RippleDay) -> Unit) {
     RippleCard(padding = PaddingValues(12.dp)) {
         Box {
             Column {
@@ -68,9 +68,7 @@ fun SpanCard(shown: Shown, picked: RippleDay?, onPick: (RippleDay) -> Unit) {
             Columns(
                 shown.days.map { it.day },
                 last = shown.today,
-                picked,
-                canMark = !shown.isWeek,
-                onPick,
+                onOpen,
                 inWords = { shown.days[it].inWords(shown.today, shown.trials) },
                 Modifier.matchParentSize().padding(start = LaneNames)
             )

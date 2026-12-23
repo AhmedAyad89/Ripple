@@ -88,9 +88,8 @@
     <string name="jump">Jump to a date</string>
     <string name="jump_go">Go</string>
     <string name="open_day">Tap a day to open it. Swipe for other weeks.</string>
-    <string name="open_picked">Open</string>
-    <string name="pick_day">Tap a day to mark it, again to open it.</string>
-    <string name="pick_week">Tap a week to mark it, again to open it.</string>
+    <string name="open_week">Tap a week to open it.</string>
+    <string name="open_month">Tap a month to open it.</string>
     <string name="strongest_drawn">Where a day’s symptoms don’t fit, the strongest are drawn.</string>
     <string name="how_days_went">How days went</string>
     <string name="how_weeks_went">How weeks went</string>

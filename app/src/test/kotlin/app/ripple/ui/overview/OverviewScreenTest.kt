@@ -12,7 +12,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -335,7 +334,7 @@ class OverviewScreenTest {
     @Test
     fun `only when symptoms are left out does Overview say which are drawn`() = runBlocking {
         val week = "Tap a day to open it. Swipe for other weeks."
-        val month = "Tap a day to mark it, again to open it."
+        val month = "Tap a week to open it."
         val note = " Where a day’s symptoms don’t fit, the strongest are drawn."
 
         suspend fun symptoms(vararg axes: String) {
@@ -473,48 +472,31 @@ class OverviewScreenTest {
     }
 
     @Test
-    fun `in a month a tap marks a day, and a second one or Open opens it`() = runBlocking {
+    fun `a tap on any day of a month opens its week`() = runBlocking {
         app.fillTheMonth()
         app.show(compose)
         compose.openOverview("Month")
         compose.waitFor("22 Nov – 21 Dec")
         compose.draw("overview-month-light")
-
-        fun column(day: String) = compose.onNode(hasContentDescription(day, substring = true))
-        column("Monday 23 Nov").performClick()
-        compose.waitFor("Monday 23 Nov")
-        // Another tap marks another day.
-        column("Thursday 3 Dec").performClick()
-        compose.waitFor(title("Thursday 3 Dec"))
-        column("Thursday 3 Dec").assertIsSelected()
-        column("Monday 23 Nov").assertIsNotSelected()
-        compose.onNodeWithText("Month").assertIsSelected()
-        compose.draw("overview-month-marked-light")
-        column("Thursday 3 Dec").performClick()
-        compose.waitFor("Through the day")
-        compose.onNode(title("Thursday 3 Dec")).assertExists()
-        Espresso.pressBack()
-        compose.waitFor(title("22 Nov – 21 Dec"))
-
-        column("Friday 4 Dec").performClick()
-        compose.onNodeWithText("Open").performClick()
-        compose.waitFor("Through the day")
-        compose.onNode(title("Friday 4 Dec")).assertExists()
-
-        // Without a tap to open it, the zoom above leads to it too.
-        compose.openOverview("Month")
-        compose.waitFor(title("22 Nov – 21 Dec"))
-        column("Monday 23 Nov").performClick()
-        compose.openOverview("Week")
-        compose.waitFor(title("23 – 29 Nov"))
-        compose.openOverview("Month")
-        compose.waitFor(title("22 Nov – 21 Dec"))
+        // The first and the last week have only one day here.
+        for ((day, week) in listOf(
+            "Sunday 22 Nov" to "16 – 22 Nov",
+            "Monday 30 Nov" to "30 Nov – 6 Dec",
+            "Sunday 6 Dec" to "30 Nov – 6 Dec",
+            "Monday 21 Dec" to "21 – 27 Dec"
+        )) {
+            compose.onNode(hasContentDescription(day, substring = true)).performClick()
+            compose.waitFor(title(week))
+            compose.onNodeWithText("Week").assertIsSelected()
+            Espresso.pressBack()
+            compose.waitFor(title("22 Nov – 21 Dec"))
+        }
         compose.onNodeWithContentDescription("Earlier").performClick()
         compose.waitFor("23 Oct – 21 Nov")
     }
 
     @Test
-    fun `six months open a week, and back leads through it`() = runBlocking {
+    fun `each tap goes a step closer, from six months to a day, and back leads through them`() = runBlocking {
         app.fillHalfAYear()
         app.show(compose)
         compose.openOverview("6 months")
@@ -537,18 +519,18 @@ class OverviewScreenTest {
                 hasContentDescription("on average, 2 workouts", substring = true)
         )
         compose.draw("overview-half-year-light")
-        val week = compose.onNode(hasContentDescription("Week of 7 – 13 Dec", substring = true))
-        week.performClick()
-        compose.waitFor(title("7 – 13 Dec"))
-        compose.onNodeWithText("6 months").assertIsSelected()
-        week.performClick()
-        compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Week }
+        compose.onNode(hasContentDescription("Week of 7 – 13 Dec", substring = true)).performClick()
+        compose.waitFor(title("22 Nov – 21 Dec"))
+        compose.onNodeWithText("Month").assertIsSelected()
+        compose.onNode(hasContentDescription("Thursday 10 Dec", substring = true)).performClick()
         compose.waitFor(title("7 – 13 Dec"))
         compose.onNodeWithText("Week").assertIsSelected()
         compose.onNode(hasContentDescription("Tuesday 8 Dec", substring = true)).performClick()
         compose.waitFor(title("Tuesday 8 Dec"))
         Espresso.pressBack()
         compose.waitFor(title("7 – 13 Dec"))
+        Espresso.pressBack()
+        compose.waitFor(title("22 Nov – 21 Dec"))
         Espresso.pressBack()
         compose.waitFor(title("29 Jun – 27 Dec"))
 
@@ -560,20 +542,17 @@ class OverviewScreenTest {
     }
 
     @Test
-    fun `each week of six months opens itself`() = runBlocking {
+    fun `each end of six months opens the month it is in`() = runBlocking {
         app.show(compose)
         compose.openOverview("6 months")
         compose.waitFor(title("29 Jun – 27 Dec"))
-        // The first and the last.
-        for (week in listOf("29 Jun – 5 Jul", "21 – 27 Dec")) {
-            repeat(2) { compose.onNodeWithContentDescription("Week of $week, nothing known").performClick() }
-            compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Week }
-            compose.waitFor(title(week))
-            compose.onNodeWithText("Week").assertIsSelected()
+        for ((week, month) in listOf("29 Jun – 5 Jul" to "25 Jun – 24 Jul", "21 – 27 Dec" to "22 Nov – 21 Dec")) {
+            compose.onNodeWithContentDescription("Week of $week, nothing known").performClick()
+            compose.waitFor(title(month))
+            compose.onNodeWithText("Month").assertIsSelected()
             Espresso.pressBack()
             compose.waitFor(title("29 Jun – 27 Dec"))
         }
-        Unit
     }
 
     @Test
@@ -670,47 +649,13 @@ class OverviewScreenTest {
     @Test
     fun `one tap too many opens nothing more`() = runBlocking {
         app.show(compose)
-        compose.openOverview("Month")
-        compose.waitFor(title("22 Nov – 21 Dec"))
-        val day = app.overview.shown.value!!.first + 3
-        compose.runOnIdle { repeat(2) { app.overview.open(day, from = Zoom.Month) } }
-        compose.waitForTruth { app.overview.shown.value?.zoom == Zoom.Day }
-        Espresso.pressBack()
-        compose.waitFor(title("22 Nov – 21 Dec"))
-
         compose.openOverview("6 months")
         compose.waitFor(title("29 Jun – 27 Dec"))
-        val week = app.overview.shown.value!!.first
-        compose.runOnIdle { repeat(2) { app.overview.open(week, from = Zoom.HalfYear) } }
-        compose.waitFor(title("29 Jun – 5 Jul"))
-        compose.onNodeWithText("Week").assertIsSelected()
-        Unit
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h640dp-xxhdpi")
-    fun `a marked day in large text on a very narrow phone`() = runBlocking {
-        RuntimeEnvironment.setFontScale(2f)
-        app.show(compose)
-        compose.openOverview("Month")
+        compose.runOnIdle { repeat(2) { app.overview.open(RippleDay.of(app.now), from = Zoom.HalfYear) } }
         compose.waitFor(title("22 Nov – 21 Dec"))
-        compose.onNode(hasContentDescription("Wednesday 2 Dec", substring = true)).performClick()
-        compose.waitFor("Open")
-        compose.draw("overview-month-marked-large-text-light")
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
-    fun `marking a day moves nothing, on a small phone too`() = runBlocking {
-        app.show(compose)
-        compose.openOverview("Month")
-        compose.waitFor(title("22 Nov – 21 Dec"))
-        val column = compose.onNode(hasContentDescription("Thursday 3 Dec", substring = true))
-        val place = column.getUnclippedBoundsInRoot()
-        column.performClick()
-        compose.waitFor("Open")
-        assertEquals(place, column.getUnclippedBoundsInRoot())
-        compose.draw("overview-month-marked-small-light")
+        compose.onNodeWithText("Month").assertIsSelected()
+        Espresso.pressBack()
+        compose.waitFor(title("29 Jun – 27 Dec"))
     }
 
     @Test
@@ -874,7 +819,7 @@ class OverviewScreenTest {
         compose.draw("overview-week-glucose-light")
         compose.openOverview("Month")
         compose.waitFor("22 Nov – 21 Dec")
-        compose.onNode(hasText("Tap a day to mark it", substring = true)).performScrollTo()
+        compose.onNode(hasText("Tap a week to open it", substring = true)).performScrollTo()
         compose.draw("overview-month-glucose-light")
         compose.openOverview("Day")
         compose.waitFor("mmol/L")

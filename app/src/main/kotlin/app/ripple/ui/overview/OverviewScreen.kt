@@ -4,10 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DatePicker
@@ -59,8 +57,6 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     val latest by model.shown.collectAsStateWithLifecycle()
     var isJumping by rememberSaveable { mutableStateOf(false) }
 
-    /** The day that is marked, or the first of the week, until a second tap opens it. A new span forgets it. */
-    var picked by remember(latest?.first, latest?.last) { mutableStateOf<RippleDay?>(null) }
     val swipe = rememberSwipe(
         content = latest?.let { it.zoom to it.first },
         canGoLater = latest?.canGoLater == true,
@@ -94,25 +90,15 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
     ) {
         val shown = latest ?: return@Screen
         Column {
-            SegmentedControl(Zoom.entries, shown.zoom, { model.show(it, picked) }, label = { stringResource(it.label) })
-            // As high as the button that comes with a mark, so that marking moves nothing.
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            SegmentedControl(Zoom.entries, shown.zoom, model::show, label = { stringResource(it.label) })
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_back, stringResource(R.string.earlier), model::earlier)
-                // In large text the button goes below the date.
-                FlowRow(
+                Text(
+                    shown.title(),
                     Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.Center,
-                    itemVerticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        picked?.let { shown.titleOf(it) } ?: shown.title(),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    picked?.let {
-                        QuietButton(stringResource(R.string.open_picked), onClick = { model.open(it, shown.zoom) })
-                    }
-                }
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleLarge
+                )
                 IconAction(
                     R.drawable.ic_forward,
                     stringResource(R.string.later),
@@ -125,19 +111,16 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
             if (shown.zoom == Zoom.Day) {
                 OneDay(shown, entry, onOpen)
             } else {
-                // The columns of a week are wide enough to hit, so that one tap will do.
-                val onPick = { day: RippleDay ->
-                    if (shown.zoom == Zoom.Week || day == picked) model.open(day, shown.zoom) else picked = day
-                }
+                val onOpenDay = { day: RippleDay -> model.open(day, shown.zoom) }
                 if (shown.zoom == Zoom.HalfYear) {
-                    HalfYearCard(shown, picked, onPick)
+                    HalfYearCard(shown, onOpenDay)
                 } else {
-                    SpanCard(shown, picked, onPick)
+                    SpanCard(shown, onOpenDay)
                 }
                 val hint = stringResource(
                     when (shown.zoom) {
-                        Zoom.HalfYear -> R.string.pick_week
-                        Zoom.Month -> R.string.pick_day
+                        Zoom.HalfYear -> R.string.open_month
+                        Zoom.Month -> R.string.open_week
                         else -> R.string.open_day
                     }
                 )
@@ -157,10 +140,6 @@ fun OverviewScreen(model: OverviewViewModel, entry: EntryViewModel, onOpen: (Ent
 }
 
 private val Shown.canGoLater get() = last < today
-
-@Composable
-private fun Shown.titleOf(picked: RippleDay) =
-    if (zoom == Zoom.HalfYear) spanOf(picked, picked + 6, today) else picked.spoken(today)
 
 @Composable
 private fun Shown.title() = if (zoom == Zoom.Day) first.spoken(today) else spanOf(first, last, today)
