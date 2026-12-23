@@ -149,9 +149,8 @@ class OverviewViewModel @Inject constructor(
         if (place.value.today != today()) place.value = start()
     }
 
-    /** Shows the day, week or longer that [marked] is in, or without one the day that was shown last. */
-    fun show(zoom: Zoom, marked: RippleDay?) {
-        place.value = place.value.copy(zoom = zoom, day = marked ?: place.value.day, cameFrom = null)
+    fun show(zoom: Zoom) {
+        place.value = place.value.copy(zoom = zoom, cameFrom = null)
     }
 
     /** Goes to the week, month or day that [day] is in. */
@@ -160,13 +159,12 @@ class OverviewViewModel @Inject constructor(
     }
 
     /**
-     * Opens a [day] that was picked in a week or month, or the week of one that was picked in six months. One tap too
-     * many still comes [from] the zoom that was just left, and does nothing.
+     * Goes one step closer to a [day] that was tapped: from six months to its month, then its week, then itself. One tap
+     * too many still comes [from] the zoom that was just left, and does nothing.
      */
     fun open(day: RippleDay, from: Zoom) {
         if (from != place.value.zoom) return
-        val zoom = if (from == Zoom.HalfYear) Zoom.Week else Zoom.Day
-        place.value = place.value.copy(zoom = zoom, day = day, cameFrom = place.value)
+        place.value = place.value.copy(zoom = Zoom.entries[from.ordinal - 1], day = day, cameFrom = place.value)
     }
 
     /** From an opened day or week to where it was picked. */
