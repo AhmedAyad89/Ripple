@@ -7,12 +7,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import app.ripple.data.summarize
 import java.io.IOException
-import java.io.SyncFailedException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -97,7 +99,7 @@ class WeeklyBackup(
             }
             // Left when the app was ended in the middle of one.
             dropUnfinished()
-            val all = (listOf(write(tree)) + wholeOnes()).distinctBy { it.file }
+            val all = (listOf(write(tree)) + wholeOnes().filter { isThere(it.file) }).distinctBy { it.file }
             val kept = (all.distinctBy { it.day }.take(KEPT) + all.maxBy { it.entries }).distinct()
             // Written down before the old one goes, so that the new one is never dropped as unfinished.
             preferences.edit(commit = true) {
@@ -143,11 +145,13 @@ class WeeklyBackup(
     private class OnStorage(file: ParcelFileDescriptor) : ParcelFileDescriptor.AutoCloseOutputStream(file) {
         override fun close() {
             try {
-                fd.sync()
-            } catch (_: SyncFailedException) {
-                // Not every app that keeps files can do that.
+                Os.fsync(fd)
+            } catch (e: ErrnoException) {
+                // Not every app that keeps files can do that. Anything else means that it didn't arrive.
+                if (e.errno != OsConstants.EINVAL && e.errno != OsConstants.ENOTSUP) throw IOException(e)
+            } finally {
+                super.close()
             }
-            super.close()
         }
     }
 
@@ -162,6 +166,15 @@ class WeeklyBackup(
     private fun wholeOnes() = preferences.getString(WHOLE, null)?.lines().orEmpty().map { line ->
         val (day, entries, file) = line.split(" ", limit = 3)
         Whole(day, entries.toInt(), file.toUri())
+    }
+
+    /** False for one that the user deleted, which must not count as one of those that are kept. */
+    private fun isThere(file: Uri): Boolean = try {
+        files.query(file, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), Bundle.EMPTY, null)
+            ?.use { it.moveToFirst() } ?: false
+    } catch (e: Exception) {
+        Log.w("Backup", "Could not ask for an old backup", e)
+        true
     }
 
     private fun dropUnfinished() {

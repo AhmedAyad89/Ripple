@@ -182,6 +182,18 @@ class WeeklyBackupTest {
     }
 
     @Test
+    fun `one the user deleted doesn't count as one of the two`() = runBlocking {
+        weekly.use(folder.tree)
+        weekly.keepUp()
+        days(7)
+        weekly.keepUp()
+        folder.file("ripple-weekly-2026-12-28.zip").delete()
+        days(7)
+        weekly.keepUp()
+        assertEquals(listOf("ripple-weekly-2026-12-21.zip", "ripple-weekly-2027-01-04.zip"), folder.names())
+    }
+
+    @Test
     fun `several on one day push out no earlier one`() = runBlocking {
         weekly.use(folder.tree)
         weekly.keepUp()

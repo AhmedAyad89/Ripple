@@ -54,8 +54,10 @@ class FakeFolder : DocumentsProvider() {
         return ParcelFileDescriptor.open(file(documentId), ParcelFileDescriptor.parseMode(access))
     }
 
-    override fun queryDocument(documentId: String, projection: Array<String>?): Cursor =
-        MatrixCursor(arrayOf(Document.COLUMN_DISPLAY_NAME)).apply { addRow(arrayOf("Ripple")) }
+    override fun queryDocument(documentId: String, projection: Array<String>?): Cursor {
+        if (documentId != ROOT && !file(documentId).exists()) throw FileNotFoundException("Gone")
+        return MatrixCursor(arrayOf(Document.COLUMN_DISPLAY_NAME)).apply { addRow(arrayOf("Ripple")) }
+    }
 
     override fun queryRoots(projection: Array<String>?): Cursor = throw UnsupportedOperationException()
 
