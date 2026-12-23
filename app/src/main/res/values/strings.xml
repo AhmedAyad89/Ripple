@@ -326,6 +326,23 @@
     <string name="garmin_not_there">Not available</string>
     <string name="garmin_not_there_detail">Health Connect is missing, switched off or too old on this phone.</string>
     <string name="garmin_not_allowed">Ripple still can’t read everything it needs. If nothing was asked, allow it in Health Connect.</string>
+    <string name="backup">Weekly backup</string>
+    <string name="backup_off">Off</string>
+    <string name="backup_on">On</string>
+    <string name="backup_off_detail">Puts a copy of everything into a folder you choose, by itself.</string>
+    <string name="backup_folder">Into “%1$s”. %2$s</string>
+    <string name="backup_none">No backup there yet.</string>
+    <string name="backup_last">Last backup: %1$s.</string>
+    <string name="backup_failed">The last try failed. Is the folder still there, and is there room? Ripple tries again tomorrow.</string>
+    <string name="backing_up">Backing up…</string>
+    <string name="backup_help">Once a week, Ripple writes a zip of everything into a folder you choose and keeps the last two. It is made like an export, so you can restore from it.\n\nIf the phone is lost, so is the folder, unless something copies it elsewhere. Google Drive can’t be chosen here. But Android may copy Download to Drive: make a folder in Download, choose it here, and switch on Documents in the phone’s Google backup settings. Then look in Drive whether it arrives.</string>
+    <string name="backup_choose">Choose a folder</string>
+    <string name="backup_choose_other">Choose a folder again</string>
+    <string name="backup_turn_off">Turn off</string>
+    <string name="backup_folder_refused">That folder can’t be used. Please choose another.</string>
+    <string name="backup_late">No backup since %1$s</string>
+    <string name="backup_late_never">No backup so far</string>
+    <string name="backup_late_detail">Everything is still on this phone. Settings says more.</string>
     <string name="export_all">Export everything</string>
     <string name="export_all_detail">One zip with every entry and photo. %1$s</string>
     <string name="exporting">Exporting…</string>
@@ -352,7 +369,7 @@
         <item quantity="other">The export holds %1$d entries, the last logged on %2$s.</item>
     </plurals>
     <string name="restore_empty">The export holds no entries.</string>
-    <string name="restore_warning">It replaces every entry and photo that is on this phone now, and Ripple starts again. This can’t be undone, unless you export first.</string>
+    <string name="restore_warning">It replaces every entry and photo that is on this phone now, and Ripple starts again. This can’t be undone, unless you export first. On a new phone, choose a folder for the weekly backup again.</string>
     <string name="restore_confirm">Replace</string>
     <string name="restore_unusable">That could not be used. Is it a whole Ripple export, and is there room for it?</string>
     <string name="restore_too_new">A newer Ripple made that export. Update this one first.</string>

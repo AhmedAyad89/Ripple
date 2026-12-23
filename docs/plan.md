@@ -21,7 +21,10 @@ as described.
    through week, month and six months: does anything open or change that you didn't mean?
 4. **Dictate** a few sentences with a pause of 10 seconds. Are all the words there? Dictate again and press the power
    button: the green microphone dot must go out.
-5. **Export everything.** It is your only backup. How big is the zip?
+5. **Switch on the weekly backup.** Make a folder in Download, such as "Ripple", and choose it in Settings under "Weekly
+   backup". Does Settings say "Last backup" with today's date within a few minutes, and how big is the zip in the folder?
+   To have it outside the phone too, switch on Documents in the phone's Google backup settings, and look the next day
+   whether the zip is in Google Drive under "Android backups". Until it is, keep an export somewhere else yourself.
 
 **The next mornings**
 
@@ -31,9 +34,11 @@ as described.
    Is it worth reading? Tap "Notify me when the next one is ready", and see on Monday whether the notification comes. If
    you ever say no to it twice, the next tap should open the phone's notification settings.
 
-**After two weeks**
+**After a week or two**
 
-8. Are the lines the coach adds by itself worth what Settings says they cost? Send Claude a picture of Overview's month,
+8. **The second backup.** Look in the folder eight days after the first, best after a day on which you didn't open Ripple.
+   Is there a second zip, and on which day was it made? That it works while Ripple is closed was never tried.
+9. Are the lines the coach adds by itself worth what Settings says they cost? Send Claude a picture of Overview's month,
    to tune the sleep levels.
 
 **Only if you wear a sensor:** switch on "Glucose sensor" in Settings, and in Juggluco tick app.ripple under Settings,
@@ -50,8 +55,15 @@ Exchange data, Glucodata broadcast. Close Ripple for an hour. Is that hour in Ov
 - **Glucose:** if there are many gaps, look again at how to fetch missed readings.
 - **The export:** if much of the zip is heart rate, that needs a smaller form.
 
+- **The weekly backup:** Google Drive may keep every zip, also those that Ripple deletes from the folder. If they fill it
+  up, the photos need to go in less often.
+
 **Decided**
 
+- The weekly backup keeps the last two. The record is never rewritten, so an older zip holds nothing that these don't;
+  one that does hold more entries is kept as well.
+- A backup that fails shows in Settings. After two weeks without one, Today says so in one quiet line, since the one
+  notification a week belongs to the weekly note.
 - The coach stays on the model that reads entries. If its answers disappoint, Claude makes a release with another; there is
   no way to switch in the app.
 
@@ -66,5 +78,5 @@ Exchange data, Glucodata broadcast. Close Ripple for an hour. Is that hour in Ov
 
 Reading the meals from more than two months before the move, which Ahmed chose to leave (their words and photos are kept),
 multi-day loads, fixed analysis functions, more Overview views, the Garmin stress score, saved dishes, keeping voice
-recordings, merging two names for one food, searching the notes, unattended backup, emulator tests in CI, custom lint
-rules, letting the reader see earlier entries ("same as yesterday"), a smaller APK.
+recordings, merging two names for one food, searching the notes, emulator tests in CI, custom lint rules,
+letting the reader see earlier entries ("same as yesterday"), a smaller APK.

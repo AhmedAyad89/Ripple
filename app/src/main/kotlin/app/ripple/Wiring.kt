@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.work.WorkManager
 import app.ripple.backup.Backup
+import app.ripple.backup.WeeklyBackup
 import app.ripple.claude.ApiKeys
 import app.ripple.claude.Claude
 import app.ripple.claude.ClaudeApi
@@ -35,6 +36,7 @@ import app.ripple.reading.Reader
 import app.ripple.ui.entry.Unread
 import app.ripple.ui.entry.whyUnread
 import app.ripple.work.Answering
+import app.ripple.work.BackupJob
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import app.ripple.work.RoundsJob
@@ -112,6 +114,15 @@ object Wiring {
         val preferences = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
         return Backup(context, database, photos, clock, preferences, restart = { restart(context) })
     }
+
+    @Provides
+    @Singleton
+    fun weeklyBackup(@ApplicationContext context: Context, backup: Backup, clock: Clock): WeeklyBackup =
+        WeeklyBackup(context, backup, clock, context.getSharedPreferences("backup", Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
+    fun backupJob(@ApplicationContext context: Context): BackupJob = BackupJob(WorkManager.getInstance(context))
 
     @Provides
     @Singleton

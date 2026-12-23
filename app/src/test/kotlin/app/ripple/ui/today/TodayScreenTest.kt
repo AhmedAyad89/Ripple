@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import app.ripple.backup.FakeFolder
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.Change
@@ -55,6 +56,27 @@ class TodayScreenTest {
     @get:Rule
     val compose = createComposeRule()
     private val app = TestApp()
+
+    @Test
+    fun `Today says so when the weekly backup is two weeks late, and only then`() = runBlocking {
+        val folder = FakeFolder.setUp()
+        app.weekly.use(folder.tree)
+        app.weekly.keepUp()
+        folder.isGone = true
+        app.clock.now += Duration.ofDays(13)
+        app.weekly.keepUp()
+        app.show(compose, dark = true)
+        compose.waitFor("Nothing logged yet today.")
+        compose.onNode(hasText("No backup", substring = true)).assertDoesNotExist()
+
+        app.clock.now += Duration.ofDays(1)
+        app.today.refresh()
+        compose.waitFor("No backup since Monday 21 Dec")
+        compose.draw("today-backup-late-dark")
+        compose.onNodeWithText("No backup since Monday 21 Dec").performClick()
+        compose.waitFor(hasText("Into “Ripple”. Last backup: Monday 21 Dec. The last try failed.", substring = true))
+        compose.draw("settings-backup-failed-dark")
+    }
 
     @Test
     fun `words are saved at once and the row fills in when they are read`() = runBlocking {
@@ -244,7 +266,7 @@ class TodayScreenTest {
         compose.waitForIdle()
         compose.draw("draft-light")
 
-        val back = TodayViewModel(app.entries, app.photos, app.clock, app.saved)
+        val back = TodayViewModel(app.entries, app.photos, app.weekly, app.clock, app.saved)
         assertEquals("soup and bread", back.text.text.toString())
         assertEquals(app.now.minusHours(1), back.time)
         assertTrue(back.photo(back.photoNames.single()).exists())

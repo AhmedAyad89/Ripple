@@ -49,7 +49,7 @@ part may use `core`; those arrows are left out to keep the picture readable.
 | `data` | The Room database, photo files, and the record as the coach is given it, with the copy that runs its queries |
 | `claude` | The only code that talks to the network: the key store, one request for a JSON answer, a conversation in which Claude uses tools and searches the web, the `ai_call` cost log |
 | `reading` | The requests and prompts that read an entry and tag a food added by tap, and turning the reply into `core` types |
-| `backup` | Export everything to a zip, restore from it |
+| `backup` | Export everything to a zip, restore from it, and the weekly backup to a folder the user chose |
 | `imports` | Health Connect, every few hours and when the app opens; the readings Juggluco sends; the one-time old-Ripple import |
 | `days` | While the app is open, builds the levels of all days anew whenever the record changes, and stores what is different. The coach doesn't depend on it, since it may run while the app is closed: `Records` builds the levels it is given |
 | `coach` | What the coach is told, its tools, answering what was said to it, and what it does by itself: the daily look and the weekly review |

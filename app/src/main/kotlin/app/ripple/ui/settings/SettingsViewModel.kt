@@ -1,5 +1,6 @@
 package app.ripple.ui.settings
 
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -9,7 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ripple.R
 import app.ripple.backup.Backup
+import app.ripple.backup.BackupFolder
 import app.ripple.backup.Found
+import app.ripple.backup.WeeklyBackup
 import app.ripple.claude.ApiKeys
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.KeyState
@@ -25,6 +28,7 @@ import app.ripple.imports.OldRecord
 import app.ripple.imports.OldRipple
 import app.ripple.ui.finish
 import app.ripple.work.Answering
+import app.ripple.work.BackupJob
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -71,6 +75,8 @@ class SettingsViewModel @Inject constructor(
     private val catchUp: CatchUp,
     private val answering: Answering,
     private val backup: Backup,
+    private val weekly: WeeklyBackup,
+    private val backups: BackupJob,
     private val health: HealthSource,
     private val imports: ImportJobs,
     healthEvents: HealthEvents,
@@ -151,6 +157,22 @@ class SettingsViewModel @Inject constructor(
         // Health Connect is another app, which can fail in any way it likes.
         Log.w("Settings", "Could not ask Health Connect", e)
         Garmin.NotConnected
+    }
+
+    /** Null while there is no weekly backup. */
+    val backupFolder: StateFlow<BackupFolder?> = weekly.folder
+
+    val isBackingUp: StateFlow<Boolean> = weekly.isRunning
+
+    /** Makes a backup in [folder] at once, and then every week. */
+    fun backUpTo(folder: Uri) {
+        viewModelScope.launch {
+            if (finish { weekly.use(folder) }) backups.wake() else message = R.string.backup_folder_refused
+        }
+    }
+
+    fun dontBackUp() {
+        viewModelScope.launch { finish { weekly.turnOff() } }
     }
 
     val lastExport: StateFlow<LocalDate?> = backup.lastExport

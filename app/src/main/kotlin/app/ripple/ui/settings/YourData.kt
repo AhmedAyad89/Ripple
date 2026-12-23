@@ -61,6 +61,8 @@ fun YourData(model: SettingsViewModel) {
     SayOnce(model.message, model::messageShown)
 
     RippleCard(padding = CardOfRows) {
+        WeeklyBackupRow(model)
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
         val last = lastExport?.let { stringResource(R.string.last_export, RippleDay(it).full()) }
         SettingRow(
             stringResource(R.string.export_all),
