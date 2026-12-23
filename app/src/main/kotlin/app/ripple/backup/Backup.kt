@@ -65,17 +65,21 @@ class Backup(
 
     /** Has the user's own export written to what [open] opens, and remembers its day. Throws when that fails. */
     suspend fun export(open: () -> OutputStream?) {
-        write(open)
+        write(open = open)
         val today = LocalDate.now(clock)
         preferences.edit { putString(LAST_EXPORT, today.toString()) }
         _lastExport.value = today
     }
 
-    /** Writes the zip to what [open] opens. Throws when that fails, and then there is no whole export. */
-    suspend fun write(open: () -> OutputStream?) = alone {
+    /**
+     * Writes the zip to what [open] opens. Throws when that fails, and then there is no whole export. [check] is given
+     * the copy of the database that goes into it, and throws to call it off before anything is opened.
+     */
+    suspend fun write(check: suspend (File) -> Unit = {}, open: () -> OutputStream?) = alone {
         val copy = File(context.cacheDir, "export.db")
         try {
             val names = database.copyTo(copy)
+            check(copy)
             val out = open() ?: throw IOException("Could not open the file to export to")
             ZipOutputStream(out.buffered()).use { zip ->
                 val (there, missing) = names.map(photos::file).partition { it.exists() }

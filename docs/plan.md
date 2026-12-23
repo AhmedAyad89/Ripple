@@ -60,7 +60,8 @@ Exchange data, Glucodata broadcast. Close Ripple for an hour. Is that hour in Ov
 
 **Decided**
 
-- The weekly backup keeps the last two. The record is never rewritten, so an older zip holds nothing that these don't.
+- The weekly backup keeps the last two. The record is never rewritten, so an older zip holds nothing that these don't;
+  one that does hold more entries is kept as well.
 - A backup that fails shows in Settings. After two weeks without one, Today says so in one quiet line, since the one
   notification a week belongs to the weekly note.
 - The coach stays on the model that reads entries. If its answers disappoint, Claude makes a release with another; there is

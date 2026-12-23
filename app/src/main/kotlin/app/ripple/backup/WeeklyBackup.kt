@@ -5,16 +5,19 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import app.ripple.data.summarize
 import java.io.IOException
+import java.io.SyncFailedException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,8 +35,9 @@ data class BackupFolder(val name: String, val since: LocalDate, val last: LocalD
 }
 
 /**
- * Exports everything to a folder the user chose, once a week, and keeps the last two. The record is never rewritten, so
- * an older one would hold nothing that these don't.
+ * Exports everything to a folder the user chose, once a week, and keeps those of the last two days it made one. The
+ * record is never rewritten, so an older one would hold nothing that these don't. If one does hold more entries, the
+ * record has lost some, and that one is kept too.
  *
  * It deletes only files that it made itself and remembers, so whatever else is in the folder is safe. There must be only
  * one of these in the app.
@@ -57,13 +61,14 @@ class WeeklyBackup(
     /** Uses [tree] from now on, and has the next [keepUp] make a backup. Throws when Android doesn't let it. */
     suspend fun use(tree: Uri) = alone {
         files.takePersistableUriPermission(tree, READ_AND_WRITE)
-        val before = preferences.getString(TREE, null)
         // What is in another folder stays there, for the user to keep or delete.
-        if (before != "$tree") {
-            forget()
+        if (preferences.getString(TREE, null) != "$tree") {
+            val name = nameOf(tree)
+            letGo()
             preferences.edit {
+                ALL.forEach(::remove)
                 putString(TREE, "$tree")
-                putString(NAME, nameOf(tree))
+                putString(NAME, name)
                 putString(SINCE, "${today()}")
             }
         }
@@ -73,7 +78,8 @@ class WeeklyBackup(
 
     /** The backups that are there stay. */
     suspend fun turnOff() = alone {
-        forget()
+        letGo()
+        preferences.edit { ALL.forEach(::remove) }
         _folder.value = read()
     }
 
@@ -86,66 +92,90 @@ class WeeklyBackup(
             preferences.edit(commit = true) {
                 putString(TRIED, "${today()}")
                 remove(WANTED)
+                // Until it is whole. When the app is ended in the middle, nobody is left to write this down.
+                putBoolean(FAILED, true)
             }
             // Left when the app was ended in the middle of one.
             dropUnfinished()
-            val whole = listOf(write(tree)) + wholeOnes()
+            val all = (listOf(write(tree)) + wholeOnes()).distinctBy { it.file }
+            val kept = (all.distinctBy { it.day }.take(KEPT) + all.maxBy { it.entries }).distinct()
             // Written down before the old one goes, so that the new one is never dropped as unfinished.
             preferences.edit(commit = true) {
-                putString(WHOLE, whole.take(KEPT).joinToString("\n"))
+                putString(WHOLE, kept.joinToString("\n"))
                 remove(UNFINISHED)
                 putString(LAST, "${today()}")
                 putBoolean(FAILED, false)
             }
-            whole.drop(KEPT).forEach(::delete)
-        } catch (e: CancellationException) {
-            throw e
+            (all - kept.toSet()).forEach { delete(it.file) }
         } catch (e: Exception) {
             // The folder may be gone, or belong to an app that fails in any way it likes.
             Log.w("Backup", "Could not make the weekly backup", e)
             dropUnfinished()
-            preferences.edit { putBoolean(FAILED, true) }
         } finally {
             _folder.value = read()
             _isRunning.value = false
         }
     }
 
-    private suspend fun write(tree: Uri): Uri {
+    /** One backup that is whole, written down as a line of text. */
+    private data class Whole(val day: String, val entries: Int, val file: Uri) {
+        override fun toString() = "$day $entries $file"
+    }
+
+    private suspend fun write(tree: Uri): Whole {
         var made: Uri? = null
-        backup.write {
+        var entries = 0
+        // A damaged record must not push out the backups from before it was.
+        backup.write(check = { entries = summarize(context, it).entries }) {
             val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-            val file = DocumentsContract.createDocument(files, folder, "application/zip", "ripple-${today()}.zip")
-                ?: throw IOException("Could not make a file in the folder")
+            val file =
+                DocumentsContract.createDocument(files, folder, "application/zip", "ripple-weekly-${today()}.zip")
+                    ?: throw IOException("Could not make a file in the folder")
             made = file
             // Before anything is in it, so that half a backup is never taken for a whole one.
             preferences.edit(commit = true) { putString(UNFINISHED, "$file") }
-            files.openOutputStream(file)
+            files.openFileDescriptor(file, "w")?.let(::OnStorage)
         }
-        return checkNotNull(made)
+        return Whole("${today()}", entries, checkNotNull(made))
+    }
+
+    /** Has the phone put everything on storage before it is closed, in case it switches off right after. */
+    private class OnStorage(file: ParcelFileDescriptor) : ParcelFileDescriptor.AutoCloseOutputStream(file) {
+        override fun close() {
+            try {
+                fd.sync()
+            } catch (_: SyncFailedException) {
+                // Not every app that keeps files can do that.
+            }
+            super.close()
+        }
     }
 
     private fun isDue(): Boolean {
         if (preferences.getBoolean(WANTED, false)) return true
         if (day(TRIED) == today()) return false
+        if (preferences.getBoolean(FAILED, false)) return true
         // Also when the last one seems to be from the future, because the phone's clock was wrong.
         return day(LAST)?.let { ChronoUnit.DAYS.between(it, today()) !in 0..<7 } ?: true
     }
 
-    private fun wholeOnes() = preferences.getString(WHOLE, null)?.split("\n").orEmpty().map(String::toUri)
-
-    private fun dropUnfinished() {
-        preferences.getString(UNFINISHED, null)?.let { delete(it.toUri()) }
-        preferences.edit { remove(UNFINISHED) }
+    private fun wholeOnes() = preferences.getString(WHOLE, null)?.lines().orEmpty().map { line ->
+        val (day, entries, file) = line.split(" ", limit = 3)
+        Whole(day, entries.toInt(), file.toUri())
     }
 
-    private fun delete(file: Uri) {
-        try {
-            DocumentsContract.deleteDocument(files, file)
-        } catch (e: Exception) {
-            // Most likely the user already did.
-            Log.w("Backup", "Could not delete an old backup", e)
-        }
+    private fun dropUnfinished() {
+        val file = preferences.getString(UNFINISHED, null)?.toUri() ?: return
+        // If it can't be deleted now, perhaps it can the next time.
+        if (delete(file)) preferences.edit { remove(UNFINISHED) }
+    }
+
+    private fun delete(file: Uri): Boolean = try {
+        DocumentsContract.deleteDocument(files, file)
+    } catch (e: Exception) {
+        // Most likely the user already did.
+        Log.w("Backup", "Could not delete an old backup", e)
+        false
     }
 
     private fun nameOf(tree: Uri): String = try {
@@ -157,7 +187,9 @@ class WeeklyBackup(
         null
     } ?: DocumentsContract.getTreeDocumentId(tree).substringAfterLast('/').substringAfterLast(':')
 
-    private fun forget() {
+    /** Leaves the folder it has used so far, if any, with only whole backups in it. */
+    private fun letGo() {
+        dropUnfinished()
         preferences.getString(TREE, null)?.let {
             try {
                 files.releasePersistableUriPermission(it.toUri(), READ_AND_WRITE)
@@ -165,7 +197,6 @@ class WeeklyBackup(
                 Log.w("Backup", "The folder was no longer Ripple's to use", e)
             }
         }
-        preferences.edit { ALL.forEach(::remove) }
     }
 
     private fun read(): BackupFolder? {
@@ -182,7 +213,9 @@ class WeeklyBackup(
 
     private fun today() = LocalDate.now(clock)
 
-    private suspend fun alone(job: suspend () -> Unit) = oneByOne.withLock { withContext(Dispatchers.IO) { job() } }
+    /** To its end, also when Android stops the job meanwhile, so that what was written is not left unaccounted for. */
+    private suspend fun alone(job: suspend () -> Unit) =
+        oneByOne.withLock { withContext(NonCancellable + Dispatchers.IO) { job() } }
 
     private companion object {
         const val KEPT = 2
