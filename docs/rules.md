@@ -23,5 +23,6 @@ design](https://claude.ai/artifact/YX3ME12RiXtaiwVNjbK3hF).
   "culprit". No red. Never ask "any symptoms?". At most one notification a week.
 - **Safety.** Never suggest self-testing a food that has caused hives, swelling or breathing trouble.
 - The Claude API is the only place data may be sent, and only the `claude` package opens a connection. The one exception:
-  dictation goes through the phone's speech service, which may use the internet.
+  dictation goes through the phone's speech service, which may use the internet. An export and the weekly backup are
+  files in a place the user chose; Ripple sends them nowhere.
 - The coach searches the web through the Claude API, and its instructions say to put nothing personal in a search.

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ripple.R
+import app.ripple.backup.BackupFolder
 import app.ripple.core.EntryId
 import app.ripple.core.RippleDay
 import app.ripple.ui.SayOnce
@@ -25,9 +26,12 @@ import app.ripple.ui.Screen
 import app.ripple.ui.entry.EntryList
 import app.ripple.ui.entry.EntryViewModel
 import app.ripple.ui.entry.LevelTaps
+import app.ripple.ui.full
+import app.ripple.ui.parts.CardOfRows
 import app.ripple.ui.parts.IconAction
 import app.ripple.ui.parts.RippleCard
 import app.ripple.ui.savedTo
+import app.ripple.ui.settings.SettingRow
 import app.ripple.ui.weekday
 
 @Composable
@@ -42,6 +46,7 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
     val entries by model.list.collectAsStateWithLifecycle(null)
     val levels by model.levels.collectAsStateWithLifecycle(emptyMap())
     val unread by entry.unread.collectAsStateWithLifecycle()
+    val lateBackup by model.lateBackup.collectAsStateWithLifecycle(null)
     var addingBowelMovement by rememberSaveable { mutableStateOf(false) }
 
     Screen(
@@ -62,6 +67,7 @@ fun TodayScreen(model: TodayViewModel, entry: EntryViewModel, onOpen: (EntryId) 
             addingBowelMovement = true
         })
         LevelTaps(levels, onTap = model::tapLevel)
+        lateBackup?.let { LateBackup(it, onOpenSettings) }
         entries?.let {
             if (it.isEmpty()) NothingYet() else EntryList(it, unread, onOpen, onRetry = entry::retry)
         }
@@ -81,6 +87,19 @@ private fun SayWhereTheyWent(model: TodayViewModel) {
             Toast.makeText(context, context.savedTo(it, today), Toast.LENGTH_LONG).show()
         }
         model.goneSaid(gone)
+    }
+}
+
+/** Says it here because Settings is seldom open, and calmly, because nothing is lost yet. */
+@Composable
+private fun LateBackup(folder: BackupFolder, onOpenSettings: () -> Unit) {
+    RippleCard(padding = CardOfRows) {
+        SettingRow(
+            folder.last?.let { stringResource(R.string.backup_late, RippleDay(it).full()) }
+                ?: stringResource(R.string.backup_late_never),
+            stringResource(R.string.backup_late_detail),
+            onClick = onOpenSettings
+        )
     }
 }
 

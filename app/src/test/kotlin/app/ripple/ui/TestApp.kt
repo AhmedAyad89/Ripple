@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.ripple.backup.Backup
+import app.ripple.backup.WeeklyBackup
 import app.ripple.claude.ClaudeApi
 import app.ripple.claude.testKeys
 import app.ripple.coach.Coach
@@ -55,6 +56,7 @@ import app.ripple.ui.overview.OverviewViewModel
 import app.ripple.ui.settings.SettingsViewModel
 import app.ripple.ui.today.TodayViewModel
 import app.ripple.work.Answering
+import app.ripple.work.BackupJob
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -90,7 +92,7 @@ class TestApp {
     /** What Android keeps when it ends the app in the background. */
     val saved = SavedStateHandle()
 
-    val today by lazy { TodayViewModel(entries, photos, clock, saved) }
+    val today by lazy { TodayViewModel(entries, photos, weekly, clock, saved) }
     val health = HealthEvents(database)
     val healthSource = FakeHealth()
     val glucose = Glucose(database)
@@ -117,6 +119,9 @@ class TestApp {
         val database = RippleDatabase.open(context)
         Backup(context, database, photos, clock, preferences, restart = { restarts++ })
     }
+    val weekly by lazy {
+        WeeklyBackup(context, backup, clock, context.getSharedPreferences("backup", Context.MODE_PRIVATE))
+    }
     private val oldRipple = OldRipple(context, entries, photos, health, glucose, clock)
     val settings by lazy { anotherSettings() }
 
@@ -129,8 +134,8 @@ class TestApp {
         val claude = ClaudeApi(keys, calls, "http://localhost:1")
         // Nobody listens on this port, so it is as good as offline.
         return SettingsViewModel(
-            keys, claude, calls, clock, catchUp, answering, backup, healthSource, ImportJobs(workManager), health,
-            glucoseSwitch, sharing, roundsState, oldRipple
+            keys, claude, calls, clock, catchUp, answering, backup, weekly, BackupJob(workManager), healthSource,
+            ImportJobs(workManager), health, glucoseSwitch, sharing, roundsState, oldRipple
         )
     }
 

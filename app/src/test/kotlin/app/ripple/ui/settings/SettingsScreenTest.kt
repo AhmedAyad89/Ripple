@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewModelScope
 import app.ripple.R
+import app.ripple.backup.FakeFolder
 import app.ripple.claude.KeyState
 import app.ripple.core.EntryKind
 import app.ripple.core.RippleDay
@@ -164,6 +165,29 @@ class SettingsScreenTest {
         compose.onNode(hasText("Today") and isSelectable()).assertIsSelected()
         compose.onNode(hasText("Overview") and isSelectable()).assertIsNotSelected()
         Unit
+    }
+
+    @Test
+    fun `the weekly backup says where it goes, and can be turned off`() = runBlocking {
+        val folder = FakeFolder.setUp()
+        app.show(compose)
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitFor("Puts a copy of everything into a folder you choose, by itself.")
+        compose.draw("settings-backup-off-light")
+        compose.onNodeWithText("Weekly backup").performClick()
+        compose.waitFor("Choose a folder")
+        captureScreenRoboImage("build/outputs/roborazzi/backup-sheet-light.png")
+
+        app.settings.backUpTo(folder.tree)
+        compose.waitFor(hasText("Into “Ripple”. No backup there yet."))
+        app.weekly.keepUp()
+        compose.waitFor(hasText("Into “Ripple”. Last backup: Monday 21 Dec."))
+        compose.waitFor("Choose a folder again")
+        captureScreenRoboImage("build/outputs/roborazzi/backup-sheet-on-light.png")
+        compose.onNodeWithText("Turn off").performClick()
+        compose.waitForTruth { app.weekly.folder.value == null }
+        compose.waitFor("Puts a copy of everything into a folder you choose, by itself.")
+        assertEquals(1, folder.names().size)
     }
 
     @Test

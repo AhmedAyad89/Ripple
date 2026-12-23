@@ -16,6 +16,7 @@ import app.ripple.days.DayBuild
 import app.ripple.ui.RippleScreen
 import app.ripple.ui.RippleTheme
 import app.ripple.work.Answering
+import app.ripple.work.BackupJob
 import app.ripple.work.CatchUp
 import app.ripple.work.ImportJobs
 import app.ripple.work.RoundsJob
@@ -33,6 +34,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var imports: ImportJobs
 
     @Inject lateinit var rounds: RoundsJob
+
+    @Inject lateinit var backups: BackupJob
 
     @Inject lateinit var dayBuild: DayBuild
 
@@ -75,5 +78,6 @@ class MainActivity : ComponentActivity() {
         answering.wake()
         imports.wake()
         rounds.keepGoing()
+        backups.wake()
     }
 }

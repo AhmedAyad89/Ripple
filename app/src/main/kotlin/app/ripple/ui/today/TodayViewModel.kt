@@ -12,6 +12,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ripple.R
+import app.ripple.backup.BackupFolder
+import app.ripple.backup.WeeklyBackup
 import app.ripple.core.Axis
 import app.ripple.core.BristolForm
 import app.ripple.core.Entry
@@ -28,6 +30,7 @@ import app.ripple.ui.parts.addWords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.time.Clock
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -50,6 +54,7 @@ import kotlinx.coroutines.launch
 class TodayViewModel @Inject constructor(
     private val entries: Entries,
     private val photos: Photos,
+    weekly: WeeklyBackup,
     private val clock: Clock,
     private val saved: SavedStateHandle
 ) : ViewModel() {
@@ -66,6 +71,10 @@ class TodayViewModel @Inject constructor(
     val list: Flow<List<Entry>?> = all.map { all -> all?.filterNot { it.kind is EntryKind.DayTap } }
 
     val levels: Flow<Map<Axis, Level>> = all.map { it.orEmpty().tappedLevels() }
+
+    /** The weekly backup, if it is late. */
+    val lateBackup: Flow<BackupFolder?> =
+        combine(weekly.folder, _day) { folder, _ -> folder?.takeIf { it.isLate(LocalDate.now(clock)) } }
 
     /**
      * Entries that were saved to another day, or have left the list since. The screen says where they went, or they
